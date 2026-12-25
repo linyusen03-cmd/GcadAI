@@ -1,0 +1,86 @@
+using GcadAI.Protocol;
+
+namespace GcadAI.Core;
+
+// One host lane. Control requests never wait on the CAD thread.
+internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
+{
+    private const int MaxRetained = 256;
+    private readonly object _gate = new();
+    private readonly Dictionary<string, (string Digest, Job Job)> _history = new();
+    private readonly TimeSpan _queueLimit = queueLimit ?? TimeSpan.FromSeconds(6);
+    private Job? _active;
+    private bool _stopped;
+    private bool _blocked;
+
+    public Identity Host { get; } = host;
+    public bool Blocked { get { lock (_gate) return _blocked; } }
+    public Job? Pending { get { lock (_gate) return _active is { Phase: "queued" } ? _active : null; } }
+
+    public Task<Response> Submit(Request r)
+    {
+        Task<Response> Reject(string code, string message) =>
+            Task.FromResult(Host.Reply(r, code: code, message: message));
+
+        lock (_gate)
+        {
+            if (_stopped) return Reject("STOPPED", "服务已停止。");
+            if (_history.TryGetValue(r.RequestId, out var old))
+            {
+                if (old.Digest != r.Fingerprint()) return Reject("ID_CONFLICT", "该编号已用于不同内容。");
+                return old.Job.Completion;
+            }
+            if (r.Action is "cancel" or "request_status")
+            {
+                if (r.SessionId != Host.SessionId) return Reject("STALE_SESSION", "原会话已失效。");
+                Job? job = _active?.Request.RequestId == r.ReferenceId ? _active :
+                    _history.TryGetValue(r.ReferenceId!, out var item) ? item.Job : null;
+                if (job == null) return Reject("UNKNOWN_REQUEST", "没有原请求记录，不可据此重放。");
+                bool accepted = r.Action == "cancel" && job.Cancel();
+                var phase = job.Phase;
+                return Task.FromResult(Host.Reply(r, new
+                {
+                    r.ReferenceId, phase, cancelAccepted = accepted,
+                    result = phase == "done" ? job.Completion.Result : null
+                }));
+            }
+            if (r.Action == "capabilities")
+                return Task.FromResult(Host.Reply(r, new
+                {
+                    actions = Wire.Actions, operations = new[] { "line", "setLine", "dimAligned" },
+                    Wire.MaxOperations, Wire.MaxBytes, sandboxOnly = true, blocked = _blocked
+                }));
+            if (_active is { Completion.IsCompleted: false })
+                return Reject("BUSY", "上一任务尚未完成。请按原编号查询。");
+            if (_active?.Completion.Result is { Ok: false, Committed: not false }) _blocked = true;
+            if (_blocked && r.Action is "apply" or "validate")
+                return Reject("WRITE_BLOCKED", "提交或复核异常，本会话停止写入。");
+            if (r.Target != null && r.Target.SessionId != Host.SessionId)
+                return Reject("STALE_SESSION", "会话已失效。");
+            if (r.Retain && _history.Count >= MaxRetained)
+                return Reject("HISTORY_FULL", "本次测试会话已达记录上限，拒绝淘汰旧写记录。");
+
+            var next = new Job(Host, r);
+            if (r.Retain) _history.Add(r.RequestId, (r.Fingerprint(), next));
+            _active = next;
+            _ = ExpireAsync(next);
+            return next.Completion;
+        }
+    }
+
+    private async Task ExpireAsync(Job job)
+    {
+        await Task.Delay(_queueLimit).ConfigureAwait(false);
+        lock (_gate)
+            if (job == _active && job.Phase == "queued") job.Cancel("QUEUE_TIMEOUT");
+    }
+
+    public void Stop()
+    {
+        lock (_gate)
+        {
+            _stopped = true;
+            _active?.Cancel("STOPPED");
+        }
+    }
+}

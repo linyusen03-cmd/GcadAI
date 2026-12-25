@@ -1,0 +1,7 @@
+<Project>
+  <!-- Compile one set of protocol/core sources into the single host DLL and the host-free test runner. -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)GcadAI.Protocol\*.cs" Link="Protocol\%(Filename)%(Extension)" />
+    <Compile Include="$(MSBuildThisFileDirectory)GcadAI.Core\*.cs" Link="Core\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

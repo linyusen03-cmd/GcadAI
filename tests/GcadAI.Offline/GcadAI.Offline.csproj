@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseAppHost>false</UseAppHost>
+    <RootNamespace>GcadAI.Tests</RootNamespace>
+  </PropertyGroup>
+  <Import Project="..\..\src\Shared.projitems" />
+</Project>

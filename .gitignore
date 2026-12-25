@@ -1,0 +1,24 @@
+# Local SDK selection, build products and scratch data
+config/*.local
+.dotnet/
+.vs/
+.idea/
+**/bin/
+**/obj/
+*.user
+*.suo
+artifacts/
+logs/
+sandbox/
+*.dwg
+*.dwt
+*.dwl
+*.dwl2
+*.bak
+*.pc3
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+reports/runs/

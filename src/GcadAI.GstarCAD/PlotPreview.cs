@@ -1,0 +1,109 @@
+using System.Buffers.Binary;
+using GcadAI.Core;
+using GcadAI.Protocol;
+using Gssoft.Gscad.ApplicationServices;
+using Gssoft.Gscad.DatabaseServices;
+using Gssoft.Gscad.Geometry;
+using Gssoft.Gscad.PlottingServices;
+
+namespace GcadAI.GstarCAD;
+
+internal static class PlotPreview
+{
+    private const string Device = "PublishToWeb PNG.pc3";
+
+    public static object Export(Document doc, Job job, string root)
+    {
+        Rejection.Require(PlotFactory.ProcessPlotState == ProcessPlotState.NotPlotting,
+            "PLOT_BUSY", "已有打印任务。");
+        var folder = Directory.CreateDirectory(Path.Combine(root, "sandbox", "previews"));
+        Rejection.Require(!folder.Attributes.HasFlag(FileAttributes.ReparsePoint),
+            "BAD_OUTPUT", "预览目录不能为重定向目录。");
+        var path = Path.Combine(folder.FullName, $"{Guid.NewGuid():N}.png");
+        var window = Window(doc, job.Request.Window!);
+        using var settings = new PlotSettings(true);
+        using var info = new PlotInfo();
+        using (var tr = doc.Database.TransactionManager.StartTransaction())
+        {
+            var model = (BlockTableRecord)tr.GetObject(doc.Database.CurrentSpaceId, OpenMode.ForRead);
+            var layout = (Layout)tr.GetObject(model.LayoutId, OpenMode.ForRead);
+            Rejection.Require(layout.ModelType, "WRONG_SPACE", "预览仅支持模型空间。");
+            settings.CopyFrom(layout);
+            info.Layout = model.LayoutId;
+            tr.Commit();
+        }
+
+        var validator = PlotSettingsValidator.Current;
+        string? device = validator.GetPlotDeviceList().Cast<string>()
+            .FirstOrDefault(d => d.Equals(Device, StringComparison.OrdinalIgnoreCase));
+        if (device == null) throw new Rejection("NO_DEVICE", $"找不到 {Device}。");
+        validator.SetPlotConfigurationName(settings, device, null);
+        validator.RefreshLists(settings);
+        var media = validator.GetCanonicalMediaNameList(settings).Cast<string>().ToArray();
+        var preferred = new[] { (1920, 1080), (1600, 1200), (1280, 1024), (1024, 768) };
+        var selection = preferred.Select(pair => media.FirstOrDefault(m => m.Contains(pair.Item1.ToString())
+            && m.Contains(pair.Item2.ToString()))).FirstOrDefault(m => m != null);
+        if (selection != null) validator.SetCanonicalMediaName(settings, selection);
+        validator.SetPlotWindowArea(settings, window);
+        validator.SetPlotType(settings, Gssoft.Gscad.DatabaseServices.PlotType.Window);
+        validator.SetUseStandardScale(settings, true);
+        validator.SetStdScaleType(settings, StdScaleType.ScaleToFit);
+        validator.SetPlotCentered(settings, true);
+        info.OverrideSettings = settings;
+        using var verifier = new PlotInfoValidator { MediaMatchingPolicy = MatchingPolicy.MatchEnabled };
+        verifier.Validate(info);
+        Rejection.Require(info.IsValidated
+            && info.ValidatedSettings.PlotConfigurationName.Equals(Device, StringComparison.OrdinalIgnoreCase)
+            && info.ValidatedConfig.PlotToFileCapability != PlotToFileCapability.NoPlotToFile,
+            "WRONG_DEVICE", "未能验证 PNG 输出设备。");
+        job.CheckCancellation();
+        using (var engine = PlotFactory.CreatePublishEngine())
+        {
+            engine.BeginPlot(null, null);
+            try
+            {
+                engine.BeginDocument(info, doc.Name, null, 1, true, path);
+                try
+                {
+                    using var page = new PlotPageInfo();
+                    engine.BeginPage(page, info, true, null);
+                    try
+                    {
+                        engine.BeginGenerateGraphics(null);
+                        engine.EndGenerateGraphics(null);
+                    }
+                    finally { engine.EndPage(null); }
+                }
+                finally { engine.EndDocument(null); }
+            }
+            finally { engine.EndPlot(null); }
+        }
+
+        Rejection.Require(File.Exists(path), "NO_PREVIEW", "打印结束后没有发现预期 PNG 文件。");
+        using var file = File.OpenRead(path);
+        Span<byte> header = stackalloc byte[24];
+        file.ReadExactly(header);
+        Span<byte> end = stackalloc byte[12];
+        file.Seek(-12, SeekOrigin.End);
+        file.ReadExactly(end);
+        Rejection.Require(header.StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })
+            && header[12..16].SequenceEqual("IHDR"u8) && end[4..8].SequenceEqual("IEND"u8),
+            "BAD_PREVIEW", "原生预览文件不完整。");
+        return new
+        {
+            path, width = BinaryPrimitives.ReadInt32BigEndian(header[16..20]),
+            height = BinaryPrimitives.ReadInt32BigEndian(header[20..24]), bytes = file.Length,
+            device, window = job.Request.Window
+        };
+    }
+
+    private static Extents2d Window(Document doc, double[] w)
+    {
+        using var view = doc.Editor.GetCurrentView();
+        Rejection.Require(!view.PerspectiveEnabled && view.ViewDirection.GetNormal().IsEqualTo(Vector3d.ZAxis)
+            && Math.Abs(view.ViewTwist) < 1e-10, "UNSUPPORTED_VIEW", "请使用未旋转的俯视图。");
+        // With the top view untwisted, DCS axes coincide with WCS axes about the view target.
+        return new Extents2d(w[0] - view.Target.X, w[1] - view.Target.Y,
+            w[2] - view.Target.X, w[3] - view.Target.Y);
+    }
+}

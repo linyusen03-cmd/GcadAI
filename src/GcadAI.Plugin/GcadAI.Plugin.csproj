@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <RootNamespace>GcadAI</RootNamespace>
+    <Description>GcadAI sandbox bridge for GstarCAD 2026</Description>
+  </PropertyGroup>
+  <Import Project="..\Shared.projitems" />
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+    <Compile Include="..\GcadAI.GstarCAD\*.cs" Link="Host\%(Filename)%(Extension)" />
+    <Reference Include="GcCoreMgd;GcDbMgd">
+      <HintPath>$(GcadHome)\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

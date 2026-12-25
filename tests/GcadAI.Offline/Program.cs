@@ -1,0 +1,236 @@
+using System.Text;
+using System.Text.Json;
+using GcadAI.Core;
+using GcadAI.Protocol;
+
+namespace GcadAI.Tests;
+
+internal static class Program
+{
+    private static readonly Identity Host = new("session", 123, @"C:\测试\rack-demo.dwg");
+    private static readonly Target Target = new(Host.SessionId, "doc1", Host.SandboxPath, "model");
+    private static readonly DrawingState State = new(Host.SessionId, "doc1", Host.SandboxPath,
+        true, true, false, true, 1, 0, "", 5, "mm", 0);
+    private static readonly Operation[] Rack = [
+        new("p1", "line", "0", [0,0,0], [0,2000,0]),
+        new("p2", "line", "0", [5000,0,0], [5000,3000,0]),
+        new("b1", "line", "0", [0,2000,0], [5000,3000,0]),
+        new("d1", "dimAligned", "0", A: [0,0,0], B: [5000,0,0], LinePoint: [2500,-500,0],
+            Style: "ISO-25", Scale: 50)
+    ];
+    private static readonly Request Write = new(1, "w1", "apply", Target, new("WCS", "mm", "deg"), Rack, "v1");
+    private static int _passed;
+    private static int _failed;
+
+    private static void Check(bool value, string reason = "assertion failed")
+    {
+        if (!value) throw new InvalidOperationException(reason);
+    }
+
+    private static void Test(string name, Action test)
+    {
+        try { test(); _passed++; Console.WriteLine($"PASS {name}"); }
+        catch (Exception e) { _failed++; Console.Error.WriteLine($"FAIL {name} {e}"); }
+    }
+
+    private static void Expect(string code, Action test)
+    {
+        try { test(); }
+        catch (Rejection e) when (e.Code == code) { return; }
+        throw new InvalidOperationException($"Expected {code}");
+    }
+
+    private static Response Run(MemoryDrawing drawing, Request? request = null, Broker? broker = null)
+    {
+        broker ??= new Broker(Host);
+        var task = broker.Submit(request ?? Write);
+        broker.Pending?.Run(j => Batch.Apply(drawing, j), _ => { });
+        return task.GetAwaiter().GetResult();
+    }
+
+    public static async Task<int> Main(string[] args)
+    {
+        if (args is ["--serve"])
+        {
+            await OfflineServer.RunAsync();
+            return 0;
+        }
+        ProtocolTests();
+        HostTests();
+        BatchTests();
+        BrokerTests();
+        Console.WriteLine($"C# offline: {_passed} passed, {_failed} failed");
+        return _failed == 0 ? 0 : 1;
+    }
+
+    private static void ProtocolTests()
+    {
+        static Request Parse(string s) => Wire.Parse(Encoding.UTF8.GetBytes(s));
+        static Request Body(string op) => Parse("""{"version":1,"action":"validate","requestId":"r","target":{"sessionId":"s","documentId":"d","expectedPath":"a","space":"model"},"coordinates":{"unit":"mm","frame":"WCS","angleUnit":"deg"},"operations":[""" + op + "]}");
+        const string line = """{"id":"x","op":"line","layer":"0","start":[1,2,0],"end":[4,7,0]}""";
+        Test("protocol/valid line", () => Check(Body(line).Operations!.Single().End![0] == 4));
+        Test("protocol/unknown op", () => Expect("UNSUPPORTED", () => Body(line.Replace("line", "delete"))));
+        Test("protocol/duplicate id", () => Expect("BAD_OPERATION", () => Body(line + "," + line)));
+        Test("protocol/duplicate key", () => Expect("BAD_REQUEST", () => Parse("""{"version":1,"version":2}""")));
+        Test("protocol/no null operation", () => Expect("BAD_REQUEST", () => Body("null")));
+        Test("protocol/reject degenerate", () => Expect("BAD_GEOMETRY", () => Body(line.Replace("4,7", "1,2"))));
+        Test("protocol/reject out of plane", () => Expect("BAD_GEOMETRY", () => Body(line.Replace("4,7,0", "4,7,1"))));
+        Test("protocol/reject overflow", () => Expect("BAD_GEOMETRY", () => Body(line.Replace("4,7", "1e500,7"))));
+        Test("protocol/limit", () => Expect("BATCH_LIMIT", () => Body(string.Join(',', Enumerable.Repeat(line, 33)))));
+        Test("protocol/no command injection", () => Expect("UNSUPPORTED", () =>
+            Parse("""{"version":1,"requestId":"r","action":"command"}""")));
+        Test("protocol/no irrelevant op fields", () => Expect("BAD_GEOMETRY",
+            () => Body(line.Replace("}", ""","handle":"10"}"""))));
+        Test("protocol/no invalid versions", () => Expect("BAD_VERSION", () =>
+            Parse("""{"version":0,"requestId":"r","action":"status"}""")));
+    }
+
+    private static void HostTests()
+    {
+        Test("binding/sole target", () => Binding.Check(Host, Write, State));
+        foreach (var (name, state, code) in new[]
+        {
+            ("wrong path", State with { FullName = @"D:\测试\rack-demo.dwg" }, "WRONG_DOCUMENT"),
+            ("wrong session", State with { SessionId = "other" }, "WRONG_DOCUMENT"),
+            ("reopened", State with { DocumentId = "doc2" }, "WRONG_DOCUMENT"),
+            ("inactive", State with { IsActive = false }, "WRONG_DOCUMENT"),
+            ("unnamed", State with { IsNamed = false }, "WRONG_DOCUMENT"),
+            ("another document", State with { DocumentCount = 2 }, "WRONG_DOCUMENT"),
+            ("layout", State with { IsModelSpace = false }, "WRONG_SPACE"),
+            ("read-only", State with { IsReadOnly = true }, "READ_ONLY"),
+            ("command active", State with { CmdActive = 1 }, "CAD_BUSY"),
+            ("command name", State with { Command = "MOVE" }, "CAD_BUSY"),
+            ("units", State with { Unit = "m" }, "UNIT_MISMATCH"),
+            ("undo disabled", State with { UndoCtl = 0 }, "UNDO_UNAVAILABLE"),
+            ("undo group", State with { UndoCtl = 9 }, "UNDO_UNAVAILABLE")
+        }) Test($"binding/{name}", () => Expect(code, () => Binding.Check(Host, Write, state)));
+        Test("binding/modal self only", () => Binding.Check(Host, Write,
+            State with { CmdActive = 1, Command = "TEST" }, "TEST"));
+        Test("binding/nested command", () => Expect("CAD_BUSY", () => Binding.Check(Host, Write,
+            State with { CmdActive = 3, Command = "TEST" }, "TEST")));
+        Test("plan/single use", () =>
+        {
+            var plans = new Plans(TimeProvider.System);
+            string ticket = plans.Issue(Write with { RequestId = "v", Action = "validate" }, 0);
+            plans.Consume(Write with { ValidationId = ticket }, 0);
+            Expect("STALE_PLAN", () => plans.Consume(Write with { ValidationId = ticket }, 0));
+        });
+        Test("plan/changed document", () =>
+        {
+            var plans = new Plans(TimeProvider.System);
+            string ticket = plans.Issue(Write with { RequestId = "v" }, 0);
+            Expect("STALE_PLAN", () => plans.Consume(Write with { ValidationId = ticket }, 1));
+        });
+        Test("plan/changed geometry", () =>
+        {
+            var plans = new Plans(TimeProvider.System);
+            string ticket = plans.Issue(Write with { RequestId = "v" }, 0);
+            Expect("STALE_PLAN", () => plans.Consume(Write with { ValidationId = ticket, Operations = [Rack[0]] }, 0));
+        });
+    }
+
+    private static void BatchTests()
+    {
+        Test("batch/create update preserve other rows", () =>
+        {
+            var drawing = new MemoryDrawing();
+            var result = Run(drawing);
+            Check(result is { Ok: true, Committed: true, Saved: false } && drawing.Rows.Count == 4);
+            Check(drawing.Rows["13"].Measurement == 5000);
+            var update = Write with { Operations = [
+                new("p2", "setLine", "0", [5000,0,0], [5000,3600,0], "11", [5000,0,0], [5000,3000,0]),
+                new("b1", "setLine", "0", [0,2000,0], [5000,3600,0], "12", [0,2000,0], [5000,3000,0])
+            ] };
+            Check(Run(drawing, update).Ok && drawing.Rows.Count == 4);
+            Check(drawing.Rows["11"].End![1] == 3600 && drawing.Rows["12"].End![1] == 3600);
+            Check(Run(drawing, update).Code == "STALE_OBJECT" && drawing.Commits == 2);
+        });
+        Test("batch/locked layer", () =>
+        {
+            var d = new MemoryDrawing();
+            d.Layer = d.Layer with { Locked = true };
+            Check(Run(d).Code == "BAD_LAYER" && d.Commits == 0);
+        });
+        Test("batch/invalid style before writing", () =>
+        {
+            var d = new MemoryDrawing();
+            d.Style = d.Style with { LinearFactor = 2 };
+            Check(Run(d).Code == "BAD_STYLE" && d.Rows.Count == 0);
+        });
+        Test("batch/abort after two writes", () =>
+        {
+            var d = new MemoryDrawing { FailAfter = 2 };
+            Check(Run(d) is { Committed: false, Ok: false } && d.Rows.Count == 0 && d.Commits == 0);
+        });
+        Test("batch/stage mismatch", () =>
+        {
+            var d = new MemoryDrawing { CorruptStage = true };
+            Check(Run(d).Code == "GEOMETRY_MISMATCH" && d.Commits == 0);
+        });
+        Test("batch/cancel while editing", () =>
+        {
+            var job = new Job(Host, Write);
+            var d = new MemoryDrawing { AfterPerform = () => job.Cancel() };
+            job.Run(j => Batch.Apply(d, j), _ => { });
+            Check(job.Completion.Result.Code == "CANCELLED" && d.Commits == 0);
+        });
+        Test("batch/cancel too late", () =>
+        {
+            var job = new Job(Host, Write);
+            var d = new MemoryDrawing { AtCommit = () => Check(!job.Cancel()) };
+            job.Run(j => Batch.Apply(d, j), _ => { });
+            Check(job.Completion.Result.Ok && d.Commits == 1);
+        });
+        Test("batch/commit outcome unknown", () =>
+        {
+            var b = new Broker(Host);
+            var d = new MemoryDrawing { FailCommit = true };
+            Check(Run(d, broker: b) is { Code: "COMMIT_UNKNOWN", Committed: null });
+            Check(Run(d, Write with { RequestId = "w2" }, b).Code == "WRITE_BLOCKED" && d.Commits == 1);
+        });
+        Test("batch/post-commit failure", () =>
+        {
+            var b = new Broker(Host);
+            var d = new MemoryDrawing { CorruptPost = true };
+            Check(Run(d, broker: b) is { Code: "VERIFY_FAILED", Committed: true });
+            Check(Run(d, Write with { RequestId = "w2" }, b).Code == "WRITE_BLOCKED" && d.Rows.Count == 4);
+        });
+    }
+
+    private static void BrokerTests()
+    {
+        Test("broker/duplicate and conflicting ids", () =>
+        {
+            var b = new Broker(Host);
+            var d = new MemoryDrawing();
+            var results = new Task<Response>[64];
+            Parallel.For(0, results.Length, i => { results[i] = b.Submit(Write); });
+            b.Pending!.Run(job => Batch.Apply(d, job), _ => { });
+            Check(results.All(task => task == results[0] && task.Result.Ok) && Run(d, broker: b).Ok);
+            Check(d.Commits == 1 && b.Submit(Write with { Operations = [Rack[0]] }).Result.Code == "ID_CONFLICT");
+        });
+        Test("broker/exclusive and cancel queued", () =>
+        {
+            var b = new Broker(Host);
+            var original = b.Submit(Write);
+            Check(b.Submit(Write with { RequestId = "w2" }).Result.Code == "BUSY");
+            Check(b.Submit(new(1,"cc","cancel",SessionId:Host.SessionId,ReferenceId:"w1")).Result.Ok);
+            Check(original.Result.Code == "CANCELLED" && b.Pending == null);
+        });
+        Test("broker/idle expiry", () =>
+        {
+            var b = new Broker(Host, TimeSpan.FromMilliseconds(20));
+            var original = b.Submit(Write);
+            var pending = b.Pending!;
+            Check(original.Wait(TimeSpan.FromSeconds(2)) && original.Result.Code == "QUEUE_TIMEOUT");
+            Check(!pending.TryStart());
+        });
+        Test("broker/shutdown", () =>
+        {
+            var b = new Broker(Host);
+            var original = b.Submit(Write);
+            b.Stop();
+            Check(original.Result.Code == "STOPPED" && b.Submit(Write).Result.Code == "STOPPED");
+        });
+    }
+}

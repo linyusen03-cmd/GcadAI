@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{D61E4509-A4FC-449B-BE43-5B63A7CFEEDE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GcadAI.Plugin", "src\GcadAI.Plugin\GcadAI.Plugin.csproj", "{2F5D71FA-0943-4DEE-948B-8B1E7E9D0018}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{6AAEBC09-2471-4503-8719-89ADC087A7A4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GcadAI.Offline", "tests\GcadAI.Offline\GcadAI.Offline.csproj", "{767392BB-F9B2-4357-98AD-EA461331E218}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{2F5D71FA-0943-4DEE-948B-8B1E7E9D0018}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2F5D71FA-0943-4DEE-948B-8B1E7E9D0018}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2F5D71FA-0943-4DEE-948B-8B1E7E9D0018}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2F5D71FA-0943-4DEE-948B-8B1E7E9D0018}.Release|Any CPU.Build.0 = Release|Any CPU
+		{767392BB-F9B2-4357-98AD-EA461331E218}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{767392BB-F9B2-4357-98AD-EA461331E218}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{767392BB-F9B2-4357-98AD-EA461331E218}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{767392BB-F9B2-4357-98AD-EA461331E218}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{2F5D71FA-0943-4DEE-948B-8B1E7E9D0018} = {D61E4509-A4FC-449B-BE43-5B63A7CFEEDE}
+		{767392BB-F9B2-4357-98AD-EA461331E218} = {6AAEBC09-2471-4503-8719-89ADC087A7A4}
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gcadai"
+version = "0.1.0a1"
+description = "GcadAI local named-pipe client for GstarCAD 2026"
+requires-python = ">=3.11"
+dependencies = []
+classifiers = [
+  "Operating System :: Microsoft :: Windows",
+  "Programming Language :: Python :: Implementation :: CPython",
+]
+
+[project.scripts]
+gcadai = "gcadai.cli:main"
+
+[tool.setuptools]
+packages = ["gcadai"]
