@@ -27,7 +27,7 @@ internal sealed record Request(
     int Version, string RequestId, string Action,
     Target? Target = null, Coordinates? Coordinates = null, Operation[]? Operations = null,
     string? ValidationId = null, string[]? Handles = null, double[]? Window = null,
-    string? Kind = null, string? SessionId = null, string? ReferenceId = null)
+    string? Kind = null, string? SessionId = null, string? ReferenceId = null, string? Receipt = null)
 {
     public bool Retain => Action is "apply" or "prompt" or "preview";
     public string Fingerprint() => Wire.Digest(this);
@@ -41,6 +41,8 @@ internal sealed record Response(
     public int Version => 1;
     public string Channel => "dotnet";
     public bool Saved => false;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Receipt { get; init; }
 }
 
 internal sealed record Identity(string SessionId, int ProcessId, string SandboxPath)
@@ -56,7 +58,7 @@ internal static class Wire
     public const int MaxBytes = 131072;
     public const int MaxOperations = 32;
     public static readonly string[] Actions = ["discover", "status", "documents", "capabilities",
-        "query", "verify", "prompt", "validate", "apply", "preview", "request_status", "cancel"];
+        "query", "verify", "prompt", "validate", "apply", "preview", "request_status", "cancel", "acknowledge"];
 
     public static readonly JsonSerializerOptions Json = new()
     {
@@ -97,6 +99,7 @@ internal static class Wire
             "prompt" => ["target", "kind"],
             "preview" => ["target", "coordinates", "window"],
             "request_status" or "cancel" => ["sessionId", "referenceId"],
+            "acknowledge" => ["sessionId", "referenceId", "receipt"],
             _ => []
         };
         foreach (var field in root.EnumerateObject())
@@ -123,6 +126,8 @@ internal static class Wire
         }
         if (request.Action == "prompt")
             Rejection.Require(request.Kind is "point" or "twoPoints", "UNSUPPORTED", "M1 支持单点或两点。");
+        if (request.Action == "acknowledge")
+            Rejection.Require(IsId(request.Receipt), "BAD_RECEIPT", "缺少写入回执。");
         if (request.Action == "apply")
             Rejection.Require(IsId(request.ValidationId), "NEED_VALIDATION", "需先完成预检。");
         if (request.Action == "verify" || request.Handles != null)

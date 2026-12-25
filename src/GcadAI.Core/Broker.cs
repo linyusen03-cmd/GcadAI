@@ -10,6 +10,7 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
     private readonly Dictionary<string, (string Digest, Job Job)> _history = new();
     private readonly TimeSpan _queueLimit = queueLimit ?? TimeSpan.FromSeconds(6);
     private Job? _active;
+    private Job? _unconfirmed;
     private bool _stopped;
     private bool _blocked;
 
@@ -28,6 +29,20 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
     }
     public Job? Pending { get { lock (_gate) return _active is { Phase: "queued" } ? _active : null; } }
 
+    // A different client must not submit a fresh batch after a lost success reply.
+    public string? PendingWriteId
+    {
+        get
+        {
+            lock (_gate)
+            {
+                if (_unconfirmed is { Completion.IsCompletedSuccessfully: true }
+                    && _unconfirmed.Completion.Result.Committed == false) _unconfirmed = null;
+                return _unconfirmed?.Request.RequestId;
+            }
+        }
+    }
+
     public Task<Response> Submit(Request r)
     {
         Task<Response> Reject(string code, string message) =>
@@ -44,7 +59,7 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
                     committed: r.Action == "apply" ? null : false, code: "IN_PROGRESS",
                     message: "原任务尚在进行，请按原编号查询。"));
             }
-            if (r.Action is "cancel" or "request_status")
+            if (r.Action is "cancel" or "request_status" or "acknowledge")
             {
                 if (r.SessionId != Host.SessionId) return Reject("STALE_SESSION", "原会话已失效。");
                 Job? job = _active?.Request.RequestId == r.ReferenceId ? _active :
@@ -52,6 +67,13 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
                 if (job == null) return Reject("UNKNOWN_REQUEST", "没有原请求记录，不可据此重放。");
                 bool accepted = r.Action == "cancel" && job.Cancel();
                 var phase = job.Phase;
+                if (r.Action == "acknowledge")
+                {
+                    if (phase != "done" || job.Completion.Result.Receipt is not { } receipt || receipt != r.Receipt)
+                        return Reject("BAD_RECEIPT", "写入回执与原结果不符。");
+                    if (job == _unconfirmed) _unconfirmed = null;
+                    return Task.FromResult(Host.Reply(r, new { r.ReferenceId, received = true }));
+                }
                 return Task.FromResult(Host.Reply(r, new
                 {
                     r.ReferenceId, phase, cancelAccepted = accepted,
@@ -62,18 +84,21 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
                 return Task.FromResult(Host.Reply(r, new
                 {
                     actions = Wire.Actions, operations = new[] { "line", "setLine", "dimAligned" },
-                    Wire.MaxOperations, Wire.MaxBytes, sandboxOnly = true, blocked = Blocked
+                    Wire.MaxOperations, Wire.MaxBytes, sandboxOnly = true, blocked = Blocked, PendingWriteId
                 }));
             if (_active is { Completion.IsCompleted: false })
                 return Reject("BUSY", "上一任务尚未完成。请按原编号查询。");
             if (Blocked && r.Action is "apply" or "validate")
                 return Reject("WRITE_BLOCKED", "提交或复核异常，本会话停止写入。");
+            if (PendingWriteId is { } prior && r.Action is "apply" or "validate")
+                return Reject("RECEIPT_PENDING", $"请先通过 request_status 核对上次写入 {prior}。");
             if (r.Target != null && r.Target.SessionId != Host.SessionId)
                 return Reject("STALE_SESSION", "会话已失效。");
             if (r.Retain && _history.Count >= MaxRetained)
                 return Reject("HISTORY_FULL", "本次测试会话已达记录上限，拒绝淘汰旧写记录。");
 
             var next = new Job(Host, r);
+            if (r.Action == "apply") _unconfirmed = next;
             if (r.Retain) _history.Add(r.RequestId, (r.Fingerprint(), next));
             _active = next;
             _ = ExpireAsync(next);

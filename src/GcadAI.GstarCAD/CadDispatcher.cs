@@ -125,7 +125,8 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
                 undoRecording = doc.Database.UndoRecording, cmdNames = App.GetSystemVariable("CMDNAMES")
             };
         }
-        return new { documents, active, broker.Host.SandboxPath, broker.Blocked, dispatchStalled = _slot.IsStalled,
+        return new { documents, active, broker.Host.SandboxPath, broker.Blocked, broker.PendingWriteId,
+            dispatchStalled = _slot.IsStalled,
             hostVersion = "26.2.0.1226", pluginVersion = Plugin.Extension.Version };
     }
 
@@ -148,7 +149,7 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
         Rejection.Require(ReferenceEquals(_watched, doc), "WRONG_DOCUMENT", "活动图已变化，请重新绑定。");
         var state = State(doc);
         if (command.Length > 0)
-            log("context", new { job.Request.RequestId, command, state.Command, state.CmdActive,
+            log("context", new { job.Request.RequestId, expectedCommand = command, activeCommand = state.Command, state.CmdActive,
                 state.UndoCtl, state.Revision, appContext = App.DocumentManager.IsApplicationContext,
                 lockMode = doc.LockMode(true).ToString(), recording = doc.Database.UndoRecording });
         Binding.Check(job.Host, job.Request, state, command);

@@ -37,7 +37,7 @@ class Client:
         self.endpoint = endpoint
         self.timeout = timeout
         self._pipe = Pipe(endpoint)
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._uncertain = None
 
     @classmethod
@@ -63,8 +63,8 @@ class Client:
     def close(self):
         self._pipe.close()
 
-    def send(self, request, *, timeout=None):
-        """Send exactly one request. Preserve its ID and the host's committed/saved flags."""
+    def send(self, request, *, timeout=None, verify=None):
+        """Never retry a write. Acknowledge a received commit with its original receipt."""
         if not isinstance(request, dict) or not isinstance(request.get("requestId"), str):
             raise ValueError("请求必须提供字符串 requestId。")
         body = json.dumps(request, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
@@ -79,7 +79,10 @@ class Client:
                         or result.get("channel") != "dotnet" or result.get("processId") != self.endpoint.pid
                         or result.get("sessionId") != self.endpoint.session_id
                         or result.get("requestId") != request["requestId"]
-                        or result.get("action") != request.get("action")):
+                        or result.get("action") != request.get("action")
+                        or not isinstance(result.get("ok"), bool)
+                        or (result.get("ok") and request.get("action") == "apply"
+                            and (result.get("committed") is not True or result.get("saved") is not False))):
                     raise OSError("响应编号、操作、会话或协议不匹配。")
             except (EOFError, OSError, UnicodeError, json.JSONDecodeError) as exc:
                 self.close()
@@ -87,9 +90,37 @@ class Client:
                     self._uncertain = request["requestId"]
                 raise TransportError(f"连接异常，未自动重发。{exc}", request["requestId"],
                                      self.endpoint.session_id) from exc
-            if (result.get("ok") and request.get("action") == "request_status"
-                    and request.get("referenceId") == self._uncertain and result["data"]["phase"] == "done"):
-                self._uncertain = None
+            original = result
+            if result["ok"] and request.get("action") == "request_status":
+                original = result["data"]["result"]
+                if original is None:
+                    return result
+                if (original.get("requestId") != request.get("referenceId")
+                        or original.get("sessionId") != self.endpoint.session_id):
+                    raise TransportError("原请求的身份不符。", request.get("referenceId"), self.endpoint.session_id)
+                if original["requestId"] == self._uncertain and original["committed"] is False:
+                    self._uncertain = None
+            if original["ok"] and original["action"] == "apply":
+                ref = original["requestId"]
+                receipt = original.pop("receipt", None)
+                if verify is not None and request["action"] == "apply":
+                    self._uncertain = ref
+                    try:
+                        verify(original)
+                    except Exception as exc:
+                        return {**original, "ok": False, "code": "CLIENT_CHECK_FAILED",
+                                "message": f"已提交，独立回读失败。已暂停写入，保留现场。{exc}"}
+                try:
+                    if not receipt or original.get("committed") is not True:
+                        raise TransportError("原提交结果缺少有效回执。")
+                    self.call("acknowledge", sessionId=self.endpoint.session_id,
+                              referenceId=ref, receipt=receipt)
+                    if self._uncertain == ref:
+                        self._uncertain = None
+                except (TransportError, GcadError) as exc:
+                    self._uncertain = ref
+                    return {**result, "ok": False, "code": "RECEIPT_PENDING",
+                            "message": f"收到已提交结果，但回执核对失败。请保留现场并按原编号查询。{exc}"}
             return result
 
     def call(self, action, *, request_id=None, timeout=None, **fields):

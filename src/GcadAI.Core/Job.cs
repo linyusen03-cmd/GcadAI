@@ -107,7 +107,10 @@ internal sealed class Job(Identity host, Request request)
         lock (_gate)
         {
             if (_cancel && code == "OK") (code, message) = ("CANCELLED", "任务取消。");
-            Finish(Host.Reply(Request, result, _committed, code, message));
+            var response = Host.Reply(Request, result, _committed, code, message);
+            if (_committed == true && code == "OK")
+                response = response with { Receipt = Guid.NewGuid().ToString("N") };
+            Finish(response);
         }
     }
 

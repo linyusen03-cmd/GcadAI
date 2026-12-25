@@ -83,6 +83,19 @@ internal static class Program
             () => Body(line.Replace("}", ""","handle":"10"}"""))));
         Test("protocol/no invalid versions", () => Expect("BAD_VERSION", () =>
             Parse("""{"version":0,"requestId":"r","action":"status"}""")));
+        Test("protocol/non-finite reply isolated", () =>
+        {
+            var raw = PipeServer.Encode(Host, Write, Host.Reply(Write, new { n = double.NaN }, committed: true));
+            using var json = JsonDocument.Parse(raw);
+            Check(json.RootElement.GetProperty("code").GetString() == "ENCODING_FAILED"
+                && json.RootElement.GetProperty("committed").GetBoolean());
+        });
+        Test("protocol/oversized response bounded", () =>
+        {
+            var raw = PipeServer.Encode(Host, Write, Host.Reply(Write, new string('X', Wire.MaxBytes)));
+            using var json = JsonDocument.Parse(raw);
+            Check(json.RootElement.GetProperty("code").GetString() == "RESULT_LIMIT" && raw.Length < 2048);
+        });
     }
 
     private static void HostTests()

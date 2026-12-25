@@ -130,10 +130,24 @@ internal sealed class PipeServer
         reply = await _broker.Submit(request).WaitAsync(stop).ConfigureAwait(false);
         _log("response", new { reply.RequestId, reply.Action, reply.DocumentId, reply.ExpectedPath,
             reply.Code, reply.Committed, reply.Saved, elapsedMs = elapsed.ElapsedMilliseconds });
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(reply, Wire.Json);
-        if (bytes.Length <= Wire.MaxBytes) return bytes;
-        return JsonSerializer.SerializeToUtf8Bytes(_broker.Host.Reply(request, committed: reply.Committed,
-            code: "RESULT_LIMIT", message: "返回内容超过限制，请缩小查询范围。"), Wire.Json);
+        return Encode(_broker.Host, request, reply);
+    }
+
+    internal static byte[] Encode(Identity host, Request request, Response reply)
+    {
+        try
+        {
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(reply, Wire.Json);
+            if (bytes.Length <= Wire.MaxBytes) return bytes;
+            return JsonSerializer.SerializeToUtf8Bytes(host.Reply(request, committed: reply.Committed,
+                code: "RESULT_LIMIT", message: "返回内容超过限制，请缩小查询范围。"), Wire.Json);
+        }
+        catch (Exception error) when (error is JsonException or NotSupportedException or ArgumentException
+            or InvalidOperationException)
+        {
+            return JsonSerializer.SerializeToUtf8Bytes(host.Reply(request, committed: reply.Committed,
+                code: "ENCODING_FAILED", message: "结果无法编码，请核对现场。"), Wire.Json);
+        }
     }
 
     public void Stop()

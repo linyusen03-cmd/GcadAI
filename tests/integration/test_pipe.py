@@ -12,6 +12,8 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src" / "gcadai-python"))
+sys.path.insert(0, str(ROOT / "examples/python"))
+import rack
 from gcadai import Client, GcadError, TransportError, endpoints, make_request
 from gcadai.transport import MAX_FRAME, Pipe
 
@@ -80,6 +82,44 @@ class Loopback(unittest.TestCase):
                 self.assertEqual(response["code"], code)
                 self.assertIs(response["committed"], False)
 
+    def test_complete_example_in_memory(self):
+        # A separate test host gives this demonstration a known empty baseline.
+        runner = ROOT / "tests/GcadAI.Offline/bin/Release/net8.0-windows/GcadAI.Offline.dll"
+        proc = subprocess.Popen(
+            [os.environ["GCADAI_DOTNET"], str(runner), "--serve"], cwd=ROOT,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+        )
+        try:
+            name = proc.stdout.readline().strip()
+            for _ in range(100):
+                match = [ep for ep in endpoints(test=True) if ep.pid == proc.pid and ep.path.endswith(name)]
+                if match:
+                    break
+                time.sleep(0.025)
+            directory = ROOT / "artifacts" / "example-tests" / uuid4().hex
+            with Client(match[0]) as client:
+                plan = rack.execute(client, "draw", origin=[100, 200])
+                self.assertEqual(plan["preflight"]["operationCount"], 4)
+                self.assertFalse(directory.exists())
+                first = rack.execute(client, "draw", origin=[100, 200], apply=True, directory=directory)
+                self.assertEqual(first["modelCount"], 4)
+                with self.assertRaises(ValueError):
+                    rack.execute(client, "draw", origin=[100, 200], apply=True, directory=directory)
+                changed = rack.execute(client, "raise", source=first["requestId"], height=3700,
+                                       apply=True, directory=directory)
+                self.assertEqual(changed["roles"], first["roles"])
+                verified = rack.execute(client, "check", source=changed["requestId"], directory=directory)
+                self.assertEqual(verified["entities"]["p2"]["end"], [5100, 3900, 0])
+                self.assertEqual(verified["entities"]["b1"]["end"], [5100, 3900, 0])
+                self.assertEqual(verified["entities"]["d1"]["measurement"], 5000)
+                with self.assertRaises(ValueError):
+                    rack.execute(client, "after-undo", source=changed["requestId"], directory=directory)
+                with self.assertRaises(ValueError):
+                    rack.execute(client, "raise", source=first["requestId"], apply=True, directory=directory)
+        finally:
+            proc.communicate("stop\\n", timeout=10)
+        self.assertEqual(proc.returncode, 0)
+
     def test_invalid_bytes_recover_same_connection(self):
         pipe = Pipe(self.endpoint)
         self.addCleanup(pipe.close)
@@ -125,6 +165,43 @@ class Loopback(unittest.TestCase):
         self.assertTrue(status["result"]["committed"])
         self.assertEqual(self.client.send(req), status["result"])
         self.assertEqual(self.client.call("query", target=self.target)["modelCount"], pre["modelCount"] + 1)
+
+    def test_new_client_cannot_bypass_lost_write_receipt(self):
+        fields = payload(self.target)
+        pre = self.client.call("validate", **fields)
+        req = make_request("apply", validationId=pre["validationId"], **fields)
+        direct = Pipe(self.endpoint)
+        self.addCleanup(direct.close)
+        first = json.loads(direct.exchange(json.dumps(req).encode(), 3))
+        self.assertTrue(first["committed"])
+        self.assertTrue(first.pop("receipt"))
+        # A status response may also be lost. Receiving the request is not a receipt.
+        poll = make_request("request_status", sessionId=self.endpoint.session_id, referenceId=req["requestId"])
+        direct.exchange(json.dumps(poll).encode(), 3)
+        direct.close()
+        with Client(self.endpoint) as new:
+            self.assertEqual(new.send(make_request("acknowledge", sessionId=self.endpoint.session_id,
+                referenceId=req["requestId"], receipt="wrong"))["code"], "BAD_RECEIPT")
+            self.assertEqual(new.call("capabilities")["pendingWriteId"], req["requestId"])
+            self.assertEqual(new.send(make_request("validate", **fields))["code"], "RECEIPT_PENDING")
+            self.assertEqual(new.request_status(req["requestId"])["result"], first)
+            self.assertIsNone(new.call("capabilities")["pendingWriteId"])
+            self.assertEqual(new.call("validate", **fields)["modelCount"], pre["modelCount"] + 1)
+
+    def test_client_check_failure_holds_receipt(self):
+        def mismatch(reply):
+            raise ValueError("simulated disagreement")
+
+        fields = payload(self.target)
+        pre = self.client.call("validate", **fields)
+        req = make_request("apply", validationId=pre["validationId"], **fields)
+        reply = self.client.send(req, verify=mismatch)
+        self.assertTrue(reply["committed"])
+        self.assertEqual(reply["code"], "CLIENT_CHECK_FAILED")
+        with Client(self.endpoint) as other:
+            self.assertEqual(other.send(make_request("validate", **fields))["code"], "RECEIPT_PENDING")
+        self.assertEqual(self.client.call("query", target=self.target)["modelCount"], pre["modelCount"] + 1)
+        self.assertEqual(self.client.request_status(req["requestId"])["phase"], "done")
 
     def test_cancel_via_separate_connection(self):
         req = make_request("prompt", target=self.target, kind="point")
