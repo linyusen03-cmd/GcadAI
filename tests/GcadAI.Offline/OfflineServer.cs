@@ -29,11 +29,22 @@ internal static class OfflineServer
                 {
                     var r = j.Request;
                     if (r.Action is "status" or "discover" or "documents")
-                        return new { fixture = "fake", active = new
+                        return new
                         {
-                            target, documentCount = 1, isActive = true, cmdActive = 0, isReadOnly = false,
-                            unit = "mm", revision = drawing.Revision, dbmod = drawing.Commits == 0 ? 0 : 1
-                        }, commits = drawing.Commits };
+                            fixture = "fake",
+                            active = new
+                            {
+                                target,
+                                documentCount = 1,
+                                isActive = true,
+                                cmdActive = 0,
+                                isReadOnly = false,
+                                unit = "mm",
+                                revision = drawing.Revision,
+                                dbmod = drawing.Commits == 0 ? 0 : 1
+                            },
+                            commits = drawing.Commits
+                        };
                     Binding.Check(host, r, new(host.SessionId, target.DocumentId, path, true, true,
                         false, true, 1, 0, "", 5, "mm", drawing.Revision));
                     switch (r.Action)
@@ -42,8 +53,13 @@ internal static class OfflineServer
                         case "verify": return drawing.Read().Project(r.Handles, drawing.Revision);
                         case "validate":
                             drawing.Read().Validate(r.Operations!);
-                            return new { validationId = plans.Issue(r, drawing.Revision), modelCount = drawing.Rows.Count,
-                                operationCount = r.Operations!.Length, revision = drawing.Revision };
+                            return new
+                            {
+                                validationId = plans.Issue(r, drawing.Revision),
+                                modelCount = drawing.Rows.Count,
+                                operationCount = r.Operations!.Length,
+                                revision = drawing.Revision
+                            };
                         case "apply":
                             plans.Consume(r, drawing.Revision);
                             var applied = Batch.Apply(drawing, j);

@@ -1,0 +1,39 @@
+#Requires -Version 7.0
+[CmdletBinding()]
+param()
+. "$PSScriptRoot\Environment.ps1"
+Push-Location -LiteralPath $ProjectRoot
+try {
+    $stamp = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')
+    $dir = Join-Path $ProjectRoot 'reports\runs'
+    [void][IO.Directory]::CreateDirectory($dir)
+    $report = Join-Path $dir "offline-$stamp.txt"
+    & "$PSScriptRoot\Test.ps1" *>&1 | Tee-Object -FilePath $report
+    & "$PSScriptRoot\New-Sandbox.ps1"
+    $artifact = Get-Item -LiteralPath 'src\GcadAI.Plugin\bin\Release\net8.0-windows\GcadAI.Plugin.dll'
+    $hash = (Get-FileHash -LiteralPath $artifact.FullName -Algorithm SHA256).Hash
+    $version = ([xml](Get-Content 'Directory.Build.props' -Raw)).Project.PropertyGroup.Version
+    $package = Join-Path $Work ('m1-' + $hash.Substring(0, 12).ToLowerInvariant())
+    [void][IO.Directory]::CreateDirectory($package)
+    $dll = Join-Path $package $artifact.Name
+    if (-not (Test-Path -LiteralPath $dll)) { [IO.File]::Copy($artifact.FullName, $dll, $false) }
+    if ((Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -ne $hash) { throw "已有同名不同内容的 DLL，停止打包。" }
+    $manifest = Join-Path $package 'manifest.json'
+    if (-not (Test-Path -LiteralPath $manifest)) {
+        [ordered]@{
+            product = 'GcadAI'
+            version = $version
+            informationalVersion = $artifact.VersionInfo.ProductVersion
+            host = 'GstarCAD 2026 26.2.0.1226 x64'
+            sdk = (& $Dotnet --version)
+            binary = $artifact.Name
+            sha256 = $hash
+            fixture = 'sandbox/rack-demo.dwg'
+            fixtureSha256 = (Get-FileHash -LiteralPath 'sandbox\rack-demo.dwg' -Algorithm SHA256).Hash
+            offlineReport = "reports/runs/offline-$stamp.txt"
+            scope = 'M1 isolated manual load only'
+        } | ConvertTo-Json | Set-Content -LiteralPath $manifest -Encoding utf8NoBOM
+    }
+    & "$PSScriptRoot\Check-Package.ps1" -Package $package
+}
+finally { Pop-Location }

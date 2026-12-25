@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GcadAI M1 Response Envelope v1",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "requestId": {
+      "type": "string"
+    },
+    "sessionId": {
+      "type": "string"
+    },
+    "processId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "documentId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "expectedPath": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "action": {
+      "type": "string"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "code": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "channel": {
+      "const": "dotnet"
+    },
+    "committed": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "saved": {
+      "const": false
+    },
+    "data": {},
+    "receipt": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "requestId",
+    "sessionId",
+    "processId",
+    "documentId",
+    "expectedPath",
+    "action",
+    "ok",
+    "code",
+    "message",
+    "channel",
+    "committed",
+    "saved",
+    "data"
+  ],
+  "additionalProperties": false
+}

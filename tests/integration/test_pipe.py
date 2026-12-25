@@ -13,7 +13,9 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src" / "gcadai-python"))
 sys.path.insert(0, str(ROOT / "examples/python"))
+sys.path.insert(0, str(ROOT / "scripts"))
 import rack
+import probe
 from gcadai import Client, GcadError, TransportError, endpoints, make_request
 from gcadai.transport import MAX_FRAME, Pipe
 
@@ -32,7 +34,7 @@ class Loopback(unittest.TestCase):
     def setUpClass(cls):
         runner = ROOT / "tests/GcadAI.Offline/bin/Release/net8.0-windows/GcadAI.Offline.dll"
         cls.proc = subprocess.Popen(
-            [os.environ["GCADAI_DOTNET"], str(runner), "--serve"],
+            [os.environ["GCADAI_TEST_RUNTIME"], str(runner), "--serve"],
             cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
         )
         cls.addClassCleanup(cls.stop)
@@ -67,6 +69,13 @@ class Loopback(unittest.TestCase):
             self.assertEqual(self.client.call("status")["active"]["target"], self.target)
         self.assertEqual(self.client.call("capabilities")["maxOperations"], 32)
 
+    def test_probe_limits_its_action_set(self):
+        result = probe.probe(self.client, ROOT / "sandbox/rack-demo.dwg")
+        self.assertEqual([r["action"] for r in result["calls"]], ["capabilities", "status", "query", "status"])
+        self.assertTrue(all(r["committed"] is False for r in result["calls"]))
+        with self.assertRaises(ValueError):
+            probe.probe(self.client, ROOT / "elsewhere/rack-demo.dwg")
+
     def test_bad_fields_and_wrong_session(self):
         for code, request in [
             ("BAD_REQUEST", make_request("status", command="MOVE")),
@@ -86,7 +95,7 @@ class Loopback(unittest.TestCase):
         # A separate test host gives this demonstration a known empty baseline.
         runner = ROOT / "tests/GcadAI.Offline/bin/Release/net8.0-windows/GcadAI.Offline.dll"
         proc = subprocess.Popen(
-            [os.environ["GCADAI_DOTNET"], str(runner), "--serve"], cwd=ROOT,
+            [os.environ["GCADAI_TEST_RUNTIME"], str(runner), "--serve"], cwd=ROOT,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
         )
         try:

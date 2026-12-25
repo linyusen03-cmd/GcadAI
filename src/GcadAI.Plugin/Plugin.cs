@@ -46,8 +46,15 @@ public sealed class Extension : IExtensionApplication
             _dispatcher = new CadDispatcher(broker, root, Log);
             _dispatcher.Attach();
             _server = new PipeServer(broker, Log);
-            Log("initialized", new { host.ProcessId, host.SessionId, host.SandboxPath,
-                version = Version, thread = Environment.CurrentManagedThreadId });
+            Log("initialized", new
+            {
+                host.ProcessId,
+                host.SessionId,
+                host.SandboxPath,
+                version = Version,
+                runtime = Environment.Version.ToString(),
+                thread = Environment.CurrentManagedThreadId
+            });
             Tell("GcadAI M1 已初始化，仅限专用测试图。使用 GCADAISTOP 可停用本次服务。");
         }
         catch (Exception error)

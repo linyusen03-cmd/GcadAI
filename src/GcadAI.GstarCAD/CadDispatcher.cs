@@ -118,16 +118,36 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
             {
                 target = new Target(state.SessionId, state.DocumentId, state.FullName,
                     state.IsModelSpace ? "model" : "layout"),
-                state.Revision, state.IsReadOnly, state.CmdActive, state.Command, state.UndoCtl, state.Unit,
-                state.DocumentCount, state.IsActive, dbmod = Sys("DBMOD"), insunits = Sys("INSUNITS"),
-                layout = App.GetSystemVariable("CTAB"), ucs = doc.Editor.CurrentUserCoordinateSystem.ToArray(),
-                quiescent = App.IsQuiescent, editorQuiescent = doc.Editor.IsQuiescent,
-                undoRecording = doc.Database.UndoRecording, cmdNames = App.GetSystemVariable("CMDNAMES")
+                state.Revision,
+                state.IsReadOnly,
+                state.CmdActive,
+                state.Command,
+                state.UndoCtl,
+                state.Unit,
+                state.DocumentCount,
+                state.IsActive,
+                dbmod = Sys("DBMOD"),
+                insunits = Sys("INSUNITS"),
+                layout = App.GetSystemVariable("CTAB"),
+                ucs = doc.Editor.CurrentUserCoordinateSystem.ToArray(),
+                quiescent = App.IsQuiescent,
+                editorQuiescent = doc.Editor.IsQuiescent,
+                undoRecording = doc.Database.UndoRecording,
+                cmdNames = App.GetSystemVariable("CMDNAMES"),
+                backgroundPlot = App.GetSystemVariable("BACKGROUNDPLOT")
             };
         }
-        return new { documents, active, broker.Host.SandboxPath, broker.Blocked, broker.PendingWriteId,
+        return new
+        {
+            documents,
+            active,
+            broker.Host.SandboxPath,
+            broker.Blocked,
+            broker.PendingWriteId,
             dispatchStalled = _slot.IsStalled,
-            hostVersion = "26.2.0.1226", pluginVersion = Plugin.Extension.Version };
+            hostVersion = "26.2.0.1226",
+            pluginVersion = Plugin.Extension.Version
+        };
     }
 
     private static void CheckFixture(string path)
@@ -149,9 +169,18 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
         Rejection.Require(ReferenceEquals(_watched, doc), "WRONG_DOCUMENT", "活动图已变化，请重新绑定。");
         var state = State(doc);
         if (command.Length > 0)
-            log("context", new { job.Request.RequestId, expectedCommand = command, activeCommand = state.Command, state.CmdActive,
-                state.UndoCtl, state.Revision, appContext = App.DocumentManager.IsApplicationContext,
-                lockMode = doc.LockMode(true).ToString(), recording = doc.Database.UndoRecording });
+            log("context", new
+            {
+                job.Request.RequestId,
+                expectedCommand = command,
+                activeCommand = state.Command,
+                state.CmdActive,
+                state.UndoCtl,
+                state.Revision,
+                appContext = App.DocumentManager.IsApplicationContext,
+                lockMode = doc.LockMode(true).ToString(),
+                recording = doc.Database.UndoRecording
+            });
         Binding.Check(job.Host, job.Request, state, command);
         if (job.Request.Action is "apply" or "validate")
             Rejection.Require(doc.Database.UndoRecording, "UNDO_UNAVAILABLE", "数据库未记录撤销。");
@@ -174,7 +203,10 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
                 throw new Rejection("WRONG_THREAD", "Idle 与 NETLOAD 不在同一线程。");
             string? command = job.Request.Action switch
             {
-                "apply" => ApplyCommand, "prompt" => InputCommand, "preview" => PreviewCommand, _ => null
+                "apply" => ApplyCommand,
+                "prompt" => InputCommand,
+                "preview" => PreviewCommand,
+                _ => null
             };
             if (command == null)
             {
@@ -204,8 +236,13 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
         if (job.Request.Action == "validate")
         {
             int count = Drawing.Validate(doc.Database, job.Request);
-            return new { validationId = _plans.Issue(job.Request, _revision), revision = _revision,
-                modelCount = count, operationCount = job.Request.Operations!.Length };
+            return new
+            {
+                validationId = _plans.Issue(job.Request, _revision),
+                revision = _revision,
+                modelCount = count,
+                operationCount = job.Request.Operations!.Length
+            };
         }
         if (job.Request.Action is "query" or "verify")
             return Drawing.Query(doc.Database, job.Request.Handles, state.Revision);

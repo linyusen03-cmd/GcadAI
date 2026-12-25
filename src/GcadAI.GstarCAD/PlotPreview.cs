@@ -91,9 +91,12 @@ internal static class PlotPreview
             "BAD_PREVIEW", "原生预览文件不完整。");
         return new
         {
-            path, width = BinaryPrimitives.ReadInt32BigEndian(header[16..20]),
-            height = BinaryPrimitives.ReadInt32BigEndian(header[20..24]), bytes = file.Length,
-            device, window = job.Request.Window
+            path,
+            width = BinaryPrimitives.ReadInt32BigEndian(header[16..20]),
+            height = BinaryPrimitives.ReadInt32BigEndian(header[20..24]),
+            bytes = file.Length,
+            device,
+            window = job.Request.Window
         };
     }
 

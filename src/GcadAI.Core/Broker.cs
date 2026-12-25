@@ -76,15 +76,22 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
                 }
                 return Task.FromResult(Host.Reply(r, new
                 {
-                    r.ReferenceId, phase, cancelAccepted = accepted,
+                    r.ReferenceId,
+                    phase,
+                    cancelAccepted = accepted,
                     result = phase == "done" ? job.Completion.Result : null
                 }));
             }
             if (r.Action == "capabilities")
                 return Task.FromResult(Host.Reply(r, new
                 {
-                    actions = Wire.Actions, operations = new[] { "line", "setLine", "dimAligned" },
-                    Wire.MaxOperations, Wire.MaxBytes, sandboxOnly = true, blocked = Blocked, PendingWriteId
+                    actions = Wire.Actions,
+                    operations = new[] { "line", "setLine", "dimAligned" },
+                    Wire.MaxOperations,
+                    Wire.MaxBytes,
+                    sandboxOnly = true,
+                    blocked = Blocked,
+                    PendingWriteId
                 }));
             if (_active is { Completion.IsCompleted: false })
                 return Reject("BUSY", "上一任务尚未完成。请按原编号查询。");

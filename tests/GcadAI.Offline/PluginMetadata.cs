@@ -1,0 +1,69 @@
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+
+namespace GcadAI.Tests;
+
+/// <summary>Reads PE and CLR metadata without loading any plugin or CAD assembly.</summary>
+internal static class PluginMetadata
+{
+    public static void Inspect()
+    {
+        var binary = Path.GetFullPath("src/GcadAI.Plugin/bin/Release/net8.0-windows/GcadAI.Plugin.dll");
+        using var stream = File.OpenRead(binary);
+        using var pe = new PEReader(stream);
+        if (pe.PEHeaders.CoffHeader.Machine != Machine.Amd64 || !pe.HasMetadata)
+            throw new InvalidDataException("Expected a managed AMD64 assembly");
+        var reader = pe.GetMetadataReader();
+        var references = reader.AssemblyReferences
+            .Select(h => reader.GetString(reader.GetAssemblyReference(h).Name)).ToHashSet();
+        if (!references.Contains("GcCoreMgd") || !references.Contains("GcDbMgd")
+            || references.Any(n => !n.StartsWith("System.", StringComparison.Ordinal)
+                && n is not ("GcCoreMgd" or "GcDbMgd")))
+            throw new InvalidDataException("Unexpected DLL dependency");
+        foreach (var handle in reader.MemberReferences)
+        {
+            var name = reader.GetString(reader.GetMemberReference(handle).Name);
+            if (name is "GetTypeFromProgID" or "GetActiveObject" or "get_AcadApplication" or "GetLispSymbol"
+                or "SetLispSymbol" or "Save" or "SaveAs" or "Erase" or "SetSystemVariable")
+                throw new InvalidDataException($"Disallowed M1 member {name}");
+        }
+
+        string AttributeName(CustomAttribute attr)
+        {
+            if (attr.Constructor.Kind != HandleKind.MemberReference) return "";
+            var parent = reader.GetMemberReference((MemberReferenceHandle)attr.Constructor).Parent;
+            if (parent.Kind != HandleKind.TypeReference) return "";
+            var reference = reader.GetTypeReference((TypeReferenceHandle)parent);
+            return reader.GetString(reference.Name);
+        }
+
+        var attributes = reader.GetAssemblyDefinition().GetCustomAttributes()
+            .Select(h => AttributeName(reader.GetCustomAttribute(h))).ToList();
+        if (!attributes.Contains("ExtensionApplicationAttribute") || !attributes.Contains("CommandClassAttribute"))
+            throw new InvalidDataException("Missing assembly registration");
+        var commands = new HashSet<string>();
+        foreach (var h in reader.MethodDefinitions)
+        {
+            var method = reader.GetMethodDefinition(h);
+            if ((method.Attributes & MethodAttributes.PinvokeImpl) != 0
+                && reader.GetString(method.GetImport().Name) != "GetNamedPipeClientSessionId")
+                throw new InvalidDataException("Unreviewed native call");
+            foreach (var item in method.GetCustomAttributes())
+            {
+                var attr = reader.GetCustomAttribute(item);
+                if (AttributeName(attr) != "CommandMethodAttribute") continue;
+                var blob = reader.GetBlobReader(attr.Value);
+                if (blob.ReadUInt16() != 1) throw new InvalidDataException("Bad command metadata");
+                string command = blob.ReadSerializedString() ?? "";
+                var flags = blob.ReadInt32();
+                // GstarCAD CommandFlags: NoUndoMarker = 1 << 24, NoInternalLock = 1 << 17.
+                if (((flags & (1 << 24)) == 0) != (command == "GCADAIM1APPLY")
+                    || (flags & ((1 << 17) | 1)) != 0 || !commands.Add(command))
+                    throw new InvalidDataException($"Unsafe command flags or duplicate {command}");
+            }
+        }
+        if (!commands.SetEquals(["GCADAIM1APPLY", "GCADAIM1INPUT", "GCADAIM1PREVIEW", "GCADAISTOP"]))
+            throw new InvalidDataException("Unexpected command set");
+    }
+}

@@ -128,8 +128,17 @@ internal sealed class PipeServer
         var elapsed = Stopwatch.StartNew();
         if (request.Retain) _log("received", new { request.RequestId, request.Action, request.Target });
         reply = await _broker.Submit(request).WaitAsync(stop).ConfigureAwait(false);
-        _log("response", new { reply.RequestId, reply.Action, reply.DocumentId, reply.ExpectedPath,
-            reply.Code, reply.Committed, reply.Saved, elapsedMs = elapsed.ElapsedMilliseconds });
+        _log("response", new
+        {
+            reply.RequestId,
+            reply.Action,
+            reply.DocumentId,
+            reply.ExpectedPath,
+            reply.Code,
+            reply.Committed,
+            reply.Saved,
+            elapsedMs = elapsed.ElapsedMilliseconds
+        });
         return Encode(_broker.Host, request, reply);
     }
 

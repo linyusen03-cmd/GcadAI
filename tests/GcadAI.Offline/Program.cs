@@ -55,6 +55,13 @@ internal static class Program
             await OfflineServer.RunAsync();
             return 0;
         }
+        Console.WriteLine($"Host-free runner .NET {Environment.Version}, x64={Environment.Is64BitProcess}");
+        Test("package/PE references commands and undo markers", PluginMetadata.Inspect);
+        Test("protocol/parse example requests", () =>
+        {
+            foreach (var path in Directory.GetFiles("examples/json", "*.json"))
+                Wire.Parse(File.ReadAllBytes(path));
+        });
         ProtocolTests();
         HostTests();
         BatchTests();
@@ -188,10 +195,13 @@ internal static class Program
             var result = Run(drawing);
             Check(result is { Ok: true, Committed: true, Saved: false } && drawing.Rows.Count == 4);
             Check(drawing.Rows["13"].Measurement == 5000);
-            var update = Write with { Operations = [
+            var update = Write with
+            {
+                Operations = [
                 new("p2", "setLine", "0", [5000,0,0], [5000,3600,0], "11", [5000,0,0], [5000,3000,0]),
                 new("b1", "setLine", "0", [0,2000,0], [5000,3600,0], "12", [0,2000,0], [5000,3000,0])
-            ] };
+            ]
+            };
             Check(Run(drawing, update).Ok && drawing.Rows.Count == 4);
             Check(drawing.Rows["11"].End![1] == 3600 && drawing.Rows["12"].End![1] == 3600);
             Check(Run(drawing, update).Code == "STALE_OBJECT" && drawing.Commits == 2);
@@ -287,7 +297,7 @@ internal static class Program
             var b = new Broker(Host);
             var original = b.Submit(Write);
             Check(b.Submit(Write with { RequestId = "w2" }).Result.Code == "BUSY");
-            Check(b.Submit(new(1,"cc","cancel",SessionId:Host.SessionId,ReferenceId:"w1")).Result.Ok);
+            Check(b.Submit(new(1, "cc", "cancel", SessionId: Host.SessionId, ReferenceId: "w1")).Result.Ok);
             Check(original.Result.Code == "CANCELLED" && b.Pending == null);
         });
         Test("broker/idle expiry", () =>

@@ -22,7 +22,10 @@ internal sealed record Snapshot(LayerInfo[] Layers, StyleInfo[] DimStyles,
             handles.Where(Entities.ContainsKey).Select(h => Entities[h]);
         return new
         {
-            revision, modelCount = Entities.Count, layers = Layers, dimStyles = DimStyles,
+            revision,
+            modelCount = Entities.Count,
+            layers = Layers,
+            dimStyles = DimStyles,
             entities = rows.ToArray(),
             missingHandles = handles?.Where(h => !Entities.ContainsKey(h)).ToArray() ?? []
         };
@@ -153,12 +156,19 @@ internal static class Batch
         actual.VerifyAgainst(original, operations, handles);
         return new
         {
-            verified = true, modelCount = actual.Entities.Count,
-            added = operations.Count(x => x.Op != "setLine"), modified = operations.Count(x => x.Op == "setLine"),
-            deleted = 0, warnings = Array.Empty<string>(),
+            verified = true,
+            modelCount = actual.Entities.Count,
+            added = operations.Count(x => x.Op != "setLine"),
+            modified = operations.Count(x => x.Op == "setLine"),
+            deleted = 0,
+            warnings = Array.Empty<string>(),
             results = operations.Zip(handles, (op, h) => new
             {
-                op.Id, op.Op, handle = h, status = "verified", entity = actual.Entities[h]
+                op.Id,
+                op.Op,
+                handle = h,
+                status = "verified",
+                entity = actual.Entities[h]
             }).ToArray()
         };
     }

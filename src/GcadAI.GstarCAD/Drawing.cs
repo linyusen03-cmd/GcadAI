@@ -99,21 +99,30 @@ internal sealed class Drawing(Database db) : IDrawing
             }
 
             var model = (BlockTableRecord)_tr.GetObject(modelId, OpenMode.ForWrite);
-            using Entity entity = op.Op == "line" ? new Line(Point(op.Start!), Point(op.End!)) : new AlignedDimension();
-            entity.SetDatabaseDefaults(db);
-            entity.Layer = op.Layer;
-            if (entity is AlignedDimension dim)
+            Entity entity = op.Op == "line" ? new Line(Point(op.Start!), Point(op.End!)) : new AlignedDimension();
+            try
             {
-                var styles = (DimStyleTable)_tr.GetObject(db.DimStyleTableId, OpenMode.ForRead);
-                dim.DimensionStyle = styles[op.Style!];
-                dim.XLine1Point = Point(op.A!);
-                dim.XLine2Point = Point(op.B!);
-                dim.DimLinePoint = Point(op.LinePoint!);
-                dim.DimensionText = string.Empty;
-                if (op.Scale.HasValue) dim.Dimscale = op.Scale.Value;
+                entity.SetDatabaseDefaults(db);
+                entity.Layer = op.Layer;
+                if (entity is AlignedDimension dim)
+                {
+                    var styles = (DimStyleTable)_tr.GetObject(db.DimStyleTableId, OpenMode.ForRead);
+                    dim.DimensionStyle = styles[op.Style!];
+                    dim.XLine1Point = Point(op.A!);
+                    dim.XLine2Point = Point(op.B!);
+                    dim.DimLinePoint = Point(op.LinePoint!);
+                    dim.DimensionText = string.Empty;
+                    if (op.Scale.HasValue) dim.Dimscale = op.Scale.Value;
+                }
+                model.AppendEntity(entity);
+                _tr.AddNewlyCreatedDBObject(entity, true);
             }
-            model.AppendEntity(entity);
-            _tr.AddNewlyCreatedDBObject(entity, true);
+            catch
+            {
+                entity.Dispose();
+                throw;
+            }
+            // The transaction now owns the object, including the inspection before Commit.
             if (entity is AlignedDimension dimension) dimension.RecomputeDimensionBlock(true);
             return entity.Handle.ToString();
         }

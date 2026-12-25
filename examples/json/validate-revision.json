@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "requestId": "demo-check-002",
+  "action": "validate",
+  "target": {
+    "sessionId": "from-status",
+    "documentId": "from-status",
+    "expectedPath": "C:\\CAD-Test\\rack-demo.dwg",
+    "space": "model"
+  },
+  "coordinates": {
+    "frame": "WCS",
+    "unit": "mm",
+    "angleUnit": "deg"
+  },
+  "operations": [
+    {
+      "id": "p2",
+      "op": "setLine",
+      "layer": "0",
+      "start": [5000, 0, 0],
+      "end": [5000, 3600, 0],
+      "handle": "11",
+      "expectedStart": [5000, 0, 0],
+      "expectedEnd": [5000, 3000, 0]
+    },
+    {
+      "id": "b1",
+      "op": "setLine",
+      "layer": "0",
+      "start": [0, 2000, 0],
+      "end": [5000, 3600, 0],
+      "handle": "12",
+      "expectedStart": [0, 2000, 0],
+      "expectedEnd": [5000, 3000, 0]
+    }
+  ]
+}

@@ -4,9 +4,13 @@ param([ValidateSet('Debug','Release')][string]$Configuration = 'Release')
 . "$PSScriptRoot\Environment.ps1"
 Push-Location -LiteralPath $ProjectRoot
 try {
-    foreach ($name in @('gcad.exe', 'GcCoreMgd.dll', 'GcDbMgd.dll')) {
-        $item = Get-Item -LiteralPath (Join-Path $HostRoot $name)
-        if ($item.VersionInfo.FileVersion -ne '26.2.0.1226') { throw "未核验的宿主文件 $name" }
+    $pin = Get-Content -LiteralPath 'config\host-2026.json' -Raw | ConvertFrom-Json
+    foreach ($prop in $pin.sha256.PSObject.Properties) {
+        $item = Get-Item -LiteralPath (Join-Path $HostRoot $prop.Name)
+        if ($item.VersionInfo.FileVersion -ne $pin.fileVersion -or
+            (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash -ne $prop.Value) {
+            throw "未核验的宿主文件 $($prop.Name)"
+        }
     }
     Invoke-ProjectDotnet build GcadAI.sln -c $Configuration --nologo -warnaserror "-p:GcadHome=$HostRoot"
     $out = Join-Path $ProjectRoot "src\GcadAI.Plugin\bin\$Configuration\net8.0-windows"
