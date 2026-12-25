@@ -8,6 +8,26 @@ namespace GcadAI.GstarCAD;
 
 internal sealed class Drawing(Database db) : IDrawing
 {
+    // Bounded read-only inspection. Never open model space, block definitions or entities.
+    public static object LayerSummary(Database database)
+    {
+        using var tr = database.TransactionManager.StartTransaction();
+        var table = (LayerTable)tr.GetObject(database.LayerTableId, OpenMode.ForRead);
+        var current = (LayerTableRecord)tr.GetObject(database.Clayer, OpenMode.ForRead);
+        var sample = new List<string>();
+        int count = 0;
+        foreach (ObjectId id in table)
+        {
+            if (id.IsErased) continue;
+            count++;
+            if (sample.Count < 8)
+                sample.Add(((LayerTableRecord)tr.GetObject(id, OpenMode.ForRead)).Name);
+        }
+        var result = new { currentLayer = current.Name, currentLocked = current.IsLocked, layerCount = count, sample };
+        tr.Commit();
+        return result;
+    }
+
     public static int Validate(Database db, Request request)
     {
         var snapshot = new Drawing(db).Read();

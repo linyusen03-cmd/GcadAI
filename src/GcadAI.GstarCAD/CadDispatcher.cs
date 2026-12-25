@@ -10,7 +10,7 @@ using App = Gssoft.Gscad.ApplicationServices.Core.Application;
 namespace GcadAI.GstarCAD;
 
 /// <summary>Only these callbacks, all on the host thread, touch the active drawing.</summary>
-internal sealed class CadDispatcher(Broker broker, string root, Action<string, object> log)
+internal sealed class CadDispatcher(Broker broker, string root, Action<string, object> log, string? inspectionPath = null)
 {
     public const string ApplyCommand = "GCADAIM1APPLY";
     public const string UndoCommand = "GCADAIM1UNDO";
@@ -28,6 +28,14 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
 
     public void Attach()
     {
+        if (broker.InspectionOnly)
+        {
+            var doc = App.DocumentManager.MdiActiveDocument;
+            Rejection.Require(doc != null && inspectionPath != null && IsTarget(doc, inspectionPath),
+                "WRONG_DOCUMENT", "只读绑定期间活动图纸发生变化。");
+            _watched = doc;
+            _documentId = Guid.NewGuid().ToString("N");
+        }
         App.DocumentManager.DocumentToBeDeactivated += Invalidate;
         App.DocumentManager.DocumentToBeDestroyed += Invalidate;
         App.Idle += OnIdle;
@@ -55,7 +63,7 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
         var old = _watched;
         _watched = null;
         _documentId = "";
-        if (old == null) return;
+        if (old == null || broker.InspectionOnly) return;
         old.CommandWillStart -= CommandStarting;
         var db = old.Database;
         db.ObjectAppended -= Changed;
@@ -118,6 +126,54 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
             App.DocumentManager.Count, Sys("CMDACTIVE"), doc.CommandInProgress ?? "", Sys("UNDOCTL"),
             db.Insunits switch { UnitsValue.Millimeters => "mm", UnitsValue.Meters => "m", _ => "unknown" },
             _revision);
+    }
+
+    private object InspectStatus(bool includeLayers)
+    {
+        var docs = App.DocumentManager;
+        var doc = docs.MdiActiveDocument ?? throw new Rejection("NO_DOCUMENT", "没有活动文档。");
+        void CheckDocument() => Rejection.Require(ReferenceEquals(_watched, doc)
+            && ReferenceEquals(docs.MdiActiveDocument, doc) && doc.IsActive
+            && inspectionPath != null && IsTarget(doc, inspectionPath),
+            "WRONG_DOCUMENT", "原只读接入已失效，禁止自动切换目标。");
+        CheckDocument();
+        int cmdActive = Sys("CMDACTIVE");
+        int dbmod = Sys("DBMOD");
+        string command = doc.CommandInProgress ?? "";
+        object? summary = null;
+        if (includeLayers)
+        {
+            Rejection.Require(cmdActive == 0 && command.Length == 0 && App.IsQuiescent
+                && doc.Editor.IsQuiescent && App.GetSystemVariable("CMDNAMES") is string { Length: 0 },
+                "CAD_BUSY", "请等待 CAD 空闲后再读取图层。");
+            summary = Drawing.LayerSummary(doc.Database);
+            CheckDocument();
+            Rejection.Require(Sys("DBMOD") == dbmod && Sys("CMDACTIVE") == 0,
+                "STALE_DOCUMENT", "读取期间图纸状态发生变化，请重新核对。");
+        }
+        int insunits = Sys("INSUNITS");
+        return new
+        {
+            inspectionOnly = true,
+            documents = new[] { new { path = doc.Name, active = true, readOnly = doc.IsReadOnly } },
+            activeDatabasePath = doc.Database.Filename,
+            active = new
+            {
+                target = new Target(broker.Host.SessionId, _documentId, doc.Name, doc.Database.TileMode ? "model" : "layout"),
+                isActive = true,
+                documentCount = docs.Count,
+                isReadOnly = doc.IsReadOnly,
+                cmdActive,
+                command,
+                dbmod,
+                insunits,
+                unit = insunits switch { 4 => "mm", 6 => "m", _ => "unknown" },
+                layout = App.GetSystemVariable("CTAB")
+            },
+            summary,
+            hostVersion = "26.2.0.1226",
+            pluginVersion = Plugin.Extension.Version
+        };
     }
 
     private object Status()
@@ -224,6 +280,11 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
         {
             if (Environment.CurrentManagedThreadId != _thread)
                 throw new Rejection("WRONG_THREAD", "Idle 与 NETLOAD 不在同一线程。");
+            if (broker.InspectionOnly)
+            {
+                job.Run(j => InspectStatus(j.Request.Action == "status"), LogError);
+                return;
+            }
             string? command = job.Request.Action switch
             {
                 "apply" => ApplyCommand,

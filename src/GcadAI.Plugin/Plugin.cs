@@ -41,9 +41,21 @@ public sealed class Extension : IExtensionApplication
                 || !Environment.Is64BitProcess)
                 throw new InvalidOperationException("宿主不是已核对的浩辰 CAD 2026 x64 版本。");
 
-            // NETLOAD runs on the host thread. No document writes, prompts or background CAD calls here.
-            var broker = new Broker(host);
-            _dispatcher = new CadDispatcher(broker, root, Log);
+            // Read once at NETLOAD. A failed inspection binding must never fall back to sandbox mode.
+            string scopePath = Path.Combine(release.FullName, "inspect.local");
+            string? inspectionPath = null;
+            if (File.Exists(scopePath))
+            {
+                var scope = JsonSerializer.Deserialize<InspectionScope>(File.ReadAllText(scopePath), Wire.Json)
+                    ?? throw new InvalidDataException("缺少本次只读接入范围。");
+                var doc = App.DocumentManager.MdiActiveDocument
+                    ?? throw new InvalidOperationException("没有活动文档。");
+                using var process = Process.GetCurrentProcess();
+                inspectionPath = scope.Bind(process.Id, process.StartTime.ToUniversalTime().Ticks,
+                    App.GetSystemVariable("DWGTITLED"), doc.Name, doc.Database.Filename);
+            }
+            var broker = new Broker(host, inspectionOnly: inspectionPath != null);
+            _dispatcher = new CadDispatcher(broker, root, Log, inspectionPath);
             _dispatcher.Attach();
             _server = new PipeServer(broker, Log);
             Log("initialized", new
@@ -51,11 +63,14 @@ public sealed class Extension : IExtensionApplication
                 host.ProcessId,
                 host.SessionId,
                 host.SandboxPath,
+                broker.InspectionOnly,
                 version = Version,
                 runtime = Environment.Version.ToString(),
                 thread = Environment.CurrentManagedThreadId
             });
-            Tell("GcadAI M1 已初始化，仅限专用测试图。使用 GCADAISTOP 可停用本次服务。");
+            Tell(broker.InspectionOnly
+                ? "GcadAI 已只读接入当前 DWG，切图即失效。使用 GCADAISTOP 可停用本次服务。"
+                : "GcadAI M1 已初始化，仅限专用测试图。使用 GCADAISTOP 可停用本次服务。");
         }
         catch (Exception error)
         {

@@ -3,8 +3,9 @@ using GcadAI.Protocol;
 namespace GcadAI.Core;
 
 // One host lane. Control requests never wait on the CAD thread.
-internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
+internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool inspectionOnly = false)
 {
+    private static readonly string[] InspectionActions = ["capabilities", "discover", "documents", "status"];
     private const int MaxRetained = 256;
     private readonly object _gate = new();
     private readonly Dictionary<string, (string Digest, Job Job)> _history = new();
@@ -15,6 +16,7 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
     private bool _blocked;
 
     public Identity Host { get; } = host;
+    public bool InspectionOnly { get; } = inspectionOnly;
     public bool Blocked
     {
         get
@@ -51,6 +53,8 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
         lock (_gate)
         {
             if (_stopped) return Reject("STOPPED", "服务已停止。");
+            if (InspectionOnly && !InspectionActions.Contains(r.Action))
+                return Reject("INSPECTION_ONLY", "本次接入仅允许读取绑定文档的状态与图层摘要。");
             if (_history.TryGetValue(r.RequestId, out var old))
             {
                 if (old.Digest != r.Fingerprint()) return Reject("ID_CONFLICT", "该编号已用于不同内容。");
@@ -85,11 +89,12 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
             if (r.Action == "capabilities")
                 return Task.FromResult(Host.Reply(r, new
                 {
-                    actions = Wire.Actions,
-                    operations = new[] { "line", "setLine", "dimAligned" },
+                    actions = InspectionOnly ? InspectionActions : Wire.Actions,
+                    operations = InspectionOnly ? Array.Empty<string>() : new[] { "line", "setLine", "dimAligned" },
                     Wire.MaxOperations,
                     Wire.MaxBytes,
-                    sandboxOnly = true,
+                    sandboxOnly = !InspectionOnly,
+                    InspectionOnly,
                     blocked = Blocked,
                     PendingWriteId
                 }));

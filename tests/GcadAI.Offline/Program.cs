@@ -109,6 +109,39 @@ internal static class Program
 
     private static void HostTests()
     {
+        Test("inspection/process lifetime and exact document", () =>
+        {
+            var scope = JsonSerializer.Deserialize<InspectionScope>(
+                """{"processId":123,"startTimeUtcTicks":638000000000000123,"drawingName":"模板 - 副本.dwg"}""", Wire.Json)!;
+            const string file = @"D:\测试\模板 - 副本.dwg";
+            const long ticks = 638000000000000123;
+            Check(scope.Bind(123, ticks, 1, file, file) == file);
+            Expect("STALE_SESSION", () => scope.Bind(124, ticks, 1, file, file));
+            Expect("STALE_SESSION", () => scope.Bind(123, ticks + 1, 1, file, file));
+            Expect("WRONG_DOCUMENT", () => scope.Bind(123, ticks, 0, file, file));
+            Expect("WRONG_DOCUMENT", () => scope.Bind(123, ticks, 1, file, @"C:\测试\模板 - 副本.dwg"));
+            Expect("WRONG_DOCUMENT", () => scope.Bind(123, ticks, 1, Host.SandboxPath, Host.SandboxPath));
+        });
+        Test("inspection/no writes, prompts, previews or generic queries enter host queue", () =>
+        {
+            var b = new Broker(Host, inspectionOnly: true);
+            foreach (var action in Wire.Actions.Except(["capabilities", "discover", "documents", "status"]))
+            {
+                var rejected = b.Submit(Write with { Action = action });
+                Check(rejected.IsCompletedSuccessfully
+                    && rejected.Result is { Code: "INSPECTION_ONLY", Committed: false });
+                Check(b.Pending == null && b.PendingWriteId == null);
+            }
+            var caps = b.Submit(new Request(1, "c", "capabilities")).Result;
+            var fields = JsonSerializer.SerializeToElement(caps.Data, Wire.Json);
+            Check(fields.GetProperty("inspectionOnly").GetBoolean()
+                && !fields.GetProperty("sandboxOnly").GetBoolean()
+                && fields.GetProperty("operations").GetArrayLength() == 0
+                && fields.GetProperty("actions").GetArrayLength() == 4);
+            var status = b.Submit(new Request(1, "s", "status"));
+            b.Pending!.Run(_ => "read", _ => { });
+            Check(status.Result is { Ok: true, Committed: false });
+        });
         Test("binding/DWGTITLED and both full paths", () =>
         {
             string path = Host.SandboxPath;
