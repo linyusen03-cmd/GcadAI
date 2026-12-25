@@ -2,11 +2,11 @@
 
 面向浩辰 CAD 2026 的本地 .NET 绘图与编辑插件。AI 或 Python 通过命名管道读取已打开的图纸、请求用户点选、执行绘图批次并回读结果。支架示例的尺寸与构件关系由 Python 计算，插件负责 CAD 操作。
 
-**版本 `0.1.0-m1.3`　|　协议 v1　|　M0 离线核验完成　|　M1 待隔离加载**
+**版本 `0.1.0-m1.4`　|　协议 v1　|　M0 离线核验完成　|　M1 隔离试验中**
 
-> 当前版本仅限本项目的专用测试图。真实 CAD 的初始化、命令上下文、事务、撤销和原生预览尚未验收。不得在生产进程中加载。
+> 当前版本仅限本项目的专用测试图。首次加载已验证插件入口和管道连通，识图时发现一项宿主未实现的属性。修复过程见[现场试验](reports/02-host.md)。不得在生产进程中加载。
 >
-> 本次离线构建为 0 警告、0 错误。55 项 C# 检查和 12 项 Windows 管道测试通过。测试程序使用内存模拟图纸，尚无生产图性能数据。
+> 本次离线构建为 0 警告、0 错误。57 项 C# 检查和 12 项 Windows 管道测试通过。测试程序使用内存模拟图纸，尚无生产图性能数据。
 
 [需求 V1.2](浩辰CAD2026_AI绘图插件需求说明书.md) · [M0 报告](reports/00-environment.md) · [离线测试报告](reports/01-offline.md) · [首次加载手册](docs/deployment/manual-load.md) · [现场试验](docs/testing/m1.md) · [迁移清单](docs/migration/README.md) · [接口文档](docs/api/protocol-v1.md)
 
@@ -16,7 +16,7 @@
 |---|---|
 | 了解项目和功能限制 | 本页与[架构设计](docs/architecture/design.md) |
 | 打开测试图 | `sandbox\rack-demo.dwg`，本机公制模板的独立副本 |
-| 选择首个候选插件 | `artifacts\m1-ccaeabd65576\GcadAI.Plugin.dll`，只在隔离进程内用 NETLOAD |
+| 选择首个候选插件 | `artifacts\m1-7b0eb9549479\GcadAI.Plugin.dll`，只在隔离进程内用 NETLOAD |
 | 核对版本、二进制和测试图摘要 | 同目录 `manifest.json` 及 `scripts/Check-Package.ps1` |
 | 编译、测试与打包 | [开发和构建](docs/development/build.md) |
 | 调用命令行 | `scripts/gcad.py`，支持发现、查询、原生输入、JSON 文件及请求控制 |
@@ -77,7 +77,7 @@ flowchart LR
 Set-Location -LiteralPath 'C:\Users\study\Desktop\工具\AI接入CAD插件'
 
 # 只检查已经交付的包及测试图
-.\scripts\Check-Package.ps1 -Package .\artifacts\m1-ccaeabd65576
+.\scripts\Check-Package.ps1 -Package .\artifacts\m1-7b0eb9549479
 
 # 只构建工程
 .\scripts\Build.ps1

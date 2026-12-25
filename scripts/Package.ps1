@@ -29,7 +29,7 @@ try {
             binary = $artifact.Name
             sha256 = $hash
             fixture = 'sandbox/rack-demo.dwg'
-            fixtureSha256 = (Get-FileHash -LiteralPath 'sandbox\rack-demo.dwg' -Algorithm SHA256).Hash
+            fixtureSha256 = Get-SandboxDigest (Join-Path $ProjectRoot 'sandbox\rack-demo.dwg')
             offlineReport = "reports/runs/offline-$stamp.txt"
             scope = 'M1 isolated manual load only'
         } | ConvertTo-Json | Set-Content -LiteralPath $manifest -Encoding utf8NoBOM

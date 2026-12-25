@@ -42,7 +42,7 @@ M0 离线核验，2026-12-25。对应 V1.2 第 2、4、5、7、8 节。本文区
 
 ## 3. 文档、状态与锁
 
-1. 从 `App.DocumentManager` 枚举文档并读取 `MdiActiveDocument`。以进程会话和本次打开实例的独立标识绑定，核对 `Document.IsActive`、`IsNamedDrawing`、`Name`、`Database.Filename`。结合 `DWGTITLED`、`DWGPREFIX`、`DWGNAME` 交叉核对完整路径。文档未命名、路径不唯一、切换或重开均拒绝旧写请求。
+1. 从 `App.DocumentManager` 枚举文档并读取 `MdiActiveDocument`。以进程会话和本次打开实例的独立标识绑定，核对 `Document.IsActive`、`Name`、`Database.Filename` 和 `DWGTITLED`。文档未命名、路径不唯一、切换或重开均拒绝旧写请求。M1.3 实测发现该宿主版本的 `Document.IsNamedDrawing` 直接抛出 `NotImplementedException`，M1.4 起不再使用，见[现场记录](../../reports/02-host.md)。
 2. 读取 `Document.IsReadOnly`、`CommandInProgress`、`Editor.IsQuiescent`、`App.IsQuiescent`、`CMDACTIVE`、`CMDNAMES`。本机帮助列出 CMDACTIVE 位值 1、2、4、8、16，覆盖普通命令、透明命令、脚本、对话框、DDE 或 LISP。发起前要求空闲和该值为 0。进入命令回调后再读，若宿主把插件自身计作活动命令，先在隔离环境证明来源和状态组合。未知位、混入其他命令、无法区分自身时一律拒写，不强制结束用户命令。
 3. `Document.LockDocument() → DocumentLock`，另有 `LockDocument(DocumentLockMode, string globalCommandName, string localCommandName, bool promptIfFails)`。锁实现 `IDisposable`，`Document.LockMode()` 和 `LockMode(bool bIncludeMyLocks)` 可见。应用上下文写入须验证显式锁，普通命令的自动锁行为单测，避免重复锁定。锁失败时退出，禁止等待用户输入期间占用写事务。
 4. 读取 `Database.CurrentSpaceId`、`TileMode`、`LayoutManager.Current.CurrentLayout`、`CTAB`、`CVPORT`，区分模型、布局及浮动视口。核对 `Database.Insunits`、`Measurement`、样式和输入声明。帮助中 INSUNITS 0 表示未指定，4 为毫米，6 为米。它控制插入缩放，仍需确认工程坐标单位。

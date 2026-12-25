@@ -33,3 +33,11 @@ function Invoke-ProjectDotnet {
     & $Dotnet @args
     if ($LASTEXITCODE -ne 0) { throw "dotnet 执行失败，退出码 $LASTEXITCODE" }
 }
+
+function Get-SandboxDigest([string] $Path) {
+    # Match the plugin's read-only sharing mode while the test drawing is open.
+    $sharing = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
+    $file = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, $sharing)
+    try { return (Get-FileHash -InputStream $file -Algorithm SHA256).Hash }
+    finally { $file.Dispose() }
+}

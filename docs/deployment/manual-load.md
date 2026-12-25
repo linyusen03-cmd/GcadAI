@@ -8,9 +8,9 @@
 |---|---|
 | 工程根目录 | `C:\Users\study\Desktop\工具\AI接入CAD插件` |
 | 测试图 | `sandbox\rack-demo.dwg` |
-| 插件 | `artifacts\m1-ccaeabd65576\GcadAI.Plugin.dll` |
-| 版本 | `0.1.0-m1.3`，代码提交 `6c51f62` |
-| DLL SHA-256 | `CCAEABD6557617F0EB3E126524B7E941917EE56F0899695ABCA825FF84CA34A2` |
+| 插件 | `artifacts\m1-7b0eb9549479\GcadAI.Plugin.dll` |
+| 版本 | `0.1.0-m1.4`，代码提交 `b526657` |
+| DLL SHA-256 | `7B0EB954947909E7559BAD0A9ACA9DF43B6F0BE9491A0D155C6DAF31E08BCB84` |
 | 测试图 SHA-256 | `7B84A7298D7798465015FD8AEDC5214A056B885D93C7FA2F748FBDAA5706FF54` |
 
 测试图由安装缓存 `UserDataCache\Template\gcadiso.dwt` 按字节复制为专用 DWG，已核对 AC1032 文件头及完整摘要。可打开性及实际单位、样式须由浩辰读取确认。它不含任何项目生产图的拷贝。出现模板提示、图形修复提示、只读提示或单位不明时停在当前步骤。
@@ -30,7 +30,7 @@
 项目根目录下使用 PowerShell 7。文件检查不会接入 CAD。只有获准且手动加载后才执行发现与探针。
 
 ```powershell
-.\scripts\Check-Package.ps1 -Package .\artifacts\m1-ccaeabd65576
+.\scripts\Check-Package.ps1 -Package .\artifacts\m1-7b0eb9549479
 ```
 
 ```powershell

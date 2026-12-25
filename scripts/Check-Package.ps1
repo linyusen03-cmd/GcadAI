@@ -11,7 +11,7 @@ $meta = Get-Content -LiteralPath (Join-Path $dir.FullName 'manifest.json') -Raw 
 $binary = Join-Path $dir.FullName 'GcadAI.Plugin.dll'
 $dwg = Join-Path $ProjectRoot 'sandbox\rack-demo.dwg'
 $hash = (Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash
-$fixture = (Get-FileHash -LiteralPath $dwg -Algorithm SHA256).Hash
+$fixture = Get-SandboxDigest $dwg
 if ($hash -ne $meta.sha256 -or $dir.Name -ne ('m1-' + $hash.Substring(0, 12)) -or
     (Get-Item -LiteralPath $binary).VersionInfo.ProductVersion -ne $meta.informationalVersion -or
     $meta.binary -ne 'GcadAI.Plugin.dll' -or $fixture -ne $meta.fixtureSha256 -or

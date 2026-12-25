@@ -13,7 +13,7 @@ if ($hash -ne $pin.template.sha256) {
 }
 [void][IO.Directory]::CreateDirectory((Split-Path -Parent $target))
 if (-not (Test-Path -LiteralPath $target)) { [IO.File]::Copy($template, $target, $false) }
-if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $hash) {
+if ((Get-SandboxDigest $target) -ne $hash) {
     throw "已存在不同内容的测试图，请保留现场，不覆盖 $target"
 }
 Write-Output "测试图副本已核对 $target ($hash)"

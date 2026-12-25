@@ -1,6 +1,6 @@
 # GcadAI 本地协议 v1
 
-适用于 `0.1.0-m1.3`。结构定义见[请求 Schema](../../schemas/request-v1.schema.json)和[响应 Schema](../../schemas/response-v1.schema.json)。另有[静态请求示例](../../examples/json/)。这些例子内的目标和 Handle 均为占位值，实际调用请从本次会话读取。
+适用于 `0.1.0-m1.4`。结构定义见[请求 Schema](../../schemas/request-v1.schema.json)和[响应 Schema](../../schemas/response-v1.schema.json)。另有[静态请求示例](../../examples/json/)。这些例子内的目标和 Handle 均为占位值，实际调用请从本次会话读取。
 
 ## 帧与连接
 
