@@ -2,13 +2,23 @@
 
 面向浩辰 CAD 2026 的本地 .NET 绘图与编辑插件。AI 或 Python 通过命名管道读取已打开的图纸、请求用户点选、执行绘图批次并回读结果。支架示例的尺寸与构件关系由 Python 计算，插件负责 CAD 操作。
 
-**版本 `0.1.0-m1.4`　|　协议 v1　|　M0 离线核验完成　|　M1 隔离试验中**
+**版本 `0.1.0-m1.5`　|　协议 v1　|　M0 离线核验完成　|　M1 主流程已在隔离图实测**
 
-> 当前版本仅限本项目的专用测试图。首次加载已验证插件入口和管道连通，识图时发现一项宿主未实现的属性。修复过程见[现场试验](reports/02-host.md)。不得在生产进程中加载。
+> 仅在浩辰 CAD 2026 `26.2.0.1226` 的独立测试进程加载。已通过 .NET 主通道完成发现、查询、原生点选、支架绘制、修改、自动撤销、独立回读和 PNG 导出。两点输入与 Esc 在 M1.4 实测，联动修改的自动撤销与预览在 M1.5 实测。完整范围及未测项见[现场记录](reports/02-host.md)。禁止在生产进程试用。
 >
-> 本次离线构建为 0 警告、0 错误。57 项 C# 检查和 12 项 Windows 管道测试通过。测试程序使用内存模拟图纸，尚无生产图性能数据。
+> [本版离线构建](reports/runs/offline-20261225T085514989Z.txt)为 0 警告、0 错误，62 项 C# 检查、12 项 Windows 管道测试通过。测试程序使用内存模拟图纸，尚无生产图性能数据。
 
 [需求 V1.2](浩辰CAD2026_AI绘图插件需求说明书.md) · [M0 报告](reports/00-environment.md) · [离线测试报告](reports/01-offline.md) · [首次加载手册](docs/deployment/manual-load.md) · [现场试验](docs/testing/m1.md) · [迁移清单](docs/migration/README.md) · [接口文档](docs/api/protocol-v1.md)
+
+### 本机实测结果
+
+同一窗口导出的两张原生 PNG 可点击放大。右柱升高 600 mm，斜梁跟随柱顶，左柱高 2000 mm 和实测柱距 5000 mm 保持不变。两次出图前后均核对模型、图层和标注样式。
+
+| [右柱 3000 mm · 自动撤销后](sandbox/previews/034664ed8ce14a1fa577075ee9b00257.png) | [右柱 3600 mm · 再次改高后](sandbox/previews/3ce18fa85cf345c1a7972084c3da993a.png) |
+|---|---|
+| ![右柱 3000 mm 的支架](sandbox/previews/034664ed8ce14a1fa577075ee9b00257.png) | ![右柱 3600 mm 的支架](sandbox/previews/3ce18fa85cf345c1a7972084c3da993a.png) |
+
+试验结束时已将右柱调回 3000 mm，内存中的 4 个图元与第一次创建后完全匹配。磁盘测试图仍为空白基线，重新打开不会看到未保存的试画。上图和本机原始记录均保留在项目目录，不随 Git 分发。
 
 ## 1. 先看交付物
 
@@ -16,7 +26,7 @@
 |---|---|
 | 了解项目和功能限制 | 本页与[架构设计](docs/architecture/design.md) |
 | 打开测试图 | `sandbox\rack-demo.dwg`，本机公制模板的独立副本 |
-| 选择首个候选插件 | `artifacts\m1-7b0eb9549479\GcadAI.Plugin.dll`，只在隔离进程内用 NETLOAD |
+| 选择本机实测插件 | [GcadAI.Plugin.dll](artifacts/m1-4739b5ab5563/GcadAI.Plugin.dll)，位于 `artifacts\m1-4739b5ab5563`，只在隔离进程内用 NETLOAD |
 | 核对版本、二进制和测试图摘要 | 同目录 `manifest.json` 及 `scripts/Check-Package.ps1` |
 | 编译、测试与打包 | [开发和构建](docs/development/build.md) |
 | 调用命令行 | `scripts/gcad.py`，支持发现、查询、原生输入、JSON 文件及请求控制 |
@@ -31,14 +41,14 @@
 | 范围 | 已编译的能力 | 验证边界 |
 |---|---|---|
 | 会话 | 当前 Windows 登录会话发现、PID 与插件会话绑定、活动图和已打开文档读取 | 多个匹配项时拒绝默认挑选。只允许唯一专用测试图执行图元操作 |
-| 状态 | 路径、只读、DBMOD、命令、UNDOCTL、UCS、空间、单位、图层、标注样式和关联文字样式 | 厂商接口调用和实际返回值待测 |
-| 交互 | 原生单点、两点、Esc 处理 | 只允许与 WCS 重合的 UCS。通信超时后可能仍需按 Esc |
+| 状态 | 路径、只读、DBMOD、命令、UNDOCTL、UCS、空间、单位、图层、标注样式和关联文字样式 | 已在公制测试图回读，图层 0，标注 ISO-25，文字 Standard |
+| 交互 | 原生单点、两点、Esc 处理 | 已实测连续两点与第二点 Esc，独立单点提示尚未在浩辰中单独验证。只允许 UCS 与 WCS 重合 |
 | 绘制 | `line`、`dimAligned` | 真实原生对象。示例为两柱、一根斜梁和一个柱距标注 |
 | 编辑 | `setLine` 按 Handle、图层和原始端点修改直线 | 支架示例联动右柱和斜梁，保留其他图元 |
 | 核验 | 预检、提交前检查、新事务回读、调用端再查 | 外层事务、只读及原值不符时拒绝执行 |
-| 预览 | 模型空间矩形窗口，使用 `PublishToWeb PNG.pc3` | 未旋转俯视图，只有原生 PNG 才可作为视觉证据 |
+| 预览 | 模型空间矩形窗口，使用 `PublishToWeb PNG.pc3` | 未旋转俯视图实测 1600 × 1280，独立文件输出 |
 | 恢复 | 取消、查询原请求、重复请求保护、回执、封锁不确定写入 | 记录限当前进程会话，重启后须先核对图纸 |
-| 撤销 | 一个普通模态命令承载一批图元操作，另有撤销后的快照比较 | 由用户执行一次原生 U，实际撤销边界待测 |
+| 撤销 | `undo` 根据来源编号执行一次原生 U，并与写前快照对照 | 已实测只还原最近一次右柱与斜梁修改。期间有其他 CAD 命令则拒绝 |
 
 本包没有开放保存、另存、删除、任意命令、脚本执行、动态 DLL 加载、自动开图或自启动。M2 的参数持久化、普通及嵌套块编辑、增量读取、批量属性和其余 P0 项仍待开发。实际迁移清单另有 52 项归并工作流，尚未通过 M3 验收。
 
@@ -77,7 +87,7 @@ flowchart LR
 Set-Location -LiteralPath 'C:\Users\study\Desktop\工具\AI接入CAD插件'
 
 # 只检查已经交付的包及测试图
-.\scripts\Check-Package.ps1 -Package .\artifacts\m1-7b0eb9549479
+.\scripts\Check-Package.ps1 -Package .\artifacts\m1-4739b5ab5563
 
 # 只构建工程
 .\scripts\Build.ps1
@@ -91,7 +101,7 @@ Set-Location -LiteralPath 'C:\Users\study\Desktop\工具\AI接入CAD插件'
 
 新包输出到 `artifacts/m1-<SHA256 前 12 位>`。测试报告放在 `reports/runs`。源码或 Git 版本变化后应以本次新清单为准。正式加载前先核对路径和摘要，禁止从编译缓存目录直接装载。
 
-## 5. 第一次手动加载
+## 5. 手动加载
 
 **首次操作由用户明确授权并手动完成。** 按[加载及退出手册](docs/deployment/manual-load.md)执行，先保存并关闭生产图，再启动独立浩辰测试进程，确保只有 `sandbox\rack-demo.dwg` 处于打开状态。
 
@@ -161,7 +171,7 @@ with Client.connect(pid=pid, session_id=session) as cad:
 
 ## 8. 完整支架演示
 
-正式试画前先完成[现场试验 L0 至 L4](docs/testing/m1.md)，包括点选取消、单线写入以及单次 U 恢复空图。下列尺寸只用于测试。预检不会新增图元，带 `--apply` 的操作将提交到测试图内存。
+以下示例供新测试会话使用。先按[现场试验 L0 至 L4](docs/testing/m1.md)检查环境、点选取消、单线写入和撤销。当前图中已有支架时请直接使用本会话的原编号查询。下列尺寸只用于测试。预检不会新增图元，带 `--apply` 的操作将提交到测试图内存。
 
 ```powershell
 $demo = @('-I','-S','-B','-X','utf8','.\examples\python\rack.py','--pid',$cadPid,'--session',$session)
@@ -178,24 +188,33 @@ $drawId = '替换为 draw 返回的 requestId'
 & $py @demo raise --source $drawId --height 3600 --apply
 $changeId = '替换为 raise 返回的 requestId'
 & $py @demo check --source $changeId
-& $py @demo preview --source $changeId
 
-# 用户执行一次原生 U 后，仅核对该修改是否被撤销
+# 仅撤销本次改高。核对来源后，由插件执行 U，不需手动输入
+$state = & $py @cli status | ConvertFrom-Json
+if (-not $state.ok -or $state.data.undoableRequestId -cne $changeId) {
+    throw '写入批次或图纸状态已变，停止撤销。'
+}
+& $py @cli undo --path $dwg --source $changeId
+if ($LASTEXITCODE -ne 0) { throw '先核对撤销请求与图元，禁止重发。' }
 & $py @demo after-undo --source $changeId
+& $py @demo check --source $drawId
 ```
 
 预期新增 3 条直线与 1 个对齐标注。柱距为 5000 mm，初始柱高为 2000 和 3000 mm。修改后右柱高为 3600 mm，斜梁两端仍落在柱顶。一次撤销后只恢复右柱及对应梁端。模型空间已有其他对象时，首次试画会拒绝叠画。
 
-`sandbox/runs/<requestId>.jsonl` 记录写前快照、批次、Handle 和回读结果，供同一会话中检查与撤销对照。跨会话持久构件标识属于 M2。支架尺寸记录不是工程设计结论。
+**自动撤销有顺序要求。** 从要撤销的 `apply` 到 `undo` 之间可执行状态查询和独立回读。`preview`、`prompt` 或用户发起的其他 CAD 命令会使候选失效。需要修改后预览时，可按[现场试验](docs/testing/m1.md)将出图与撤销分为两轮。禁止用新取到的候选编号替代业务端原本要撤销的编号。
+
+`sandbox/runs/<requestId>.jsonl` 记录写前快照、批次、Handle 和回读结果，供同一会话中检查与撤销对照。跨会话持久构件标识属于 M2。示例尺寸仅用于软件试验。
 
 ## 9. 通信失败及恢复
 
 | 信号 | 应采取的操作 |
 |---|---|
-| `committed=false` | 本请求未提交图纸事务，检查错误原因 |
-| `committed=true, saved=false` | 图纸内存已提交，尚未存盘 |
+| `committed=false` | 本请求未提交图纸变更。预检、读取、预览也会返回此值 |
+| `committed=true, saved=false` | 本次事务或已核实的原生撤销在内存中生效，尚未存盘 |
 | `committed=null` | 结果不明，保留现场，禁止重发 |
 | `VERIFY_FAILED`、`ROLLBACK_UNKNOWN`、`COMMIT_UNKNOWN` | 停止写入，独立读取现场，记录日志和最后请求 |
+| `STALE_UNDO`、`UNDO_UNKNOWN` | 前者表示未执行，后者表示结果不确定。两者均需先核对现场，禁止盲退 |
 | `RECEIPT_PENDING` | 核对 `pendingWriteId`。先查原编号，不能换新编号继续操作 |
 | `QUEUE_TIMEOUT`、`IN_PROGRESS` | 等待原任务状态，不据通信超时判定执行失败 |
 

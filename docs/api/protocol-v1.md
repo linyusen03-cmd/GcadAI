@@ -1,6 +1,6 @@
 # GcadAI 本地协议 v1
 
-适用于 `0.1.0-m1.4`。结构定义见[请求 Schema](../../schemas/request-v1.schema.json)和[响应 Schema](../../schemas/response-v1.schema.json)。另有[静态请求示例](../../examples/json/)。这些例子内的目标和 Handle 均为占位值，实际调用请从本次会话读取。
+适用于 `0.1.0-m1.5`。结构定义见[请求 Schema](../../schemas/request-v1.schema.json)和[响应 Schema](../../schemas/response-v1.schema.json)。另有[静态请求示例](../../examples/json/)。这些例子内的目标和 Handle 均为占位值，实际调用请从本次会话读取。
 
 ## 帧与连接
 
@@ -20,6 +20,7 @@
 | `prompt` | `target`、`kind` | 原生交互 | `point` 或 `twoPoints`，返回 WCS 三维点列表。仅接受与 WCS 重合的 UCS |
 | `validate` | `target`、`coordinates`、`operations` | 预检 | `validationId`、`revision`、原模型空间数量、操作数。零写入 |
 | `apply` | 同预检，再加 `validationId` | 原子写入 | 新增、修改、删除数量，逐项 `id`、`handle`、`status` 和实际图元字段 |
+| `undo` | `target`、`referenceId` | 原生撤销 | 退回最近一次已核验的插件批次。返回 `undone`、`referenceId`、`modelCount` 和 `verified` |
 | `preview` | `target`、`coordinates`、`window` | 文件输出 | `[xmin,ymin,xmax,ymax]` 指定 WCS 窗口，返回 PNG 路径、宽高、大小和设备 |
 | `request_status` | `sessionId`、`referenceId` | 控制读取 | `phase`、原结果 `result`。未完成时结果为空 |
 | `cancel` | `sessionId`、`referenceId` | 控制变更 | `cancelAccepted` 仅表示已接受取消申请，最终状态仍按原编号核对 |
@@ -41,9 +42,16 @@
 
 预检和执行只改变 `requestId`、`action` 并新增 `validationId`。预检票据只使用一次，120 秒后失效。大批次应由调用方明确设计分批与核验办法，插件不自动拆单。
 
+## 撤销一笔插件写入
+
+1. 由调用方保留上次成功 `apply` 的 `requestId`，完成回读和接收确认。保持文档空闲，不插入其他 CAD 命令。`prompt` 和 `preview` 都使用 CAD 命令。
+2. 查询 `status.data.undoableRequestId`，只在与预期批次相同时继续。`status`、`query` 和 `verify` 可用于复核。禁止直接取当前候选编号代替业务端原本需要撤销的编号。
+3. 新建一个 `undo` 请求，使用本次 `target`，将预期的 `apply` 编号填入 `referenceId`。接口仅尝试一次原生 U。成功后按写入结果确认回执，再以独立查询对照修改前的几何。DBMOD 可能依然非零。
+4. 断线时查询此次 `undo` 自己的请求编号。禁止换编号重试或退回第二笔。若 `status` 无候选，或收到 `STALE_UNDO`，重新读取并保留现场。
+
 ## 结果含义
 
-`ok` 表示本次操作是否达到协议层预期。`committed` 仅表示当前调用是否提交了图纸写事务。`null` 表示状态未知。`saved` 在 M1 恒为 `false`。顶层 `channel` 为 `dotnet`，还返回 `requestId`、`processId`、`sessionId`、`action`、`documentId`、`expectedPath`、`code`、`message` 和 `data`。涉及目标的标识来自请求，拒绝时请用 `status` 核对实际图纸。无法解析编号时可为空字符串。
+`ok` 表示本次操作是否达到协议层预期。`committed=true` 表示本次 `apply` 的图纸事务已提交，或 `undo` 已执行并通过宿主回读。`null` 表示状态未知。`saved` 在 M1 恒为 `false`。顶层 `channel` 为 `dotnet`，还返回 `requestId`、`processId`、`sessionId`、`action`、`documentId`、`expectedPath`、`code`、`message` 和 `data`。涉及目标的标识来自请求，拒绝时请用 `status` 核对实际图纸。无法解析编号时可为空字符串。
 
 `request_status` 自身是只读操作，原请求的提交结论在 `data.result.committed`。`queued`、`running`、`committing`、`verifying`、`exporting` 都是进行中，`done` 才是终态。原始成功写响应含 `receipt`，SDK 完成确认后移除它。纯 JSON 客户端也必须按提交结果发送回执。未完成或状态未知时禁止盲目重放。
 
@@ -58,6 +66,8 @@
 | `READ_ONLY`、`NO_STATE`、`NO_LOCK`、`OUTER_TRANSACTION`、`WRONG_THREAD`、`UNDO_UNAVAILABLE` | 暂停写入，保留环境及上下文日志 |
 | `UNIT_MISMATCH`、`BAD_LAYER`、`BAD_STYLE`、`UNSUPPORTED_UCS` | 从现场读取单位、图层、样式和坐标系，不能猜测 |
 | `NEED_VALIDATION`、`STALE_PLAN`、`STALE_OBJECT` | 原预检或原值失效，重新读图并核实范围 |
+| `STALE_UNDO` | 未执行 U。来源编号、命令顺序、文档、变化序号或写后快照与受保护的最近一笔不符 |
+| `UNDO_UNKNOWN` | 已进入原生撤销阶段但结果无法确认。停止写入，只读核对，禁止再次撤销 |
 | `BUSY`、`CAD_BUSY`、`IN_PROGRESS`、`CANCELLED`、`QUEUE_TIMEOUT`、`STOPPED` | 确认原任务状态。不要取消用户正在进行的命令 |
 | `DISPATCH_PENDING`、`DISPATCH_UNKNOWN` | 旧命令回调未核清，检查宿主及日志，暂停调度 |
 | `UNKNOWN_REQUEST`、`ID_CONFLICT`、`BAD_RECEIPT`、`RECEIPT_PENDING` | 核对原编号及会话，查询实际结果。不可据此推断失败 |

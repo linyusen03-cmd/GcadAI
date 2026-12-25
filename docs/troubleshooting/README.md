@@ -11,6 +11,8 @@
 | `active` 为空 | 专用图路径、是否已命名、是否处于当前模型空间 | 检查是否误开了原始模板、同名副本或生产图。不要重命名生产图 |
 | `CAD_BUSY` 或 `QUEUE_TIMEOUT` | CMDACTIVE、CMDNAMES、已有命令、是否为模态窗口 | 等待用户完成当前操作，核对原编号。不要连续发送命令 |
 | `NO_LOCK`、`UNDO_UNAVAILABLE`、`OUTER_TRANSACTION` | `context` 日志的实际命令、锁、UNDOCTL、UndoRecording | 记录版本和宿主状态，停止试画，不放宽写入条件 |
+| `STALE_UNDO` | 原始写入编号、`status.data.undoableRequestId`、中间的命令和图纸变化 | 已拒绝执行。只读核对当前图，不能改用最新编号盲退 |
+| `UNDO_UNKNOWN` | 原撤销请求、当前图元和修改前快照 | 已封锁后续写入。禁止再次撤销或自动补画 |
 | `WRONG_FIXTURE` | 标准模板摘要、测试图是否曾保存、是否重解析路径 | 保留异常副本并确认基线恢复方式 |
 | 交互超时 | CAD 是否仍在原生点选 | 用户按 Esc 退回。另开连接按编号查询或请求取消，禁止模拟按键 |
 | `DISPATCH_PENDING` | `dispatchStalled`、旧命令是否返回 | 不复用槽位。退出并重新隔离测试前先核对原请求 |
