@@ -22,7 +22,7 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
     private string _documentId = "";
     private long _revision;
     private bool _inside;
-    private (Job Job, string Name)? _scheduled;
+    private readonly CommandSlot _slot = new();
 
     public void Attach()
     {
@@ -42,6 +42,7 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
     private void Invalidate(object sender, DocumentCollectionEventArgs e)
     {
         if (!ReferenceEquals(e.Document, _watched)) return;
+        _slot.Invalidate();
         try { Unwatch(); }
         catch (Exception error) { LogError(error); }
     }
@@ -79,7 +80,13 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
         _revision = 0;
     }
 
-    private static int Sys(string name) => Convert.ToInt32(App.GetSystemVariable(name));
+    private static int Sys(string name)
+    {
+        object value = App.GetSystemVariable(name);
+        if (value is not (short or int or long or byte or ushort))
+            throw new Rejection("NO_STATE", $"系统变量 {name} 不可用。");
+        return Convert.ToInt32(value);
+    }
     private static bool IsTarget(Document doc, string path) =>
         doc.IsNamedDrawing && string.Equals(doc.Name, path, StringComparison.OrdinalIgnoreCase)
         && string.Equals(doc.Database.Filename, path, StringComparison.OrdinalIgnoreCase);
@@ -113,11 +120,13 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
                     state.IsModelSpace ? "model" : "layout"),
                 state.Revision, state.IsReadOnly, state.CmdActive, state.Command, state.UndoCtl, state.Unit,
                 state.DocumentCount, state.IsActive, dbmod = Sys("DBMOD"), insunits = Sys("INSUNITS"),
-                layout = App.GetSystemVariable("CTAB"), ucs = doc.Editor.CurrentUserCoordinateSystem.ToArray()
+                layout = App.GetSystemVariable("CTAB"), ucs = doc.Editor.CurrentUserCoordinateSystem.ToArray(),
+                quiescent = App.IsQuiescent, editorQuiescent = doc.Editor.IsQuiescent,
+                undoRecording = doc.Database.UndoRecording, cmdNames = App.GetSystemVariable("CMDNAMES")
             };
         }
-        return new { documents, active, broker.Host.SandboxPath, broker.Blocked,
-            hostVersion = "26.2.0.1226", pluginVersion = GetType().Assembly.GetName().Version?.ToString() };
+        return new { documents, active, broker.Host.SandboxPath, broker.Blocked, dispatchStalled = _slot.IsStalled,
+            hostVersion = "26.2.0.1226", pluginVersion = Plugin.Extension.Version };
     }
 
     private static void CheckFixture(string path)
@@ -138,7 +147,17 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
             ?? throw new Rejection("NO_DOCUMENT", "没有活动图。");
         Rejection.Require(ReferenceEquals(_watched, doc), "WRONG_DOCUMENT", "活动图已变化，请重新绑定。");
         var state = State(doc);
+        if (command.Length > 0)
+            log("context", new { job.Request.RequestId, command, state.Command, state.CmdActive,
+                state.UndoCtl, state.Revision, appContext = App.DocumentManager.IsApplicationContext,
+                lockMode = doc.LockMode(true).ToString(), recording = doc.Database.UndoRecording });
         Binding.Check(job.Host, job.Request, state, command);
+        if (job.Request.Action is "apply" or "validate")
+            Rejection.Require(doc.Database.UndoRecording, "UNDO_UNAVAILABLE", "数据库未记录撤销。");
+        if (command == ApplyCommand)
+            Rejection.Require(!App.DocumentManager.IsApplicationContext && doc.LockMode(true) is
+                DocumentLockMode.Write or DocumentLockMode.ExclusiveWrite or DocumentLockMode.AutoWrite
+                or DocumentLockMode.ProtectedAutoWrite, "NO_LOCK", "当前命令无已确认的文档写锁。");
         if (job.Request.Action is not ("query" or "verify")) CheckFixture(state.FullName);
         return (doc, state);
     }
@@ -146,7 +165,7 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
     private void OnIdle(object? sender, EventArgs e)
     {
         if (_inside || broker.Pending is not { } job) return;
-        if (_scheduled?.Job == job) return;
+        if (_slot.IsWaiting(job)) return;
         _inside = true;
         try
         {
@@ -161,17 +180,18 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
                 job.Run(Read, LogError);
                 return;
             }
-            Rejection.Require(_scheduled == null, "DISPATCH_PENDING", "旧命令尚未返回，已拒绝排队。");
             var (doc, state) = Check(job);
+            Rejection.Require(App.IsQuiescent && doc.Editor.IsQuiescent
+                && App.GetSystemVariable("CMDNAMES") is string { Length: 0 }, "CAD_BUSY", "未能确认宿主与编辑器均空闲。");
             if (job.Request.Action == "apply")
-                _plans.Consume(job.Request, state.Revision);
+                _plans.Check(job.Request, state.Revision);
             // Only fixed command names. Never include input data in a command string.
-            _scheduled = (job, command);
-            doc.SendStringToExecute(command + " ", false, false, false);
+            _slot.Schedule(job, command, name => doc.SendStringToExecute(name + " ", false, false, false));
         }
         catch (Exception error)
         {
-            job.Run(_ => throw error, LogError);
+            if (job.Completion.IsCompleted) LogError(error);
+            else job.Run(_ => throw error, LogError);
         }
         finally { _inside = false; }
     }
@@ -193,21 +213,20 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
 
     public void ExecuteScheduled(string name)
     {
-        if (_scheduled is not { } slot || slot.Name != name) return;
-        _scheduled = null;
-        var job = slot.Job;
-        if (job.Phase != "queued") return;
+        if (_slot.Take(name) is not { } job) return;
         _inside = true;
         try
         {
             job.Run(j =>
             {
                 var (doc, state) = Check(j, name);
-                log("command", new { j.Request.RequestId, name, state.Revision, state.CmdActive,
-                    state.Command, thread = Environment.CurrentManagedThreadId });
+                if (name == ApplyCommand)
+                {
+                    _plans.Consume(j.Request, state.Revision);
+                    return Drawing.Apply(doc, j, () => Check(j, name));
+                }
                 return name switch
                 {
-                    ApplyCommand => Drawing.Apply(doc, j),
                     InputCommand => Prompt(doc, j),
                     PreviewCommand => PlotPreview.Export(doc, j, root),
                     _ => throw new Rejection("UNSUPPORTED", "无效的内部命令。")

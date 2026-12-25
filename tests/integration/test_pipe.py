@@ -3,7 +3,6 @@
 import concurrent.futures
 import json
 import os
-import struct
 import subprocess
 import sys
 import time
@@ -138,6 +137,9 @@ class Loopback(unittest.TestCase):
                 except GcadError as e:
                     self.assertEqual(e.response["code"], "UNKNOWN_REQUEST")
                 time.sleep(0.01)
+            for _ in range(8):
+                with Client(self.endpoint, timeout=0.4) as duplicate:
+                    self.assertEqual(duplicate.send(req)["code"], "IN_PROGRESS")
             self.assertTrue(self.client.cancel(req["requestId"])["cancelAccepted"])
             self.assertEqual(future.result(timeout=3)["code"], "CANCELLED")
 

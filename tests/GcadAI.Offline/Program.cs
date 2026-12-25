@@ -127,6 +127,44 @@ internal static class Program
             string ticket = plans.Issue(Write with { RequestId = "v" }, 0);
             Expect("STALE_PLAN", () => plans.Consume(Write with { ValidationId = ticket, Operations = [Rack[0]] }, 0));
         });
+        Test("dispatch/change after idle", () =>
+        {
+            var plans = new Plans(TimeProvider.System);
+            var slot = new CommandSlot();
+            var drawing = new MemoryDrawing();
+            var id = plans.Issue(Write with { RequestId = "check" }, drawing.Revision);
+            var job = new Job(Host, Write with { ValidationId = id });
+            plans.Check(job.Request, drawing.Revision);
+            slot.Schedule(job, "WRITE", _ => { });
+            drawing.Revision++;
+            slot.Take("WRITE")!.Run(j =>
+            {
+                plans.Consume(j.Request, drawing.Revision);
+                return Batch.Apply(drawing, j);
+            }, _ => { });
+            Check(job.Completion.Result.Code == "STALE_PLAN" && drawing.Commits == 0);
+        });
+        Test("dispatch/cancel then late callback", () =>
+        {
+            var slot = new CommandSlot();
+            var job = new Job(Host, Write);
+            var next = new Job(Host, Write with { RequestId = "other" });
+            slot.Schedule(job, "WRITE", _ => { });
+            slot.Invalidate();
+            Check(slot.IsStalled && slot.Take("PROMPT") == null);
+            Expect("DISPATCH_PENDING", () => slot.Schedule(next, "WRITE", _ => { }));
+            Check(slot.Take("WRITE") == null && !slot.IsStalled);
+            slot.Schedule(next, "WRITE", _ => { });
+            Check(slot.Take("WRITE") == next);
+        });
+        Test("dispatch/send throws", () =>
+        {
+            var slot = new CommandSlot();
+            var job = new Job(Host, Write);
+            try { slot.Schedule(job, "WRITE", _ => throw new IOException()); }
+            catch (IOException) { }
+            Check(slot.IsStalled && job.Completion.Result.Code == "DISPATCH_UNKNOWN" && slot.Take("WRITE") == null);
+        });
     }
 
     private static void BatchTests()
@@ -160,7 +198,28 @@ internal static class Program
         Test("batch/abort after two writes", () =>
         {
             var d = new MemoryDrawing { FailAfter = 2 };
-            Check(Run(d) is { Committed: false, Ok: false } && d.Rows.Count == 0 && d.Commits == 0);
+            Check(Run(d) is { Committed: false, Ok: false } && d.Rows.Count == 0 && d.Commits == 0 && d.Aborts == 1);
+        });
+        Test("batch/target changed before commit", () =>
+        {
+            var job = new Job(Host, Write);
+            var d = new MemoryDrawing();
+            job.Run(j => Batch.Apply(d, j, () => Binding.Check(Host, Write, State with { IsActive = false })), _ => { });
+            Check(job.Completion.Result.Code == "WRONG_DOCUMENT" && d.Aborts == 1 && d.Rows.Count == 0);
+        });
+        foreach (bool abort in new[] { true, false })
+            Test(abort ? "batch/abort failure" : "batch/dispose failure", () =>
+            {
+                var b = new Broker(Host);
+                var d = new MemoryDrawing { FailAfter = 1, FailAbort = abort, FailCleanup = !abort };
+                Check(Run(d, broker: b) is { Code: "ROLLBACK_UNKNOWN", Committed: null });
+                Check(b.Blocked && Run(d, Write with { RequestId = "new" }, b).Code == "WRITE_BLOCKED");
+            });
+        Test("batch/export cancellation boundary", () =>
+        {
+            var job = new Job(Host, new(1, "p", "preview"));
+            job.Run(j => { j.BeginExport(); Check(!j.Cancel()); return "done"; }, _ => { });
+            Check(job.Completion.Result.Ok && job.Completion.Result.Committed == false);
         });
         Test("batch/stage mismatch", () =>
         {
@@ -206,7 +265,8 @@ internal static class Program
             var results = new Task<Response>[64];
             Parallel.For(0, results.Length, i => { results[i] = b.Submit(Write); });
             b.Pending!.Run(job => Batch.Apply(d, job), _ => { });
-            Check(results.All(task => task == results[0] && task.Result.Ok) && Run(d, broker: b).Ok);
+            Check(results.Count(task => task.Result.Ok) == 1
+                && results.Count(task => task.Result.Code == "IN_PROGRESS") == 63 && Run(d, broker: b).Ok);
             Check(d.Commits == 1 && b.Submit(Write with { Operations = [Rack[0]] }).Result.Code == "ID_CONFLICT");
         });
         Test("broker/exclusive and cancel queued", () =>

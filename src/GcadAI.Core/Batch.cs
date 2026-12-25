@@ -99,7 +99,11 @@ internal interface IEdit : IDisposable
     Snapshot Inspect();
     string Perform(Operation operation);
     void Commit();
+    void Abort();
 }
+
+internal sealed class TransactionCleanupException(Exception inner)
+    : Exception("Unable to confirm transaction cleanup", inner);
 
 internal interface IDrawing
 {
@@ -109,12 +113,14 @@ internal interface IDrawing
 
 internal static class Batch
 {
-    public static object Apply(IDrawing drawing, Job job)
+    public static object Apply(IDrawing drawing, Job job, Action? confirmTarget = null)
     {
         var operations = job.Request.Operations!;
         var handles = new string[operations.Length];
         Snapshot original;
-        using (var edit = drawing.Begin())
+        var edit = drawing.Begin();
+        bool commitStarted = false;
+        try
         {
             original = edit.Inspect();
             original.Validate(operations);
@@ -124,9 +130,22 @@ internal static class Batch
                 handles[i] = edit.Perform(operations[i]);
             }
             edit.Inspect().VerifyAgainst(original, operations, handles);
+            confirmTarget?.Invoke();
             job.BeginCommit();
+            commitStarted = true;
             edit.Commit();
             job.MarkCommitted();
+        }
+        catch when (!commitStarted)
+        {
+            try { edit.Abort(); }
+            catch (Exception error) { throw new TransactionCleanupException(error); }
+            throw;
+        }
+        finally
+        {
+            try { edit.Dispose(); }
+            catch (Exception error) { throw new TransactionCleanupException(error); }
         }
 
         // The writer is disposed before opening a fresh read transaction.

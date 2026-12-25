@@ -56,7 +56,7 @@ internal static class PlotPreview
             && info.ValidatedSettings.PlotConfigurationName.Equals(Device, StringComparison.OrdinalIgnoreCase)
             && info.ValidatedConfig.PlotToFileCapability != PlotToFileCapability.NoPlotToFile,
             "WRONG_DEVICE", "未能验证 PNG 输出设备。");
-        job.CheckCancellation();
+        job.BeginExport();
         using (var engine = PlotFactory.CreatePublishEngine())
         {
             engine.BeginPlot(null, null);

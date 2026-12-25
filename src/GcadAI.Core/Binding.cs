@@ -47,7 +47,7 @@ internal sealed class Plans(TimeProvider clock)
         return _current.Id;
     }
 
-    public void Consume(Request request, long revision)
+    public void Check(Request request, long revision)
     {
         var ticket = _current;
         Rejection.Require(ticket is not null && ticket.Id == request.ValidationId
@@ -55,6 +55,11 @@ internal sealed class Plans(TimeProvider clock)
             && revision == ticket.Revision
             && clock.GetElapsedTime(ticket.Created) < TimeSpan.FromMinutes(2),
             "STALE_PLAN", "预检编号、图纸状态或批次不匹配，或预检已过期。");
+    }
+
+    public void Consume(Request request, long revision)
+    {
+        Check(request, revision);
         _current = null;
     }
 }

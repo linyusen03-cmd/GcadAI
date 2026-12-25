@@ -15,6 +15,8 @@ namespace GcadAI.Plugin;
 
 public sealed class Extension : IExtensionApplication
 {
+    internal static string? Version => typeof(Extension).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
     private static readonly object LogGate = new();
     private static string? _logFile;
     private static PipeServer? _server;
@@ -45,7 +47,7 @@ public sealed class Extension : IExtensionApplication
             _dispatcher.Attach();
             _server = new PipeServer(broker, Log);
             Log("initialized", new { host.ProcessId, host.SessionId, host.SandboxPath,
-                version = dll.Version(), thread = Environment.CurrentManagedThreadId });
+                version = Version, thread = Environment.CurrentManagedThreadId });
             Tell("GcadAI M1 已初始化，仅限专用测试图。使用 GCADAISTOP 可停用本次服务。");
         }
         catch (Exception error)
@@ -109,10 +111,4 @@ public static class Commands
 
     [CommandMethod("GCADAISTOP", Flags | CommandFlags.NoUndoMarker)]
     public static void Stop() => Extension.Stop();
-}
-
-internal static class BuildInfo
-{
-    public static string? Version(this FileInfo _) => typeof(Extension).Assembly
-        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
 }

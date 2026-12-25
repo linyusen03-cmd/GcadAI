@@ -47,6 +47,15 @@ internal sealed class Job(Identity host, Request request)
             Rejection.Require(!_cancel, "CANCELLED", "已请求取消，未提交。");
     }
 
+    public void BeginExport()
+    {
+        lock (_gate)
+        {
+            CheckCancellation();
+            _phase = "exporting";
+        }
+    }
+
     // This is the linearization point for cancel vs. commit.
     public void BeginCommit()
     {
@@ -84,9 +93,12 @@ internal sealed class Job(Identity host, Request request)
         catch (Exception error)
         {
             if (error is not Rejection) log(error);
+            if (error is TransactionCleanupException && _committed == false) _committed = null;
             (code, message) = _committed switch
             {
                 true => ("VERIFY_FAILED", "已提交、复核失败。停止写入，保留现场。"),
+                null when error is TransactionCleanupException =>
+                    ("ROLLBACK_UNKNOWN", "事务清理失败，无法确认是否回滚，停止写入。"),
                 null => ("COMMIT_UNKNOWN", "提交结果未知。停止写入，禁止重放。"),
                 _ when error is Rejection r => (r.Code, r.Message),
                 _ => ("HOST_ERROR", "宿主执行出错，请查看本地日志并核对现场。")

@@ -1,0 +1,989 @@
+﻿相对源文件,入口线索（静态推定）,被清单直接引用,同目录引用文件及行号,标志词及首个匹配行号
+A/SKILL.md,Skill,,,会话@13 AutoCAD.Application
+A/examples/draw_mounting_plate.py,Skill,,,入口@1
+A/scripts/acad_draw.py,Skill,,,入口@1
+A/scripts/acad_preflight.py,Skill,,,会话@54 .GetActiveObject
+A/scripts/acad_preview.py,Skill,,,输出@33 .Save(
+A/scripts/acad_review.py,Skill,,,测量@28 .GetBoundingBox
+A/scripts/acad_session.py,Skill,D01 D02 O02,,会话@74 .GetActiveObject；选择@381 .SelectionSets；实体@212 .ModelSpace；绘制@252 .AddLine；编辑@228 .Color =；删除调用@381 .Delete(；输出@340 .Regen(；下发@336 .SendCommand
+B/scripts/gstar_cad.py,Skill,S01,,会话@6 .GetActiveObject；选择@358 .SelectionSets；实体@356 .ModelSpace；测量@512 .GetBoundingBox；绘制@577 .AddLine
+C/2026-05-06/cad-excel-x-y-cad-xy/ExcelCircleCommands.cs,历史 C#,,,会话@9 AutoCAD.Application；实体@177 .ModelSpace；绘制@183 .AppendEntity；表格端@62 .xlsx
+C/2026-05-06/cad-excel-x-y-cad-xy/GstarCircleCentersExportCommands.cs,历史 C#,T04,,选择@102 .GetSelection(；实体@139 .ModelSpace；表格端@326 .xlsx
+C/2026-05-06/cad-excel-x-y-cad-xy/GstarExcelCircleCommands.cs,历史 C#,T04,,实体@204 .ModelSpace；绘制@210 .AppendEntity；表格端@61 .xlsx
+C/2026-05-30/files-mentioned-by-the-user-xlsx/work/add_total_formula_summary.py,表格或交换线索,,,表格端@4 openpyxl
+C/2026-05-30/files-mentioned-by-the-user-xlsx/work/adjust_slope_limits.py,表格或交换线索,,,表格端@4 openpyxl
+C/2026-05-30/files-mentioned-by-the-user-xlsx/work/build_pile_drawing_format.py,表格或交换线索,,,表格端@3 openpyxl
+C/2026-05-30/files-mentioned-by-the-user-xlsx/work/check_pillar_count_scope.py,表格或交换线索,,,表格端@3 openpyxl
+C/2026-05-30/files-mentioned-by-the-user-xlsx/work/compare_pile_workbooks.py,表格或交换线索,,,表格端@4 openpyxl
+C/2026-05-30/files-mentioned-by-the-user-xlsx/work/fill_counts.py,表格或交换线索,,,表格端@4 openpyxl
+C/2026-05-30/files-mentioned-by-the-user-xlsx/work/fill_formula_counts.py,表格或交换线索,,,表格端@3 openpyxl
+C/2026-05-30/files-mentioned-by-the-user-xlsx/work/fill_in_place_counts.py,表格或交换线索,,,表格端@3 openpyxl
+C/2026-05-30/files-mentioned-by-the-user-xlsx/work/fill_slope_and_check.py,表格或交换线索,,,表格端@3 openpyxl
+C/2026-05-30/files-mentioned-by-the-user-xlsx/work/fill_slope_from_fangzhen_corrected.py,表格或交换线索,,,表格端@3 openpyxl
+C/2026-05-30/files-mentioned-by-the-user-xlsx/work/stats_first7_and_8_176.py,表格或交换线索,,,表格端@4 openpyxl
+C/2026-05-30/files-mentioned-by-the-user-xlsx/work/stats_pile_error_slope_file.py,表格或交换线索,,,表格端@4 openpyxl
+C/2026-05-30/files-mentioned-by-the-user-xlsx/work/update_total_summary_combined_braces.py,表格或交换线索,,,表格端@3 openpyxl
+C/2026-06-02/files-mentioned-by-the-user-123/work/build_points_excel.mjs,表格或交换线索,,,表格端@3 SpreadsheetFile
+C/2026-06-02/files-mentioned-by-the-user-123/work/build_points_latlon_excel.mjs,表格或交换线索,,,表格端@3 SpreadsheetFile
+C/2026-06-05/files-mentioned-by-the-user-xlsx/work/audit_5643_against_drawing.py,表格或交换线索,,,表格端@8 openpyxl
+C/2026-06-05/files-mentioned-by-the-user-xlsx/work/audit_5643_raw_data.py,表格或交换线索,,,表格端@8 openpyxl
+C/2026-06-05/files-mentioned-by-the-user-xlsx/work/build_5643_audit_report.mjs,表格或交换线索,,,表格端@3 SpreadsheetFile
+C/2026-06-05/files-mentioned-by-the-user-xlsx/work/build_5643_stats.py,表格或交换线索,,,表格端@6 openpyxl
+C/2026-06-05/files-mentioned-by-the-user-xlsx/work/build_pile_report.mjs,表格或交换线索,,,表格端@3 SpreadsheetFile
+C/2026-06-05/files-mentioned-by-the-user-xlsx/work/compare_pile_tables.py,表格或交换线索,,,表格端@8 openpyxl
+C/2026-06-05/files-mentioned-by-the-user-xlsx/work/fix_5463_internal_formulas.py,表格或交换线索,,,表格端@7 openpyxl
+C/2026-06-05/files-mentioned-by-the-user-xlsx/work/mark_boundary_candidates.py,表格或交换线索,,,表格端@5 openpyxl
+C/2026-07-21/new-chat/work/draw_d2675_circle_circumscribed_hex.py,COM 对象,,,会话@20 .GetActiveObject；实体@23 .ModelSpace；绘制@57 .AddLightWeightPolyline；编辑@59 .Layer =；输出@73 .Regen(
+C/2026-07-21/new-chat/work/draw_hexagon_with_incircle.py,COM 对象,,,会话@19 .GetActiveObject；实体@22 .ModelSpace；绘制@57 .AddLightWeightPolyline；编辑@59 .Layer =；输出@78 .Regen(
+C/2026-07-21/new-chat/work/draw_isometric_circumcircles.py,COM 对象,,,会话@35 .GetActiveObject；实体@38 .ModelSpace；绘制@68 .AddEllipse；编辑@69 .Layer =；输出@80 .Regen(
+C/2026-07-21/new-chat/work/draw_isometric_nut.py,COM 对象,D07,,会话@58 .GetActiveObject；实体@61 .ModelSpace；绘制@44 .AddLightWeightPolyline；编辑@46 .Layer =；输出@123 .Regen(
+C/2026-07-21/new-chat/work/draw_other_isometric_hexagons.py,COM 对象,,,会话@49 .GetActiveObject；实体@52 .ModelSpace；绘制@42 .AddLightWeightPolyline；编辑@44 .Layer =；输出@81 .Regen(
+C/2026-07-21/new-chat/work/draw_sw_isometric_hexagon.py,COM 对象,,,会话@16 .GetActiveObject；实体@19 .ModelSpace；绘制@41 .AddLightWeightPolyline；编辑@43 .Layer =；输出@46 .Regen(
+C/2026-07-21/new-chat/work/redraw_three_visible_nut_views.py,COM 对象,,,会话@67 .GetActiveObject；实体@68 .ModelSpace；绘制@22 .AddLine；编辑@23 .Layer =；删除调用@86 .Delete(；输出@113 .Regen(
+C/2026-07-21/new-chat/work/review_d2675_hex.py,COM 对象,,,会话@5 .GetActiveObject；实体@6 .ModelSpace
+C/2026-07-21/new-chat/work/review_hexagon_with_incircle.py,COM 对象,,,会话@5 .GetActiveObject；实体@7 .ModelSpace
+C/2026-07-21/new-chat/work/review_isometric_circumcircles.py,COM 对象,,,会话@6 .GetActiveObject；实体@8 .ModelSpace
+C/2026-07-21/new-chat/work/review_isometric_nut.py,COM 对象,,,会话@6 .GetActiveObject；实体@8 .ModelSpace
+C/2026-07-21/new-chat/work/review_sw_isometric_hexagon.py,COM 对象,,,会话@5 .GetActiveObject；实体@7 .ModelSpace
+C/2026-07-21/new-chat/work/review_three_isometric_hexagons.py,COM 对象,,,会话@6 .GetActiveObject；实体@8 .ModelSpace
+C/2026-07-21/new-chat/work/review_three_visible_nut_views.py,COM 对象,,,会话@5 .GetActiveObject；实体@6 .ModelSpace
+C/2026-07-28/wo/work/build_rectangle_centers_workbook.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-07-28/wo/work/extract_rectangle_centers.py,COM 对象,Q02 T04,,会话@82 .GetActiveObject；实体@84 .ModelSpace；测量@61 .GetBulge
+C/2026-07-28/wo/work/inspect_active_cad.py,COM 对象,,,会话@23 .GetActiveObject；实体@25 .ModelSpace；测量@56 .GetBoundingBox
+C/2026-08-26/bi/work/independent_sheet_scan/inspect_workbook.mjs,表格或交换线索,,,表格端@1 SpreadsheetFile
+C/2026-08-26/bi/work/pile_scan/analyze_piles.mjs,表格或交换线索,,,表格端@1 SpreadsheetFile
+C/2026-08-26/bi/work/pile_scan/inspect_workbook.mjs,表格或交换线索,,,表格端@1 SpreadsheetFile
+C/2026-08-26/bi/work/pile_scan/render_candidates.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-08-26/bi/work/pile_scan/verify_candidates.mjs,表格或交换线索,,,表格端@1 SpreadsheetFile
+C/2026-08-26/bi/work/visual_layout_check/inspect.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-08-26/bi/work/visual_layout_check/render_candidates.mjs,表格或交换线索,,,表格端@3 SpreadsheetFile
+C/2026-08-26/bi/work/visual_layout_check/scan.mjs,表格或交换线索,,,表格端@1 SpreadsheetFile
+C/2026-08-26/bi/work/xml_crosscheck/inspect_xlsx_xml.py,表格或交换线索,,,表格端@101 .xlsx
+C/2026-09-07/du/work/extract_geometry.py,COM 对象,,,会话@3 .GetActiveObject；实体@6 .ModelSpace；测量@19 .GetBoundingBox
+C/2026-09-07/du/work/read_details.py,COM 对象,Q01 S05,,会话@6 .GetActiveObject；选择@17 .SelectionSets；实体@9 .ModelSpace；测量@15 .Measurement；删除调用@24 .Delete(；输出@21 .ZoomWindow(
+C/2026-09-07/du/work/read_drawing.py,COM 对象,,,会话@11 .GetActiveObject；实体@25 .ObjectName；块属性@20 .Blocks
+C/2026-09-14/new-chat-2/work/audit0925/audit.py,表格或交换线索,,,表格端@7 openpyxl
+C/2026-09-14/new-chat-2/work/audit0925/check.py,表格或交换线索,,,表格端@3 openpyxl；交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/audit0925/export_live.py,COM 对象,,,会话@4 .GetActiveObject；选择@8 .SelectionSets；实体@7 .ModelSpace；删除调用@10 .Delete(；输出@9 .Export(
+C/2026-09-14/new-chat-2/work/audit0925/read_cad.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/audit0925/recheck_live.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/audit0925/render.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/audit26_0920/areas.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/audit26_0920/audit.py,表格或交换线索,,,表格端@7 openpyxl
+C/2026-09-14/new-chat-2/work/audit26_0920/check.py,表格或交换线索,,,表格端@4 openpyxl
+C/2026-09-14/new-chat-2/work/audit26_0920/delta_cad.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/audit26_0920/export.scr,SCR 脚本入口,,,输出@2 DXFOUT；交换端@3 .dxf
+C/2026-09-14/new-chat-2/work/audit26_0920/geometry.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/audit26_0920/read_drawing.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/audit26_final/areas.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/audit26_final/audit.py,表格或交换线索,,,表格端@7 openpyxl
+C/2026-09-14/new-chat-2/work/audit26_final/check.py,表格或交换线索,,,表格端@4 openpyxl
+C/2026-09-14/new-chat-2/work/audit26_final/export.scr,SCR 脚本入口,,,输出@2 DXFOUT；交换端@3 .dxf
+C/2026-09-14/new-chat-2/work/audit26_final/geometry.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/audit26_final/read_drawing.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/audit26_final/render.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/audit26_final/render_more.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/audit26_final/report.py,表格或交换线索,,,表格端@126 .xlsx
+C/2026-09-14/new-chat-2/work/audit_scheme0930.py,表格或交换线索,,,表格端@5 .xlsx；交换端@10 ezdxf
+C/2026-09-14/new-chat-2/work/audit_supports.py,表格或交换线索,,,表格端@7 openpyxl
+C/2026-09-14/new-chat-2/work/bridge1019/apply_alignment.py,COM 对象,,,会话@12 .GetActiveObject；实体@18 .HandleToObject；编辑@23 .Coordinates=；输出@25 .Regen(
+C/2026-09-14/new-chat-2/work/bridge1019/apply_cleanup.py,COM 对象,,,会话@17 .GetActiveObject；实体@20 .HandleToObject；编辑@30 .Coordinates=；输出@24 .Save(
+C/2026-09-14/new-chat-2/work/bridge1019/inspect_geometry.lsp,LSP 入口待核,,,选择@6 (ssget；实体@8 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge1019/preview_save.py,COM 对象,,,会话@7 .GetActiveObject；选择@15 .SelectionSets；实体@17 .HandleToObject；删除调用@19 .Delete(；输出@14 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/bridge_cleanup1019/apply.lsp,LSP 有同目录引用,,apply.py:38,实体@5 (entget；绘制@18 (entmakex；编辑@15 (entmod；删除调用@532 (entdel；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_cleanup1019/apply.py,COM→LISP 加载,,,会话@39 .GetActiveObject；实体@11 (entget；绘制@24 (entmakex；编辑@21 (entmod；删除调用@34 (entdel；输出@41 .Save(；下发@45 .SendCommand；LISP@8 (vl-load-com；表格端@42 .xlsx；交换端@38 .lsp
+C/2026-09-14/new-chat-2/work/bridge_cleanup1019/build.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-09-14/new-chat-2/work/bridge_cleanup1019/preview_save.py,COM 对象,,,会话@5 .GetActiveObject；选择@10 .SelectionSets；实体@12 .HandleToObject；删除调用@13 .Delete(；输出@10 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/bridge_cleanup1019/read_after.lsp,LSP 入口待核,,,选择@6 (ssget；实体@8 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_cleanup1019/read_before.lsp,LSP 入口待核,,,选择@6 (ssget；实体@8 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_node1019/apply.lsp,LSP 有同目录引用,P07,apply.py:38,实体@5 (entget；绘制@18 (entmakex；编辑@15 (entmod；删除调用@137 (entdel；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_node1019/apply.py,COM→LISP 加载,P07,,会话@39 .GetActiveObject；实体@11 (entget；绘制@24 (entmakex；编辑@21 (entmod；删除调用@34 (entdel；输出@41 .Save(；下发@45 .SendCommand；LISP@8 (vl-load-com；表格端@42 .xlsx；交换端@38 .lsp
+C/2026-09-14/new-chat-2/work/bridge_node1019/build.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-09-14/new-chat-2/work/bridge_node1019/preview_save.py,COM 对象,,,会话@5 .GetActiveObject；选择@10 .SelectionSets；实体@12 .HandleToObject；删除调用@13 .Delete(；输出@10 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/bridge_node1019/read_after.lsp,LSP 入口待核,,,选择@6 (ssget；实体@8 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_node1019/read_before.lsp,LSP 入口待核,,,选择@6 (ssget；实体@8 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_ortho1019/apply.lsp,LSP 有同目录引用,,apply.py:38,实体@5 (entget；绘制@18 (entmakex；编辑@15 (entmod；删除调用@421 (entdel；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_ortho1019/apply.py,COM→LISP 加载,,,会话@39 .GetActiveObject；实体@11 (entget；绘制@24 (entmakex；编辑@21 (entmod；删除调用@34 (entdel；输出@41 .Save(；下发@45 .SendCommand；LISP@8 (vl-load-com；表格端@42 .xlsx；交换端@38 .lsp
+C/2026-09-14/new-chat-2/work/bridge_ortho1019/preview_save.py,COM 对象,,,会话@5 .GetActiveObject；选择@10 .SelectionSets；实体@12 .HandleToObject；删除调用@13 .Delete(；输出@10 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/bridge_ortho1019/read_after.lsp,LSP 入口待核,,,选择@6 (ssget；实体@8 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_ortho1019/read_before.lsp,LSP 入口待核,,,选择@6 (ssget；实体@8 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_straight1019/apply.lsp,LSP 有同目录引用,,apply.py:38,实体@5 (entget；绘制@18 (entmakex；编辑@15 (entmod；删除调用@938 (entdel；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_straight1019/apply.py,COM→LISP 加载,,,会话@39 .GetActiveObject；实体@11 (entget；绘制@24 (entmakex；编辑@21 (entmod；删除调用@34 (entdel；输出@41 .Save(；下发@45 .SendCommand；LISP@8 (vl-load-com；表格端@42 .xlsx；交换端@38 .lsp
+C/2026-09-14/new-chat-2/work/bridge_straight1019/build.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-09-14/new-chat-2/work/bridge_straight1019/preview_save.py,COM 对象,,,会话@5 .GetActiveObject；选择@10 .SelectionSets；实体@12 .HandleToObject；删除调用@13 .Delete(；输出@10 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/bridge_straight1019/read_after.lsp,LSP 入口待核,,,选择@6 (ssget；实体@8 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_straight1019/read_before.lsp,LSP 入口待核,,,选择@6 (ssget；实体@8 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_support_draw1019/apply_supports.lsp,LSP 有同目录引用,,build_native.py:28,实体@3 (handent；绘制@9 (entmakex；编辑@6 (entmod；删除调用@15 (entdel；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_support_draw1019/apply_transformer.lsp,LSP 入口待核,,,实体@3 (handent；绘制@9 (entmakex；编辑@6 (entmod；删除调用@15 (entdel；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_support_draw1019/build_native.py,LISP 文件线索,,,实体@9 (handent；绘制@15 (entmakex；编辑@12 (entmod；删除调用@21 (entdel；LISP@7 (vl-load-com；交换端@28 .lsp
+C/2026-09-14/new-chat-2/work/bridge_support_draw1019/inspect_after.lsp,LSP 入口待核,,,选择@6 (ssget；实体@8 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_support_draw1019/inspect_transformer_after.lsp,LSP 入口待核,,,选择@6 (ssget；实体@8 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/bridge_support_draw1019/preview_save.py,COM 对象,,,会话@7 .GetActiveObject；选择@14 .SelectionSets；实体@16 .HandleToObject；删除调用@18 .Delete(；输出@14 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/build26_parts/export.scr,SCR 脚本入口,,,输出@2 DXFOUT；交换端@3 .dxf
+C/2026-09-14/new-chat-2/work/build_quantity26.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/apply_viewports.py,COM→LISP 加载,O03,,会话@8 .GetActiveObject；实体@13 .PaperSpace；输出@45 .Regen(；下发@46 .SendCommand；LISP@46 (load；交换端@46 .lsp
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/audit_viewports.lsp,LSP 有同目录引用,O03,apply_viewports.py:46,选择@3 (ssget；实体@5 (entget；LISP@1 (defun；交换端@3 .tsv
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/direct_pilot.py,COM 对象,,,会话@4 .GetActiveObject；选择@19 .SelectionSets；实体@6 .HandleToObject；表格@7 .GetColumnWidth；删除调用@22 .Delete(；输出@17 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/fill_direct.py,COM 对象,T03,,会话@9 .GetActiveObject；实体@11 .PaperSpace；测量@64 .GetBoundingBox；表格@25 .GetText(；编辑@51 .Move(；输出@76 .Regen(
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/inspect_array_bounds.lsp,LSP 入口待核,,,选择@5 (ssget；实体@7 (entget；LISP@1 (vl-load-com；交换端@4 .tsv
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/inspect_indicators.py,COM 对象,,,会话@4 .GetActiveObject；实体@5 .PaperSpace；块属性@14 .TagString
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/inspect_viewports.lsp,LSP 入口待核,,,选择@6 (ssget；实体@8 (entget；LISP@1 (vl-load-com；交换端@5 .tsv
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/paste_start.py,COM→命令,T03,,会话@4 .GetActiveObject；下发@13 .SendCommand；表格端@6 KET.Application
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/pilot_viewport.py,COM→LISP 内联,,,会话@7 .GetActiveObject；实体@9 .HandleToObject；下发@33 .SendCommand；LISP@33 (setq
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/prepare.py,COM 对象,,,会话@4 .GetActiveObject；实体@6 .PaperSpace；块属性@11 .TagString；表格端@19 KET.Application
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/prepare_direct.py,COM 对象,,,会话@4 .GetActiveObject；实体@15 .HandleToObject；表格@16 .GetText(；表格端@6 KET.Application
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/preview_final.py,COM 对象,,,会话@7 .GetActiveObject；选择@26 .SelectionSets；实体@10 .PaperSpace；测量@24 .GetBoundingBox；删除调用@28 .Delete(；输出@20 .ZoomWindow(；交换端@14 Ole2Frame
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/preview_viewport_content.py,COM 对象,,,会话@7 .GetActiveObject；选择@16 .SelectionSets；实体@13 .HandleToObject；测量@14 .GetBoundingBox；删除调用@24 .Delete(；输出@15 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/remove_guides.py,COM 对象,,,会话@8 .GetActiveObject；选择@54 .SelectionSets；实体@17 .HandleToObject；删除调用@26 .Delete(；输出@37 .Regen(
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/run_lisp.py,COM→LISP 加载,,,会话@6 .GetActiveObject；下发@10 .SendCommand；LISP@10 (load
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/set_coordinate_layer.py,COM 对象,,,会话@9 .GetActiveObject；选择@44 .SelectionSets；实体@14 .PaperSpace；测量@41 .GetBoundingBox；编辑@27 .Layer =；删除调用@49 .Delete(；输出@32 .Regen(
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/set_drawing_numbers.py,COM 对象,O01 O03,,会话@8 .GetActiveObject；选择@41 .SelectionSets；实体@13 .HandleToObject；测量@38 .GetBoundingBox；块属性@15 .GetAttributes；编辑@27 .TextString=；删除调用@43 .Delete(；输出@34 .Regen(
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/trim_empty_columns.py,COM 对象,T03,,会话@9 .GetActiveObject；选择@74 .SelectionSets；实体@13 .PaperSpace；测量@71 .GetBoundingBox；表格@29 .GetText(；删除调用@79 .Delete(；输出@61 .Regen(
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/update_indicators.py,COM 对象,,,会话@31 .GetActiveObject；选择@70 .SelectionSets；实体@32 .PaperSpace；测量@46 .GetBoundingBox；编辑@47 .TextString=；删除调用@73 .Delete(；输出@63 .Regen(；表格端@64 .xlsx
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/update_titleblocks.py,COM 对象,B02,,会话@10 .GetActiveObject；选择@90 .SelectionSets；实体@13 .PaperSpace；测量@87 .GetBoundingBox；块属性@38 .TagString；编辑@57 .TextString =；删除调用@95 .Delete(；输出@63 .Regen(
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/verify_viewports.py,COM 对象,,,会话@9 .GetActiveObject；选择@60 .SelectionSets；实体@16 .HandleToObject；测量@57 .GetBoundingBox；编辑@18 .TextString=；删除调用@65 .Delete(；输出@46 .Regen(；交换端@7 .tsv
+C/2026-09-14/new-chat-2/work/cad_coordinate1003/viewport_api.py,COM 对象,,,会话@3 .GetActiveObject；实体@4 .HandleToObject
+C/2026-09-14/new-chat-2/work/calc_drawing_findings.py,表格或交换线索,,,表格端@3 openpyxl
+C/2026-09-14/new-chat-2/work/check_updated_workbook.py,表格或交换线索,,,表格端@2 openpyxl
+C/2026-09-14/new-chat-2/work/clamp0924/analyze.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/clamp0924/apply.lsp,LSP 有同目录引用,,apply.py:14；plan.py:72,实体@5 (handent；编辑@13 (entmod；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/clamp0924/apply.py,COM→LISP 加载,,,会话@7 .GetActiveObject；实体@9 .ModelSpace；输出@12 .SaveAs(；下发@14 .SendCommand；LISP@14 (load；交换端@14 .lsp
+C/2026-09-14/new-chat-2/work/clamp0924/details.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/clamp0924/plan.py,LISP 文件线索,,,实体@60 (handent；编辑@70 (entmod；LISP@58 (vl-load-com；交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/clamp0924/verify.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/clamp0924_export.py,COM 对象,,,会话@4 .GetActiveObject；选择@9 .SelectionSets；实体@6 .ModelSpace；删除调用@11 .Delete(；输出@10 .Export(
+C/2026-09-14/new-chat-2/work/clamp0924_inspect.py,COM 对象,,,会话@4 .GetActiveObject；实体@7 .ModelSpace
+C/2026-09-14/new-chat-2/work/clamp_1112/draw_clamp.py,COM 对象,D01 D02 D03 D04,,会话@6 .GetActiveObject；选择@77 .SelectionSets；实体@7 .ModelSpace；测量@74 .Measurement；绘制@17 .AddLine；编辑@16 .Layer=；删除调用@79 .Delete(；输出@12 .SaveAs(
+C/2026-09-14/new-chat-2/work/clamp_1112/read_clamp.py,COM 对象,,,会话@6 .GetActiveObject；选择@8 .SelectionSets；实体@7 .ModelSpace；删除调用@10 .Delete(；输出@9 .Export(；交换端@12 ezdxf
+C/2026-09-14/new-chat-2/work/color_support1019/apply.lsp,LSP 有同目录引用,,apply.py:20,实体@21922 (handent；编辑@21926 (entmod；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/color_support1019/apply.py,COM→LISP 加载,,,会话@21 .GetActiveObject；实体@11 (handent；编辑@15 (entmod；输出@23 .Save(；下发@26 .SendCommand；LISP@7 (vl-load-com；交换端@20 .lsp
+C/2026-09-14/new-chat-2/work/color_support1019/labels.lsp,LSP 有同目录引用,,read_labels.py:12,选择@2 (ssget；实体@3 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/color_support1019/preview.py,COM 对象,,,会话@6 .GetActiveObject；选择@11 .SelectionSets；实体@13 .HandleToObject；删除调用@15 .Delete(；输出@11 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/color_support1019/preview_after.py,COM 对象,,,会话@6 .GetActiveObject；选择@11 .SelectionSets；实体@13 .HandleToObject；删除调用@15 .Delete(；输出@11 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/color_support1019/preview_checked.py,COM 对象,,,会话@6 .GetActiveObject；选择@11 .SelectionSets；实体@13 .HandleToObject；删除调用@15 .Delete(；输出@11 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/color_support1019/read.lsp,LSP 入口待核,,,选择@6 (ssget；实体@8 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/color_support1019/read_after.lsp,LSP 入口待核,,,选择@6 (ssget；实体@8 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/color_support1019/read_labels.py,COM→LISP 加载,,,会话@13 .GetActiveObject；选择@6 (ssget；实体@7 (entget；下发@14 .SendCommand；LISP@5 (vl-load-com；交换端@12 .lsp
+C/2026-09-14/new-chat-2/work/color_support1019/read_live.py,COM→LISP 加载,,,会话@10 .GetActiveObject；实体@12 .ModelSpace；下发@14 .SendCommand；LISP@14 (load；交换端@6 .lsp
+C/2026-09-14/new-chat-2/work/compare_bom_model.py,表格或交换线索,,,表格端@6 openpyxl；交换端@71 .csv
+C/2026-09-14/new-chat-2/work/connector0924/apply.py,COM→LISP 加载,,,会话@9 .GetActiveObject；选择@23 .SelectionSets；实体@11 .ModelSpace；删除调用@25 .Delete(；输出@13 .SaveAs(；下发@15 .SendCommand；LISP@15 (load；交换端@15 .lsp
+C/2026-09-14/new-chat-2/work/connector0924/apply_restore.py,COM→LISP 加载,,,会话@5 .GetActiveObject；选择@13 .SelectionSets；删除调用@15 .Delete(；输出@12 .Regen(；下发@7 .SendCommand；LISP@7 (load；交换端@7 .lsp
+C/2026-09-14/new-chat-2/work/connector0924/build_triangle_lisp.py,LISP 文件线索,,,实体@31 (handent；编辑@35 (entmod；LISP@20 (vl-load-com；交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/connector0924/excel_dump.py,表格或交换线索,,,表格端@2 openpyxl
+C/2026-09-14/new-chat-2/work/connector0924/export_source.py,COM 对象,,,会话@7 .GetActiveObject；选择@15 .SelectionSets；实体@14 .ModelSpace；删除调用@19 .Delete(；输出@17 .Export(；交换端@20 .DXF
+C/2026-09-14/new-chat-2/work/connector0924/finalize_excel.py,表格或交换线索,,,表格端@3 openpyxl
+C/2026-09-14/new-chat-2/work/connector0924/find_bolts.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/connector0924/inspect_cad.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/connector0924/other_dims.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/connector0924/prepare_excel.py,表格或交换线索,,,表格端@2 openpyxl
+C/2026-09-14/new-chat-2/work/connector0924/render.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/connector0924/restore_hole_dims.lsp,LSP 有同目录引用,,apply_restore.py:7；restore_hole_dims.py:17,实体@2 (handent；编辑@6 (entmod；LISP@1 (setq
+C/2026-09-14/new-chat-2/work/connector0924/restore_hole_dims.py,LISP 文件线索,,,实体@10 (handent；编辑@15 (entmod；LISP@7 (setq；交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/connector0924/triangle_entities.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/connector0924/triangles.lsp,LSP 有同目录引用,,apply.py:15；build_triangle_lisp.py:77,实体@5 (handent；编辑@10 (entmod；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/connector0924/verify_cad.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/connector0924/xml_cells.py,表格或交换线索,,,表格端@2 .xlsx
+C/2026-09-14/new-chat-2/work/export_audit_scheme0930.py,COM 对象,,,会话@4 .GetActiveObject；选择@9 .SelectionSets；实体@8 .ModelSpace；删除调用@11 .Delete(；输出@10 .Export(
+C/2026-09-14/new-chat-2/work/export_dxf.scr,SCR 脚本入口,O02,,输出@2 DXFOUT；交换端@3 .dxf
+C/2026-09-14/new-chat-2/work/export_su_dxf.scr,SCR 脚本入口,,,输出@2 DXFOUT；交换端@3 .dxf
+C/2026-09-14/new-chat-2/work/extract_dwg.scr,SCR 脚本入口,,,实体@2 (entnext；LISP@1 (setq
+C/2026-09-14/new-chat-2/work/extract_frame_texts.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-09-14/new-chat-2/work/extract_roof_tie_axes.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/fill_table_1026/apply_table.py,COM 对象,,,会话@14 .GetActiveObject；选择@54 .SelectionSets；实体@16 .ModelSpace；编辑@46 .TextString=；删除调用@56 .Delete(；输出@41 .SaveAs(
+C/2026-09-14/new-chat-2/work/finish_audit.py,表格或交换线索,,,表格端@6 openpyxl
+C/2026-09-14/new-chat-2/work/hnode1011/build_plan.py,LISP 文件线索,,,实体@150 (entget；编辑@154 (entmod；LISP@144 (vl-load-com；交换端@93 .tsv
+C/2026-09-14/new-chat-2/work/hnode1011/check_preview.py,COM→LISP 加载,,,会话@6 .GetActiveObject；选择@15 .SelectionSets；实体@10 .ModelSpace；测量@24 .Measurement；删除调用@18 .Delete(；输出@13 .ZoomWindow(；下发@35 .SendCommand；LISP@35 (load；交换端@19 .tsv
+C/2026-09-14/new-chat-2/work/hnode1011/draw.lsp,LSP 有同目录引用,B05,build_plan.py:215,实体@15 (entget；编辑@19 (entmod；LISP@1 (vl-load-com；交换端@35 .tsv
+C/2026-09-14/new-chat-2/work/hnode1011/inspect.py,COM 对象,,,会话@6 .GetActiveObject；选择@22 .SelectionSets；实体@10 .ModelSpace；测量@12 .GetBoundingBox；删除调用@26 .Delete(；输出@25 .Export(
+C/2026-09-14/new-chat-2/work/hnode1011/read_after.lsp,LSP 有同目录引用,,check_preview.py:34,选择@12 (ssget；实体@14 (entget；LISP@1 (vl-load-com；交换端@11 .tsv
+C/2026-09-14/new-chat-2/work/hnode1011/read_dxf.lsp,LSP 有同目录引用,,check_preview.py:33,选择@12 (ssget；实体@14 (entget；LISP@1 (vl-load-com；交换端@11 .tsv
+C/2026-09-14/new-chat-2/work/hnode1011/repair.lsp,LSP 有同目录引用,D05,repair_plan.py:54,实体@10 (entget；编辑@13 (entmod；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/hnode1011/repair_plan.py,LISP 文件线索,,,实体@41 (entget；编辑@44 (entmod；LISP@34 (vl-load-com；交换端@54 .lsp
+C/2026-09-14/new-chat-2/work/hnode1011/run_lisp.py,COM→LISP 加载,S07,,会话@4 .GetActiveObject；下发@7 .SendCommand；LISP@7 (load
+C/2026-09-14/new-chat-2/work/inspect_assembly_drawing.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/inspect_blocks.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-09-14/new-chat-2/work/inspect_dxf.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/notes1020/apply.py,COM 对象,,,会话@5 .GetActiveObject；实体@6 .ModelSpace；测量@28 .GetBoundingBox；编辑@18 .ScaleEntity(；输出@11 .SaveAs(
+C/2026-09-14/new-chat-2/work/notes1020/inspect.py,COM 对象,,,会话@5 .GetActiveObject；实体@6 .ModelSpace；测量@10 .GetBoundingBox
+C/2026-09-14/new-chat-2/work/notes1020/preview_before.py,COM 对象,,,会话@9 .GetActiveObject；选择@12 .SelectionSets；实体@14 .HandleToObject；删除调用@15 .Delete(；输出@12 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/notes1020/save.py,COM 对象,,,会话@5 .GetActiveObject；实体@5 .ModelSpace；输出@8 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/notes1020/verify_preview.py,COM 对象,,,会话@5 .GetActiveObject；选择@21 .SelectionSets；实体@5 .ModelSpace；测量@9 .GetBoundingBox；删除调用@24 .Delete(；输出@21 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/notes_a2_1020/apply.py,COM 对象,E01,,会话@7 .GetActiveObject；实体@7 .ModelSpace；测量@33 .GetBoundingBox；编辑@21 .Move(；输出@12 .Save(
+C/2026-09-14/new-chat-2/work/notes_a2_1020/inspect.py,COM 对象,,,会话@5 .GetActiveObject；实体@6 .ModelSpace；测量@10 .GetBoundingBox
+C/2026-09-14/new-chat-2/work/notes_a2_1020/save.py,COM 对象,,,会话@6 .GetActiveObject；实体@7 .ModelSpace；测量@9 .GetBoundingBox；输出@11 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/notes_a2_1020/spread.py,COM 对象,,,会话@5 .GetActiveObject；实体@5 .ModelSpace；测量@14 .GetBoundingBox；编辑@16 .Move(；输出@32 .Regen(
+C/2026-09-14/new-chat-2/work/notes_a2_1020/verify_preview.py,COM 对象,,,会话@5 .GetActiveObject；选择@32 .SelectionSets；实体@5 .ModelSpace；测量@9 .GetBoundingBox；删除调用@35 .Delete(；输出@32 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/pile_one1003/build.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-09-14/new-chat-2/work/pile_one1003/unfreeze.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-09-14/new-chat-2/work/plate_check_1026/parse.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/plate_check_1026/render.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/plate_check_1026/render_baffle.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/platform_R1_1026/details.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/platform_R1_1026/extract.py,COM 对象,,,会话@8 Gcad.Application；选择@12 .SelectionSets；实体@11 .ModelSpace；删除调用@14 .Delete(；输出@13 .Export(；交换端@15 .DXF
+C/2026-09-14/new-chat-2/work/platform_R1_1026/native.py,COM 对象,,,会话@6 .GetActiveObject；选择@8 .SelectionSets；实体@16 .ModelSpace；删除调用@15 .Delete(；输出@12 .ZoomWindow(
+C/2026-09-14/new-chat-2/work/platform_R1_1026/parse.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/platform_R1_1026/plate_snapshot.py,COM 对象,,,会话@4 .GetActiveObject；选择@7 .SelectionSets；实体@6 .ModelSpace；删除调用@9 .Delete(；输出@8 .Export(
+C/2026-09-14/new-chat-2/work/platform_R1_1026/render.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/platform_R1_1026/render_details.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/platform_R1_1026/stair_snapshot.py,COM 对象,,,会话@4 .GetActiveObject；选择@7 .SelectionSets；实体@6 .ModelSpace；删除调用@9 .Delete(；输出@8 .Export(；交换端@11 ezdxf
+C/2026-09-14/new-chat-2/work/prepare_final26.py,表格或交换线索,,,输出@10 DXFOUT；表格端@2 openpyxl；交换端@10 .dxf
+C/2026-09-14/new-chat-2/work/prepare_small_low.py,表格或交换线索,,,表格端@2 openpyxl；交换端@10 .DXF
+C/2026-09-14/new-chat-2/work/probe_bom.py,表格或交换线索,,,表格端@4 openpyxl
+C/2026-09-14/new-chat-2/work/read_26_quantities.py,表格或交换线索,,,表格端@3 openpyxl
+C/2026-09-14/new-chat-2/work/read_support_dwg.py,COM 对象,,,实体@20 .ModelSpace；块属性@24 .Blocks
+C/2026-09-14/new-chat-2/work/read_workbook_structure.py,表格或交换线索,,,表格端@3 openpyxl
+C/2026-09-14/new-chat-2/work/recheck_quantities.py,表格或交换线索,,,表格端@4 openpyxl
+C/2026-09-14/new-chat-2/work/render_connection_revision.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/render_details.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/render_dwg.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/render_dwg_zooms.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/render_tie_detail_cad.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-09-14/new-chat-2/work/review_final_1026/build_workbook.mjs,表格或交换线索,,,表格端@3 SpreadsheetFile
+C/2026-09-14/new-chat-2/work/review_final_1026/render_current.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/review_final_1026/render_nodes.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/splice_blocks.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-09-14/new-chat-2/work/stair_rail_check_1026/render.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-09-14/new-chat-2/work/support_coords1019/build.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-09-14/new-chat-2/work/support_coords1019/extract.py,COM→LISP 加载,,,会话@28 .GetActiveObject；选择@12 (ssget；实体@14 (entget；下发@30 .SendCommand；LISP@9 (vl-load-com；交换端@27 .lsp
+C/2026-09-14/new-chat-2/work/support_coords1019/read_current.lsp,LSP 入口待核,,,选择@6 (ssget；实体@8 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/support_coords1019/read_labels_endpoints.lsp,LSP 有同目录引用,,extract.py:27,选择@4 (ssget；实体@6 (entget；LISP@1 (vl-load-com
+C/2026-09-14/new-chat-2/work/write_audit_report.py,表格或交换线索,,,表格端@21 .xlsx
+C/2026-09-14/new-chat-2/work/write_final_report.py,表格或交换线索,,,表格端@17 .xlsx
+C/2026-09-14/new-chat-2/work/zone1010/read_regions.lsp,LSP 有同目录引用,,read_regions.py:6,选择@5 (ssget；实体@7 (entget；LISP@1 (vl-load-com；交换端@4 .tsv
+C/2026-09-14/new-chat-2/work/zone1010/read_regions.py,COM→LISP 加载,,,会话@4 .GetActiveObject；下发@7 .SendCommand；LISP@7 (load；交换端@6 .lsp
+C/2026-09-20/k/work/centers.mjs,表格或交换线索,,,表格端@3 SpreadsheetFile
+C/2026-09-20/k/work/precise.scr,SCR 脚本入口,Q04,,实体@2 (entnext；LISP@1 (setq
+C/2026-09-20/k/work/read.scr,SCR 脚本入口,,,实体@2 (entnext；LISP@1 (setq
+C/2026-09-24/new-chat/work/analyze_cad.py,COM 对象,,,会话@8 .GetActiveObject；实体@13 .ModelSpace；测量@25 .GetBulge
+C/2026-09-24/new-chat/work/inspect_cad.py,COM 对象,,,会话@8 .GetActiveObject；实体@16 .ObjectName
+C/2026-09-24/new-chat/work/inspect_strings.py,COM 对象,,,会话@9 .GetActiveObject；实体@14 .ModelSpace；测量@25 .GetBoundingBox
+C/2026-09-24/new-chat/work/inspect_verticals.py,COM 对象,,,会话@8 .GetActiveObject；实体@11 .ModelSpace；测量@17 .GetBoundingBox
+C/2026-09-24/new-chat/work/move_and_mark_strings.py,COM 对象,P03,,会话@21 .GetActiveObject；实体@25 .ModelSpace；绘制@48 .AddLightWeightPolyline；编辑@37 .Color =；输出@28 .SaveAs(
+C/2026-09-24/new-chat/work/sort_cad_polylines.py,COM 对象,,,会话@10 .GetActiveObject；实体@30 .ModelSpace；编辑@25 .Color =；输出@21 .SaveAs(
+C/2026-09-24/new-chat/work/verify_block_geometry.py,COM 对象,,,会话@9 .GetActiveObject；实体@15 .HandleToObject；测量@17 .GetBoundingBox
+C/2026-09-25/new-chat/work/apply_center_jogs.py,COM 对象,,,会话@17 .GetActiveObject；实体@21 .ModelSpace；绘制@45 .AddCircle；编辑@27 .Coordinates =；删除调用@38 .Delete(；输出@23 .SaveAs(；交换端@70 .csv
+C/2026-09-25/new-chat/work/apply_drawing5_trays.py,COM 对象,,,会话@16 .GetActiveObject；实体@19 .ModelSpace；绘制@42 .AddCircle；编辑@26 .Coordinates=；输出@20 .SaveAs(；交换端@56 .csv
+C/2026-09-25/new-chat/work/apply_drawing6_strings.py,COM 对象,,,会话@15 .GetActiveObject；实体@18 .ModelSpace；绘制@33 .AddCircle；编辑@24 .Move(；输出@19 .SaveAs(；交换端@51 .csv
+C/2026-09-25/new-chat/work/apply_string_moves.py,COM 对象,,,会话@21 .GetActiveObject；实体@23 .ModelSpace；绘制@40 .AddLightWeightPolyline；编辑@29 .Color =；输出@25 .SaveAs(；交换端@13 .csv
+C/2026-09-25/new-chat/work/correct_drawing6_strings.py,COM 对象,,,会话@15 .GetActiveObject；实体@17 .ModelSpace；绘制@26 .AddCircle；编辑@23 .Move(；输出@29 .Regen(
+C/2026-09-25/new-chat/work/finish_recheck.py,COM 对象,,,会话@17 .GetActiveObject；实体@19 .ModelSpace；测量@56 .Measurement；绘制@50 .AddCircle；编辑@31 .Move(；删除调用@41 .Delete(；输出@53 .Regen(；交换端@11 .csv
+C/2026-09-25/new-chat/work/finish_string_moves.py,COM 对象,,,会话@15 .GetActiveObject；实体@17 .ModelSpace；编辑@31 .Move(；输出@35 .Regen(；交换端@11 .csv
+C/2026-09-25/new-chat/work/inspect_cad.py,COM 对象,,,会话@7 .GetActiveObject；实体@13 .ModelSpace；测量@20 .GetBoundingBox
+C/2026-09-25/new-chat/work/inspect_centering.py,COM 对象,,,会话@8 .GetActiveObject；实体@11 .ModelSpace；测量@16 .GetBoundingBox
+C/2026-09-25/new-chat/work/inspect_drawing5.py,COM 对象,,,会话@10 .GetActiveObject；选择@17 .SelectionSets；实体@12 .ModelSpace；测量@39 .GetBoundingBox；删除调用@17 .Delete(；输出@14 .SaveAs(
+C/2026-09-25/new-chat/work/inspect_drawing6.py,COM 对象,,,会话@10 .GetActiveObject；实体@12 .ModelSpace；测量@24 .GetBoundingBox；输出@14 .SaveAs(
+C/2026-09-25/new-chat/work/inspect_recheck.py,COM 对象,,,会话@8 .GetActiveObject；实体@12 .ModelSpace；测量@18 .GetBoundingBox
+C/2026-09-25/new-chat/work/inspect_strings.py,COM 对象,,,会话@8 .GetActiveObject；实体@12 .ModelSpace；测量@18 .GetBoundingBox
+C/2026-09-25/new-chat/work/replace_marker_circles.py,COM 对象,S08,,会话@15 .GetActiveObject；实体@17 .ModelSpace；测量@31 .GetBoundingBox；绘制@35 .AddLightWeightPolyline；编辑@38 .Layer=；删除调用@43 .Delete(；输出@18 .SaveAs(
+C/2026-09-25/new-chat/work/split_cad_polylines.py,COM 对象,E02,,会话@15 .GetActiveObject；实体@30 .ModelSpace；编辑@27 .Color =；输出@22 .SaveAs(
+C/2026-09-25/new-chat/work/write_drawing6_report.py,COM 对象,,,会话@13 .GetActiveObject；实体@15 .ModelSpace；交换端@17 .csv
+C/2026-09-30/new-chat/work/read_cad_frames.py,COM 对象,,,会话@9 .GetActiveObject；选择@11 .SelectionSets；实体@19 .ObjectName；测量@24 .Area；删除调用@32 .Delete(
+C/2026-10-22/du/work/bridge_review/extract.py,COM 对象,,,会话@3 .GetActiveObject；选择@9 .SelectionSets；实体@8 .ModelSpace；删除调用@11 .Delete(；输出@10 .Export(
+C/2026-10-22/du/work/bridge_review/native_preview.py,COM 对象,,,会话@4 .GetActiveObject；选择@5 .SelectionSets；实体@7 .ObjectName；删除调用@10 .Delete(；输出@9 .Export(
+C/2026-10-22/du/work/bridge_review/plot_cases.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-22/du/work/bridge_review/render.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-22/du/work/bridge_review/routes.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-22/du/work/bridge_review/transformers.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-22/du/work/detail.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-22/du/work/extract.py,COM 对象,,,会话@8 .GetActiveObject；选择@11 .SelectionSets；实体@10 .ModelSpace；删除调用@15 .Delete(；输出@13 .Export(
+C/2026-10-22/du/work/hole_check.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-10-22/du/work/inspect_dxf.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-22/du/work/native_preview.py,COM 对象,,,会话@4 .GetActiveObject；选择@5 .SelectionSets；删除调用@9 .Delete(；输出@8 .Export(
+C/2026-10-22/du/work/ole.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-22/du/work/ole_extract.py,调用端,Q05,,交换端@1 ezdxf
+C/2026-10-22/du/work/plate_dims.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-22/du/work/read_ole.py,调用端,Q05,,交换端@5 OleFileIO
+C/2026-10-22/du/work/render.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-22/du/work/render_black.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-22/du/work/review_values.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-22/du/work/text_spacing/adjust.py,COM 对象,,,会话@24 .GetActiveObject；选择@43 .SelectionSets；实体@25 .ModelSpace；编辑@36 .Move(；删除调用@49 .Delete(；输出@31 .SaveAs(
+C/2026-10-22/du/work/text_spacing/analyze.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-10-22/du/work/text_spacing/read_bounds.py,COM 对象,,,会话@4 .GetActiveObject；实体@8 .HandleToObject；测量@9 .GetBoundingBox；交换端@2 ezdxf
+C/2026-10-22/du/work/text_spacing_inspect.py,COM 对象,,,会话@7 .GetActiveObject；选择@10 .SelectionSets；实体@8 .ModelSpace；删除调用@16 .Delete(；输出@12 .Export(
+C/2026-10-23/66-66-2/work/annotate.lsp,LSP 入口待核,S08,,选择@4 (ssget；实体@11 (entget；编辑@10 vla-put-Color；LISP@1 (vl-load-com；交换端@13 .csv
+C/2026-10-23/66-66-2/work/finalize.lsp,LSP 入口待核,,,实体@4 (handent；LISP@1 (vl-load-com
+C/2026-10-23/66-66-2/work/inspect_rects.lsp,LSP 入口待核,,,选择@5 (ssget；实体@8 (entget；LISP@1 (vl-load-com
+C/2026-10-23/66-66-2/work/inspect_view.py,COM 对象,,,会话@12 .GetVariable；选择@13 .SelectionSets；删除调用@19 .Delete(
+C/2026-10-23/66-66-2/work/measure_rects.lsp,LSP 入口待核,,,选择@6 (ssget；实体@12 (entget；测量@10 vla-getboundingbox；输出@3 vla-saveas；LISP@1 (vl-load-com；交换端@4 .csv
+C/2026-10-23/66-66-2/work/verify.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-10-23/new-chat/work/text-spacing/adjust.py,COM 对象,,,会话@7 .GetActiveObject；选择@44 .SelectionSets；实体@10 .ModelSpace；测量@38 .GetBoundingBox；编辑@32 .Move(；删除调用@47 .Delete(；输出@40 .Regen(；交换端@9 .dxf
+C/2026-10-28/new-chat/work/apply_beams.py,COM 对象,,,会话@3 .GetActiveObject；选择@23 .SelectionSets；实体@11 .HandleToObject；测量@16 .GetBoundingBox；编辑@12 .TextString=；删除调用@23 .Delete(；输出@22 .Regen(；交换端@28 .csv
+C/2026-10-28/new-chat/work/export_read.py,COM 对象,,,会话@3 .GetActiveObject；选择@6 .SelectionSets；实体@4 .ModelSpace；删除调用@8 .Delete(；输出@7 .Export(；交换端@10 ezdxf
+C/2026-10-28/new-chat/work/fix_spacing.py,COM 对象,,,会话@3 .GetActiveObject；选择@8 .SelectionSets；实体@5 .HandleToObject；测量@6 .GetBoundingBox；编辑@5 .Move(；删除调用@8 .Delete(；输出@7 .Regen(
+C/2026-10-28/new-chat/work/layout_apply.py,COM 对象,,,会话@7 .GetActiveObject；选择@41 .SelectionSets；实体@19 .HandleToObject；测量@28 .GetBoundingBox；编辑@19 .Move(；删除调用@41 .Delete(；输出@10 .SaveAs(
+C/2026-10-28/new-chat/work/layout_inspect.py,COM 对象,,,会话@5 .GetActiveObject；实体@8 .HandleToObject；测量@8 .GetBoundingBox；交换端@1 ezdxf
+C/2026-10-28/new-chat/work/layout_plan.py,COM 对象,,,会话@5 .GetActiveObject；选择@30 .SelectionSets；实体@20 .HandleToObject；测量@20 .GetBoundingBox；删除调用@30 .Delete(；输出@29 .ZoomWindow(；交换端@1 ezdxf
+C/2026-10-28/new-chat/work/layout_read.py,COM 对象,,,会话@6 .GetActiveObject；选择@11 .SelectionSets；实体@9 .ModelSpace；删除调用@11 .Delete(；输出@11 .Export(；交换端@3 ezdxf
+C/2026-10-28/new-chat/work/layout_verify.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-28/new-chat/work/notes_apply.py,COM 对象,,,会话@3 .GetActiveObject；选择@16 .SelectionSets；实体@11 .HandleToObject；测量@11 .GetBoundingBox；编辑@12 .Move(；删除调用@16 .Delete(；输出@4 .Save(
+C/2026-10-28/new-chat/work/notes_read.py,COM 对象,,,会话@3 .GetActiveObject；选择@6 .SelectionSets；实体@4 .ModelSpace；删除调用@6 .Delete(；输出@6 .Export(；交换端@7 ezdxf
+C/2026-10-28/new-chat/work/notes_verify.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-28/new-chat/work/plan_beams.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-28/new-chat/work/read_drawing.py,COM 对象,,,会话@3 .GetActiveObject；实体@4 .ModelSpace；测量@11 .GetBoundingBox
+C/2026-10-28/new-chat/work/save_copy.py,COM 对象,,,会话@5 .GetActiveObject；选择@7 .SelectionSets；删除调用@8 .Delete(；输出@6 .SaveAs(
+C/2026-10-28/new-chat/work/table_apply.py,COM 对象,,,会话@3 .GetActiveObject；选择@11 .SelectionSets；实体@8 .HandleToObject；测量@9 .GetBoundingBox；编辑@9 .TextString=；删除调用@11 .Delete(；输出@10 .Regen(
+C/2026-10-28/new-chat/work/table_plan.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-28/new-chat/work/table_read.py,COM 对象,,,会话@3 .GetActiveObject；选择@6 .SelectionSets；实体@4 .ModelSpace；删除调用@6 .Delete(；输出@6 .Export(；交换端@5 .DXF
+C/2026-10-28/new-chat/work/table_verify.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-10-28/new-chat/work/verify_beams.py,表格或交换线索,,,交换端@1 ezdxf
+C/2026-11-05/wo/work/add_pile_types.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-11-05/wo/work/add_r1_pile_types.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-11-05/wo/work/classify.py,表格或交换线索,,,表格端@6 openpyxl；交换端@11 .tsv
+C/2026-11-05/wo/work/compare.py,表格或交换线索,,,表格端@3 openpyxl；交换端@6 .tsv
+C/2026-11-05/wo/work/preserve_r1_workbook.py,表格或交换线索,,,表格端@8 openpyxl
+C/2026-11-05/wo/work/preserve_source_workbook.py,表格或交换线索,,,表格端@8 openpyxl
+C/2026-11-05/wo/work/preview-r1-output.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-11-05/wo/work/preview-r1-source.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-11-05/wo/work/preview-source.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-11-05/wo/work/verify_pile_types.py,表格或交换线索,,,表格端@7 openpyxl
+C/2026-11-09/new-chat/work/analyze.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-11-09/new-chat/work/apply.py,COM 对象,B03,,会话@16 .GetActiveObject；实体@18 .ModelSpace；测量@22 .GetBoundingBox；块属性@30 .Blocks；编辑@34 .CopyObjects(；输出@25 .SaveAs(
+C/2026-11-09/new-chat/work/check_cells.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-11-09/new-chat/work/joints/analyze.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-11-09/new-chat/work/joints/apply.py,COM 对象,,,会话@12 .GetActiveObject；选择@35 .SelectionSets；实体@14 .ModelSpace；编辑@29 .Coordinates=；删除调用@39 .Delete(；输出@34 .Regen(；交换端@4 ezdxf
+C/2026-11-09/new-chat/work/joints/plan.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-11-09/new-chat/work/joints/read.py,COM 对象,,,会话@8 .GetActiveObject；选择@11 .SelectionSets；实体@10 .ModelSpace；删除调用@17 .Delete(；输出@13 .Export(；交换端@5 ezdxf
+C/2026-11-09/new-chat/work/joints/sample_plan.py,表格或交换线索,,,交换端@4 ezdxf
+C/2026-11-09/new-chat/work/joints/source_probe.py,COM 对象,,,会话@4 .GetActiveObject；选择@6 .SelectionSets；实体@9 .ObjectName；删除调用@14 .Delete(
+C/2026-11-09/new-chat/work/native.py,COM 对象,,,会话@7 .GetActiveObject；选择@40 .SelectionSets；实体@9 .ModelSpace；测量@24 .GetBoundingBox；块属性@32 .GetAttributes；删除调用@45 .Delete(；输出@38 .ZoomWindow(；交换端@3 ezdxf
+C/2026-11-09/new-chat/work/plan.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-11-09/new-chat/work/read.py,COM 对象,,,会话@7 .GetActiveObject；选择@11 .SelectionSets；实体@9 .ModelSpace；删除调用@15 .Delete(；输出@13 .Export(；交换端@4 ezdxf
+C/2026-11-09/new-chat/work/red_review/apply.py,COM 对象,,,会话@8 .GetActiveObject；选择@74 .SelectionSets；实体@14 .HandleToObject；绘制@43 .AddCircle；编辑@51 .Layer=；删除调用@63 .Delete(；输出@72 .ZoomWindow(
+C/2026-11-09/new-chat/work/red_review/finish_labels.py,COM 对象,,,会话@9 .GetActiveObject；选择@31 .SelectionSets；实体@11 .ModelSpace；编辑@21 .InsertionPoint=；删除调用@36 .Delete(；输出@29 .Regen(
+C/2026-11-09/new-chat/work/red_review/survey.lsp,LSP 入口待核,,,选择@9 (ssget；实体@16 (entget；LISP@1 (defun
+C/2026-11-09/new-chat/work/resume.py,COM 对象,,,会话@14 .GetActiveObject；实体@16 .ModelSpace；测量@20 .GetBoundingBox；块属性@24 .Blocks；编辑@45 .Move(；输出@50 .Regen(
+C/2026-11-09/new-chat/work/save_original.py,COM 对象,,,会话@13 .GetActiveObject；选择@26 .SelectionSets；实体@18 .HandleToObject；块属性@22 .Blocks；删除调用@22 .Delete(；输出@25 .Regen(；交换端@4 ezdxf
+C/2026-11-09/new-chat/work/verify.py,COM 对象,,,会话@13 .GetActiveObject；选择@16 .SelectionSets；实体@62 .HandleToObject；测量@62 .GetBoundingBox；块属性@75 .GetAttributes；删除调用@22 .Delete(；输出@18 .Export(；交换端@4 ezdxf
+C/2026-11-10/new-chat/work/apply_cad_pile_table_replacement.py,COM 对象,S05,,会话@12 Gcad.Application；选择@77 .SelectionSets；实体@17 .ModelSpace；测量@26 .GetBoundingBox；表格@22 .GetText(；删除调用@89 .Delete(；输出@57 .Regen(
+C/2026-11-10/new-chat/work/build_compare_123.mjs,表格或交换线索,,,表格端@4 SpreadsheetFile
+C/2026-11-10/new-chat/work/build_first_piles.mjs,表格或交换线索,,,表格端@4 SpreadsheetFile
+C/2026-11-10/new-chat/work/build_pile_workbook.mjs,表格或交换线索,,,表格端@4 SpreadsheetFile
+C/2026-11-10/new-chat/work/compare_123.py,表格或交换线索,,,表格端@8 openpyxl
+C/2026-11-10/new-chat/work/export_snapshot.py,COM 对象,,,会话@7 Gcad.Application；选择@13 .SelectionSets；实体@11 .ModelSpace；删除调用@19 .Delete(；输出@17 .Export(；交换端@20 .DXF
+C/2026-11-10/new-chat/work/finish_first_piles.py,表格或交换线索,,,表格端@8 openpyxl
+C/2026-11-10/new-chat/work/finish_pile_workbook.py,表格或交换线索,,,表格端@8 openpyxl
+C/2026-11-10/new-chat/work/match_piles.py,表格或交换线索,,,表格端@7 openpyxl
+C/2026-11-10/new-chat/work/plan_cad_pile_table_replacement.py,表格或交换线索,,,表格端@7 openpyxl
+C/2026-11-10/new-chat/work/preview_cad_pile_table.py,COM 对象,,,会话@11 Gcad.Application；选择@23 .SelectionSets；实体@15 .HandleToObject；删除调用@36 .Delete(；输出@31 .ZoomWindow(
+C/2026-11-10/new-chat/work/read_cad_pile_tables.py,COM 对象,,,会话@7 Gcad.Application；实体@14 .PaperSpace；测量@17 .GetBoundingBox；表格@19 .GetText(
+C/2026-11-10/new-chat/work/read_first_piles.py,表格或交换线索,,,表格端@6 openpyxl
+C/2026-11-10/new-chat/work/read_pile_geometry.py,表格或交换线索,,,交换端@5 ezdxf
+C/2026-11-10/new-chat/work/verify_pile_workbook.py,表格或交换线索,,,表格端@6 openpyxl
+C/2026-11-10/xi/work/audit_cad_tables.py,表格或交换线索,,,表格端@5 openpyxl；交换端@26 .tsv
+C/2026-11-10/xi/work/cad_ping.py,COM→LISP 内联,S07,,会话@6 .GetActiveObject；下发@12 .SendCommand；LISP@10 (progn
+C/2026-11-10/xi/work/cad_table_probe.py,COM→LISP 加载,,,会话@7 .GetActiveObject；下发@14 .SendCommand；LISP@14 (progn；交换端@14 .lsp
+C/2026-11-10/xi/work/edit_cad_table26.py,COM 对象,,,会话@9 .GetActiveObject；实体@12 .HandleToObject；表格@16 .GetText(；输出@39 .Save(
+C/2026-11-10/xi/work/extract.lsp,LSP 有同目录引用,,cad_table_probe.py:14；run_extract.py:10,选择@18 (ssget；实体@22 (entget；LISP@1 (defun
+C/2026-11-10/xi/work/finish.py,表格或交换线索,,,表格端@6 openpyxl
+C/2026-11-10/xi/work/preview.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-11-10/xi/work/probe.py,COM 对象,,,会话@15 Gcad.Application；实体@22 .ModelSpace；表格端@3 openpyxl
+C/2026-11-10/xi/work/read_cells.lsp,LSP 有同目录引用,T01,read_cells.py:9,选择@3 (ssget；实体@6 (entget；表格@16 vla-GetText；LISP@1 (defun
+C/2026-11-10/xi/work/read_cells.py,COM→LISP 加载,T01,,会话@6 .GetActiveObject；下发@9 .SendCommand；LISP@9 (progn；交换端@7 .tsv
+C/2026-11-10/xi/work/run_extract.py,COM→LISP 加载,,,会话@6 .GetActiveObject；下发@10 .SendCommand；LISP@10 (progn；交换端@10 .lsp
+C/2026-11-10/xi/work/shift_columns.py,表格或交换线索,,,表格端@6 openpyxl
+C/2026-11-10/xi/work/table_probe.lsp,LSP 有同目录引用,,cad_table_probe.py:14,选择@4 (ssget；实体@8 (entget；LISP@1 (defun
+C/2026-11-10/xi/work/table_select.py,COM 对象,,,会话@7 .GetActiveObject；选择@9 .SelectionSets；实体@18 .ObjectName；删除调用@24 .Delete(
+C/2026-11-10/xi/work/write_types.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-11-12/new-chat-6/work/convert.scr,SCR 脚本入口,,,输出@2 DXFOUT；LISP@2 (command；交换端@2 .dxf
+C/2026-11-12/new-chat-6/work/dxf_probe.py,表格或交换线索,,,交换端@3 ezdxf
+C/2026-11-12/new-chat-6/work/extract_frames.py,表格或交换线索,,,交换端@4 ezdxf
+C/2026-11-15/new-chat-4/work/cad_area.lsp,LSP 命令入口,Q02,,选择@6 (ssget；实体@9 (entget；测量@16 vla-get-Measurement；LISP@1 (vl-load-com；交换端@5 .tsv
+C/2026-11-15/new-chat-4/work/read_cad.py,COM 对象,,,会话@4 .GetActiveObject；实体@9 .ModelSpace；测量@14 .GetBoundingBox
+C/2026-11-15/new-chat/clamp-check/audit.lsp,LSP 有 SCR 引用,Q04,audit.scr:1,选择@2 (ssget；实体@6 (entget；LISP@1 (setq
+C/2026-11-15/new-chat/clamp-check/audit.scr,SCR 脚本入口,Q04,,LISP@1 (load；交换端@1 .lsp
+C/2026-11-16/jie/work/apply_b_grade.py,COM 对象,,,会话@10 .GetActiveObject；选择@49 .SelectionSets；实体@26 .HandleToObject；编辑@36 .TextString=；删除调用@61 .Delete(；输出@53 .ZoomWindow(
+C/2026-11-16/jie/work/apply_thickness.py,COM→LISP 加载,P02,,会话@13 .GetActiveObject；实体@41 .HandleToObject；测量@46 .GetBulge；表格@134 .GetText(；输出@164 .Regen(；下发@158 .SendCommand；LISP@150 (setq；交换端@150 .lsp
+C/2026-11-16/jie/work/apply_width.py,COM→LISP 加载,P02,,会话@10 .GetActiveObject；实体@20 .HandleToObject；测量@60 .Measurement；表格@22 .GetText(；输出@51 .Regen(；下发@43 .SendCommand；LISP@43 (load；交换端@43 .lsp
+C/2026-11-16/jie/work/assoc_apply.lsp,LSP 有同目录引用,D05,run_assoc.py:14,实体@4 (entget；编辑@26 (entmod；LISP@1 (vl-load-com；交换端@2 .lsp
+C/2026-11-16/jie/work/assoc_plan.lsp,LSP 计划数据,,assoc_apply.lsp:2,LISP@1 (setq
+C/2026-11-16/jie/work/assoc_verify.lsp,LSP 有同目录引用,,run_assoc_check.py:7,实体@3 (handent；LISP@1 (load；交换端@1 .lsp
+C/2026-11-16/jie/work/assoc_verify_plan.lsp,LSP 计划数据,,assoc_verify.lsp:1,LISP@1 (setq
+C/2026-11-16/jie/work/audit_assoc.py,COM 对象,,,会话@10 .GetActiveObject；实体@22 .HandleToObject
+C/2026-11-16/jie/work/b_grade_blocks.lsp,LSP 入口待核,,,实体@9 (entget；LISP@1 (defun
+C/2026-11-16/jie/work/b_grade_entities.lsp,LSP 入口待核,,,选择@3 (ssget；实体@5 (entget；LISP@1 (defun
+C/2026-11-16/jie/work/cad_read.py,COM 对象,,,会话@3 .GetActiveObject；实体@10 .ObjectName；测量@18 .Measurement；块属性@29 .Blocks
+C/2026-11-16/jie/work/check_assoc_geometry.py,COM 对象,,,会话@8 .GetActiveObject；实体@25 .HandleToObject；测量@30 .GetBulge
+C/2026-11-16/jie/work/clamp.lsp,LSP 入口待核,,,实体@9 (entget；LISP@1 (defun
+C/2026-11-16/jie/work/clamp_layouts.lsp,LSP 入口待核,,,选择@3 (ssget；实体@5 (entget；LISP@1 (defun
+C/2026-11-16/jie/work/clone_steel_b.py,COM→LISP 内联,B05,,会话@6 .GetActiveObject；块属性@19 .Blocks；输出@23 WBLOCK；下发@23 .SendCommand；LISP@23 (progn
+C/2026-11-16/jie/work/make_width_plan.py,LISP 文件线索,,,LISP@41 (setq；交换端@41 .lsp
+C/2026-11-16/jie/work/platform_cap_review.py,COM 对象,,,会话@5 .GetActiveObject；选择@15 .SelectionSets；删除调用@28 .Delete(；输出@19 .ZoomWindow(
+C/2026-11-16/jie/work/platform_close.py,COM 对象,,,会话@5 .GetActiveObject；选择@15 .SelectionSets；删除调用@28 .Delete(；输出@19 .ZoomWindow(
+C/2026-11-16/jie/work/preview_assoc.py,COM 对象,,,会话@4 .GetActiveObject；选择@12 .SelectionSets；删除调用@24 .Delete(；输出@17 .ZoomWindow(
+C/2026-11-16/jie/work/preview_platform_review.py,COM 对象,,,会话@5 .GetActiveObject；选择@23 .SelectionSets；删除调用@36 .Delete(；输出@27 .ZoomWindow(
+C/2026-11-16/jie/work/preview_thickness.py,COM 对象,,,会话@4 .GetActiveObject；选择@12 .SelectionSets；删除调用@24 .Delete(；输出@17 .ZoomWindow(
+C/2026-11-16/jie/work/preview_width.py,COM 对象,,,会话@4 .GetActiveObject；选择@12 .SelectionSets；删除调用@24 .Delete(；输出@17 .ZoomWindow(
+C/2026-11-16/jie/work/run_assoc.py,COM→LISP 加载,D05,,会话@6 .GetActiveObject；下发@14 .SendCommand；LISP@14 (load；交换端@14 .lsp
+C/2026-11-16/jie/work/run_assoc_check.py,COM→LISP 加载,D05,,会话@5 .GetActiveObject；下发@7 .SendCommand；LISP@7 (load；交换端@7 .lsp
+C/2026-11-16/jie/work/standardize_detail_headings.py,COM 对象,,,会话@6 .GetActiveObject；选择@85 .SelectionSets；实体@18 .HandleToObject；测量@45 .GetBoundingBox；编辑@43 .InsertionPoint=；删除调用@101 .Delete(；输出@65 .Regen(
+C/2026-11-16/jie/work/thickness_edit.lsp,LSP 有同目录引用,P02,apply_thickness.py:158,实体@3 (entget；编辑@17 (entmod；LISP@1 (load；交换端@1 .lsp
+C/2026-11-16/jie/work/thickness_plan.lsp,LSP 计划数据,,apply_thickness.py:150；thickness_edit.lsp:1,LISP@1 (setq
+C/2026-11-16/jie/work/try_assoc.lsp,LSP 入口待核,,,实体@3 (entget；LISP@1 (vl-load-com
+C/2026-11-16/jie/work/update_clamp_workbook.py,COM 对象,,,会话@9 .GetActiveObject；实体@21 .HandleToObject；测量@24 .Area；输出@74 .Save(；表格端@8 .xlsx
+C/2026-11-16/jie/work/width_edit.lsp,LSP 有同目录引用,P02,apply_width.py:43,实体@11 (handent；编辑@13 (entmod；LISP@1 (vl-load-com；交换端@2 .lsp
+C/2026-11-16/jie/work/width_plan.lsp,LSP 计划数据,,make_width_plan.py:41；width_edit.lsp:2,LISP@1 (setq
+C/2026-11-18/j/work/read_layout.py,表格或交换线索,,,交换端@2 ezdxf
+C/2026-11-18/ji/work/btaan_audit.py,表格或交换线索,,,表格端@7 openpyxl
+C/2026-11-18/ji/work/btaan_export.py,COM 对象,,,会话@7 Gcad.Application；选择@13 .SelectionSets；实体@11 .ModelSpace；删除调用@19 .Delete(；输出@17 .Export(；交换端@20 .DXF
+C/2026-11-18/ji/work/btaan_read.py,表格或交换线索,,,交换端@5 ezdxf
+C/2026-11-18/ji/work/btaan_workbook_probe.py,表格或交换线索,,,表格端@2 openpyxl
+C/2026-11-18/ji/work/direct_burial.py,COM 对象,,,会话@9 .GetActiveObject；选择@14 .SelectionSets；实体@33 .ObjectName；测量@36 .GetBoundingBox；删除调用@23 .Delete(
+C/2026-11-18/ji/work/direct_burial_copy.py,COM 对象,Q02,,会话@17 .ActiveDocument；实体@13 .ObjectName；测量@10 .GetBoundingBox；编辑@56 .CopyObjects(；输出@65 .Regen(
+C/2026-11-18/ji/work/direct_burial_inspect.py,COM 对象,,,实体@16 .ObjectName；测量@6 .GetBoundingBox
+C/2026-11-18/ji/work/direct_footprint_apply.py,COM 对象,,,会话@6 .ActiveDocument；实体@12 .HandleToObject；测量@51 .Area；绘制@39 .AddLightWeightPolyline；编辑@26 .Color=；删除调用@59 .Delete(；输出@45 .Regen(
+C/2026-11-18/ji/work/direct_footprint_init.py,COM 对象,,,会话@2 .ActiveDocument；选择@6 .PickfirstSelectionSet；实体@3 .ModelSpace；测量@8 .GetBoundingBox
+C/2026-11-18/ji/work/direct_footprint_read.py,COM 对象,,,会话@8 .ActiveDocument；实体@25 .HandleToObject；测量@12 .GetBoundingBox
+C/2026-11-18/ji/work/joint_align_apply.py,COM 对象,,,会话@10 .GetVariable；实体@26 .ObjectName；测量@15 .GetBoundingBox；编辑@69 .InsertionPoint=；输出@31 .Regen(
+C/2026-11-18/ji/work/joint_align_geometry.py,COM 对象,,,会话@5 .GetVariable；实体@12 .ObjectName；测量@14 .GetBulge；块属性@18 .Blocks
+C/2026-11-18/ji/work/joint_align_preview.py,COM 对象,,,会话@5 .GetVariable；选择@18 .SelectionSets；实体@31 .HandleToObject；测量@42 .GetBoundingBox；删除调用@23 .Delete(；输出@16 .ZoomWindow(
+C/2026-11-18/ji/work/joint_align_read.py,COM 对象,,,会话@7 .GetActiveObject；选择@11 .SelectionSets；实体@19 .ModelSpace；测量@30 .GetBoundingBox；删除调用@17 .Delete(
+C/2026-11-18/ji/work/joint_def.py,COM 对象,,,测量@4 .GetBulge；块属性@2 .Blocks
+C/2026-11-18/ji/work/joint_inspect.py,COM 对象,,,会话@4 .GetVariable；实体@8 .HandleToObject；测量@11 .GetBoundingBox；块属性@10 .Blocks
+C/2026-11-18/ji/work/joint_merge_apply.py,COM 对象,E05,,会话@42 .GetVariable；实体@48 .ModelSpace；测量@53 .Area；绘制@48 .AddLightWeightPolyline；编辑@50 .Layer=；删除调用@56 .Delete(；输出@66 .Regen(
+C/2026-11-18/ji/work/joint_merge_inspect.py,COM 对象,,,会话@9 .GetVariable
+C/2026-11-18/ji/work/joint_outline.py,COM 对象,,,会话@43 .GetVariable；实体@13 .HandleToObject；测量@18 .GetBulge；块属性@12 .Blocks；绘制@54 .AddLightWeightPolyline；编辑@49 .Color =；删除调用@68 .Delete(；输出@63 .Regen(
+C/2026-11-18/ji/work/joint_residuals.py,COM 对象,,,会话@61 .GetVariable；实体@13 .HandleToObject；测量@18 .GetBulge；块属性@12 .Blocks；绘制@52 .AddLightWeightPolyline；编辑@47 .Color =；删除调用@64 .Delete(；输出@59 .Regen(
+C/2026-11-18/ji/work/land_conflict_apply.py,COM 对象,Q03,,会话@12 .GetVariable；实体@13 .ModelSpace；测量@70 .GetBoundingBox；绘制@65 .AddText；编辑@68 .Layer=；删除调用@112 .Delete(；输出@103 .Regen(
+C/2026-11-18/ji/work/land_conflict_definitions.py,COM 对象,,,会话@5 .GetVariable；实体@11 .ObjectName；测量@22 .GetBulge；块属性@9 .Blocks
+C/2026-11-18/ji/work/land_conflict_export.py,COM→LISP 加载,,,会话@6 .GetVariable；选择@34 .SelectionSets；实体@15 .ModelSpace；测量@23 .GetBulge；块属性@38 .Blocks；删除调用@41 .Delete(；下发@43 .SendCommand；LISP@43 (load；交换端@8 .lsp
+C/2026-11-18/ji/work/land_conflict_preview.py,COM 对象,,,会话@5 .GetVariable；选择@18 .SelectionSets；实体@9 .HandleToObject；测量@10 .GetBoundingBox；删除调用@26 .Delete(；输出@21 .ZoomWindow(
+C/2026-11-18/ji/work/land_conflict_survey.lsp,LSP 有同目录引用,Q03,land_conflict_export.py:13,选择@9 (ssget；实体@16 (entget；LISP@1 (defun
+C/2026-11-18/ji/work/lease_apply.py,COM 对象,P09,,会话@51 .GetVariable；实体@14 .HandleToObject；测量@42 .Area；绘制@37 .AddLightWeightPolyline；编辑@29 .Color =；删除调用@54 .Delete(；输出@49 .Regen(
+C/2026-11-18/ji/work/lease_area_apply.py,COM 对象,P09,,会话@4 .ActiveDocument；选择@50 .SelectionSets；实体@8 .HandleToObject；测量@37 .GetBoundingBox；编辑@26 .Layer=；删除调用@43 .Delete(；输出@31 .Regen(
+C/2026-11-18/ji/work/lease_area_details.py,COM 对象,,,会话@2 .ActiveDocument；实体@8 .ObjectName；测量@11 .GetBoundingBox；块属性@9 .Blocks
+C/2026-11-18/ji/work/lease_area_dual_units.py,COM 对象,,,会话@7 .GetActiveObject；实体@15 .HandleToObject；编辑@28 .TextString =；输出@30 .Regen(
+C/2026-11-18/ji/work/lease_area_plan.py,COM 对象,,,会话@7 .ActiveDocument；实体@9 .HandleToObject；测量@25 .GetBulge；块属性@33 .Blocks
+C/2026-11-18/ji/work/lease_area_read.py,COM 对象,,,会话@2 .ActiveDocument；实体@3 .ModelSpace；测量@15 .GetBoundingBox
+C/2026-11-18/ji/work/lease_area_superscript.py,COM 对象,,,会话@7 .GetActiveObject；选择@43 .SelectionSets；实体@15 .HandleToObject；编辑@28 .TextString =；删除调用@48 .Delete(；输出@30 .Regen(
+C/2026-11-18/ji/work/lease_area_to_mu.py,COM 对象,,,会话@7 .GetActiveObject；实体@15 .HandleToObject；编辑@27 .TextString =；输出@29 .Regen(
+C/2026-11-18/ji/work/lease_blocks.py,COM 对象,,,实体@7 .ObjectName；测量@12 .GetBoundingBox；块属性@3 .Blocks
+C/2026-11-18/ji/work/lease_fit_review.py,COM 对象,,,会话@10 .GetActiveObject；选择@26 .SelectionSets；实体@33 .ObjectName；测量@38 .GetBulge；删除调用@47 .Delete(
+C/2026-11-18/ji/work/lease_overlay.py,COM 对象,,,实体@13 .HandleToObject；测量@20 .GetBulge；块属性@14 .Blocks
+C/2026-11-18/ji/work/lease_read.py,COM 对象,,,会话@11 .GetActiveObject；选择@16 .SelectionSets；实体@24 .ObjectName；测量@27 .GetBulge；删除调用@32 .Delete(
+C/2026-11-18/ji/work/lease_recheck.py,COM 对象,,,会话@2 .ActiveDocument；选择@6 .PickfirstSelectionSet；实体@7 .ObjectName；测量@7 .GetBoundingBox；块属性@11 .Blocks
+C/2026-11-18/ji/work/lease_recheck_apply.py,COM 对象,,,会话@5 .ActiveDocument；实体@23 .ModelSpace；测量@30 .Area；绘制@23 .AddLightWeightPolyline；编辑@25 .Layer=；删除调用@34 .Delete(；输出@41 .Regen(
+C/2026-11-18/ji/work/lease_recheck_plan.py,COM 对象,,,会话@34 .ActiveDocument；实体@10 .ObjectName；测量@12 .GetBulge；块属性@20 .Blocks
+C/2026-11-18/ji/work/lease_trim_joints.py,COM 对象,,,会话@10 .GetActiveObject；选择@26 .SelectionSets；实体@33 .ObjectName；测量@38 .GetBulge；编辑@93 .Coordinates=；删除调用@47 .Delete(；输出@102 .Regen(
+C/2026-11-18/ji/work/original_joint_overlap.py,COM 对象,,,会话@11 .GetActiveObject；选择@17 .SelectionSets；实体@23 .HandleToObject；测量@29 .GetBoundingBox；删除调用@42 .Delete(
+C/2026-11-24/jie/work/activemat.py,COM 对象,,,会话@2 .GetActiveObject
+C/2026-11-24/jie/work/audit_bom_apply.py,COM 对象,O02,,会话@8 .GetVariable；选择@157 .SelectionSets；实体@7 .HandleToObject；测量@79 .GetBoundingBox；绘制@88 .AddLine；编辑@80 .Move(；删除调用@141 .Delete(；输出@142 .Regen(
+C/2026-11-24/jie/work/audit_bom_last.py,COM 对象,,,会话@4 .GetVariable；选择@47 .SelectionSets；实体@29 .HandleToObject；测量@13 .GetBoundingBox；编辑@14 .TextString=；删除调用@52 .Delete(；输出@19 .Regen(
+C/2026-11-24/jie/work/audit_bom_prep.py,COM 对象,,,实体@6 .HandleToObject；测量@6 .GetBoundingBox
+C/2026-11-24/jie/work/audit_extra.py,COM 对象,,,实体@6 .ObjectName；测量@11 .GetBoundingBox
+C/2026-11-24/jie/work/audit_issues.py,COM 对象,,,实体@6 .HandleToObject
+C/2026-11-24/jie/work/audit_table_style.py,COM 对象,,,实体@4 .ObjectName；测量@8 .GetBoundingBox
+C/2026-11-24/jie/work/back2back.py,COM 对象,,,会话@15 .GetVariable；选择@5 .SelectionSets；实体@12 .HandleToObject；测量@5 .GetBoundingBox；编辑@47 .Coordinates=；删除调用@8 .Delete(；输出@50 .Regen(
+C/2026-11-24/jie/work/bomfmt.py,COM 对象,,,会话@21 .GetVariable；选择@7 .SelectionSets；实体@3 .HandleToObject；测量@6 .GetBoundingBox；编辑@25 .TextString=；删除调用@12 .Delete(；输出@26 .Regen(
+C/2026-11-24/jie/work/brace_change.py,COM→LISP 内联,,,会话@57 .GetVariable；实体@4 .HandleToObject；测量@74 .GetBoundingBox；编辑@54 (entmod；删除调用@66 .Delete(；输出@80 .Regen(；下发@70 .SendCommand；LISP@53 (setq
+C/2026-11-24/jie/work/brace_end_check.py,COM 对象,,,会话@32 .GetVariable；实体@3 .HandleToObject；测量@10 .GetBoundingBox
+C/2026-11-24/jie/work/brace_preview.py,COM 对象,,,会话@4 .GetVariable；选择@11 .SelectionSets；删除调用@16 .Delete(；输出@10 .ZoomWindow(
+C/2026-11-24/jie/work/brace_restore_end.py,COM 对象,,,会话@66 .GetVariable；选择@94 .SelectionSets；实体@5 .HandleToObject；测量@10 .GetBoundingBox；编辑@70 .Coordinates=；删除调用@74 .Delete(；输出@75 .Regen(
+C/2026-11-24/jie/work/brace_upgrade.py,COM→LISP 内联,,,实体@15 .ModelSpace；测量@84 .GetBoundingBox；绘制@71 .AddLightWeightPolyline；编辑@72 .Layer=；下发@154 .SendCommand；LISP@153 (progn
+C/2026-11-24/jie/work/bracechecks.py,COM 对象,,,实体@4 .HandleToObject；测量@5 .GetBoundingBox
+C/2026-11-24/jie/work/bracegeo.py,COM 对象,,,会话@7 .GetActiveObject；选择@15 .SelectionSets；实体@28 .ObjectName；测量@33 .GetBoundingBox；删除调用@20 .Delete(
+C/2026-11-24/jie/work/brbom.py,COM 对象,,,测量@8 .GetBoundingBox
+C/2026-11-24/jie/work/cad.py,COM 对象,,,会话@5 .GetActiveObject；实体@9 .ModelSpace
+C/2026-11-24/jie/work/center.py,COM→LISP 内联,,,会话@6 .GetVariable；选择@22 .SelectionSets；实体@2 .HandleToObject；测量@12 .Measurement；编辑@9 .Move(；删除调用@26 .Delete(；输出@10 .Regen(；下发@15 .SendCommand；LISP@14 (setq
+C/2026-11-24/jie/work/changefour.py,COM→LISP 内联,,,会话@41 .GetVariable；选择@67 .SelectionSets；实体@4 .HandleToObject；测量@60 .GetBoundingBox；编辑@48 .Coordinates=；删除调用@71 .Delete(；输出@57 .Regen(；下发@56 .SendCommand；LISP@55 (progn
+C/2026-11-24/jie/work/clinfo.py,COM 对象,,,会话@2 .GetVariable；实体@4 .ObjectName
+C/2026-11-24/jie/work/cltmpl.py,COM 对象,,,选择@2 .SelectionSets；实体@6 .ObjectName；测量@6 .GetBoundingBox；删除调用@14 .Delete(
+C/2026-11-24/jie/work/details.py,COM→LISP 内联,,,会话@88 .GetVariable；实体@3 .HandleToObject；测量@100 .Measurement；编辑@14 (entmod；输出@97 .Regen(；下发@7 .SendCommand；LISP@7 (progn
+C/2026-11-24/jie/work/dim.py,COM→LISP 内联,,,实体@5 (entget；下发@3 .SendCommand；LISP@5 (progn
+C/2026-11-24/jie/work/dim2.py,COM→LISP 内联,,,实体@5 (entget；下发@3 .SendCommand；LISP@5 (progn
+C/2026-11-24/jie/work/dtlprev.py,COM 对象,,,选择@4 .SelectionSets；删除调用@7 .Delete(；输出@3 .ZoomWindow(
+C/2026-11-24/jie/work/edge1100.py,COM 对象,,,会话@6 .GetActiveObject；选择@13 .SelectionSets；删除调用@20 .Delete(
+C/2026-11-24/jie/work/edge_audit.py,COM 对象,,,会话@3 .GetVariable；实体@9 .ObjectName；测量@14 .GetBoundingBox
+C/2026-11-24/jie/work/edge_audit_findings.py,COM 对象,,,实体@10 .ObjectName；测量@12 .GetBoundingBox
+C/2026-11-24/jie/work/edge_dims.py,COM→LISP 内联,,,实体@6 (entget；下发@6 .SendCommand；LISP@6 (progn
+C/2026-11-24/jie/work/edge_dump.py,COM 对象,,,会话@16 .GetVariable；实体@5 .ObjectName；测量@7 .GetBoundingBox
+C/2026-11-24/jie/work/edge_edit.py,COM→LISP 内联,D03,,会话@8 .GetVariable；选择@126 .SelectionSets；实体@7 .HandleToObject；测量@115 .Measurement；编辑@55 .Coordinates=；删除调用@130 .Delete(；输出@106 .Regen(；下发@105 .SendCommand；LISP@61 (setq
+C/2026-11-24/jie/work/edit.py,COM→LISP 内联,,,会话@13 .GetVariable；实体@2 .HandleToObject；测量@34 .Measurement；编辑@7 .Coordinates=；输出@30 .Regen(；下发@12 .SendCommand；LISP@11 (setq
+C/2026-11-24/jie/work/finalrows.py,COM 对象,,,会话@2 .GetVariable；实体@6 .HandleToObject；测量@6 .Measurement；输出@15 .Regen(
+C/2026-11-24/jie/work/flip.py,COM 对象,,,会话@87 .GetVariable；选择@88 .SelectionSets；实体@80 .HandleToObject；测量@82 .GetBoundingBox；绘制@77 .AddLightWeightPolyline；编辑@77 .Layer=；删除调用@88 .Delete(；输出@109 .Regen(
+C/2026-11-24/jie/work/flush1000_dims.py,COM→LISP 内联,,,实体@6 (entget；下发@6 .SendCommand；LISP@6 (progn
+C/2026-11-24/jie/work/flush1000_edit.py,COM→LISP 内联,,,会话@9 .GetVariable；选择@213 .SelectionSets；实体@8 .HandleToObject；测量@146 .GetBoundingBox；编辑@24 .Coordinates=；删除调用@217 .Delete(；输出@184 .Regen(；下发@168 .SendCommand；LISP@76 (setq
+C/2026-11-24/jie/work/flush1000_read.py,COM 对象,,,会话@4 .GetVariable；实体@10 .ObjectName；测量@11 .GetBoundingBox
+C/2026-11-24/jie/work/flush_nodes.py,COM 对象,,,实体@3 .HandleToObject；测量@4 .GetBoundingBox
+C/2026-11-24/jie/work/flush_symbol.py,COM 对象,,,会话@2 .GetVariable；实体@7 .HandleToObject；测量@8 .GetBoundingBox；编辑@11 .TextString=；输出@14 .Regen(
+C/2026-11-24/jie/work/four.py,COM 对象,,,选择@2 .SelectionSets；实体@6 .ObjectName；测量@6 .GetBoundingBox；删除调用@12 .Delete(
+C/2026-11-24/jie/work/free.py,COM 对象,,,选择@2 .SelectionSets；实体@5 .ObjectName；测量@4 .GetBoundingBox；删除调用@7 .Delete(
+C/2026-11-24/jie/work/full_brace_side.py,COM 对象,,,会话@3 .GetVariable；选择@9 .SelectionSets；删除调用@15 .Delete(；输出@8 .ZoomWindow(
+C/2026-11-24/jie/work/fullstack.py,COM 对象,,,会话@54 .GetVariable；实体@55 .HandleToObject；删除调用@82 .Delete(；输出@83 .Regen(
+C/2026-11-24/jie/work/grade_apply.py,COM 对象,,,会话@7 .GetActiveObject；选择@17 .SelectionSets；测量@55 .GetBoundingBox；编辑@57 .TextString =；删除调用@24 .Delete(；输出@62 .Regen(
+C/2026-11-24/jie/work/grade_blocks.py,COM 对象,,,会话@5 .GetActiveObject；实体@14 .ObjectName；块属性@10 .Blocks
+C/2026-11-24/jie/work/grade_preview.py,COM 对象,,,会话@4 .GetActiveObject；选择@16 .SelectionSets；删除调用@22 .Delete(；输出@15 .ZoomWindow(
+C/2026-11-24/jie/work/grade_survey.py,COM 对象,,,会话@4 .GetActiveObject；选择@6 .SelectionSets；实体@14 .ObjectName；测量@19 .GetBoundingBox；表格@25 .GetText(；删除调用@30 .Delete(
+C/2026-11-24/jie/work/info.py,COM 对象,,,实体@5 .ObjectName；测量@10 .Measurement
+C/2026-11-24/jie/work/last_backlabel.py,COM 对象,,,会话@3 .GetVariable；选择@4 .SelectionSets；实体@2 .HandleToObject；测量@2 .GetBoundingBox；编辑@8 .Move(；删除调用@4 .Delete(；输出@10 .Regen(
+C/2026-11-24/jie/work/lastleader.py,COM 对象,,,会话@2 .GetVariable；选择@3 .SelectionSets；实体@4 .ObjectName；编辑@6 .Coordinates=；删除调用@3 .Delete(；输出@6 .Regen(
+C/2026-11-24/jie/work/layoutfinish.py,COM 对象,,,会话@2 .GetVariable；实体@8 .HandleToObject；测量@9 .Measurement；输出@17 .Regen(
+C/2026-11-24/jie/work/layoutfix.py,COM 对象,,,会话@2 .GetVariable；实体@6 .HandleToObject；测量@6 .Measurement；输出@21 .Regen(
+C/2026-11-24/jie/work/layoutqa.py,COM 对象,,,选择@6 .SelectionSets；实体@3 .HandleToObject；测量@3 .GetBoundingBox；删除调用@8 .Delete(；输出@5 .ZoomWindow(
+C/2026-11-24/jie/work/maketables.py,COM 对象,,,会话@25 .GetVariable；选择@26 .SelectionSets；实体@4 .HandleToObject；测量@12 .GetBoundingBox；绘制@7 .AddLine；编辑@7 .Layer=；删除调用@26 .Delete(；输出@61 .Regen(
+C/2026-11-24/jie/work/mat2.py,COM 对象,,,选择@2 .SelectionSets；实体@4 .ObjectName；测量@7 .GetBoundingBox；删除调用@10 .Delete(
+C/2026-11-24/jie/work/matbolts.py,COM 对象,,,选择@3 .SelectionSets；删除调用@4 .Delete(
+C/2026-11-24/jie/work/match35.py,COM 对象,,,会话@9 .GetVariable；选择@32 .SelectionSets；实体@4 .HandleToObject；测量@26 .Measurement；编辑@18 .Move(；删除调用@28 .Delete(；输出@25 .Regen(
+C/2026-11-24/jie/work/matchinfo.py,COM 对象,,,选择@3 .SelectionSets；实体@6 .ObjectName；测量@6 .GetBoundingBox；删除调用@10 .Delete(
+C/2026-11-24/jie/work/matchread.py,COM→LISP 内联,,,实体@4 .HandleToObject；下发@6 .SendCommand；LISP@6 (progn
+C/2026-11-24/jie/work/matcount.py,COM 对象,,,选择@5 .SelectionSets；实体@3 .HandleToObject；测量@3 .Area；删除调用@11 .Delete(
+C/2026-11-24/jie/work/matnotes.py,COM 对象,,,选择@3 .SelectionSets；删除调用@5 .Delete(
+C/2026-11-24/jie/work/matread.py,COM 对象,,,选择@3 .SelectionSets；实体@6 .ObjectName；删除调用@8 .Delete(
+C/2026-11-24/jie/work/matrefgeom.py,COM 对象,,,选择@3 .SelectionSets；实体@5 .ObjectName；测量@11 .GetBulge；删除调用@8 .Delete(
+C/2026-11-24/jie/work/ndtx.py,COM 对象,,,实体@3 .HandleToObject
+C/2026-11-24/jie/work/newdim.py,COM→LISP 内联,,,实体@5 (entget；下发@3 .SendCommand；LISP@5 (progn
+C/2026-11-24/jie/work/node1.py,COM 对象,,,会话@87 .GetVariable；选择@113 .SelectionSets；实体@80 .HandleToObject；测量@82 .GetBoundingBox；绘制@77 .AddLightWeightPolyline；编辑@77 .Layer=；删除调用@116 .Delete(；输出@110 .Regen(
+C/2026-11-24/jie/work/nodecheck.py,COM 对象,,,选择@5 .SelectionSets；实体@3 .HandleToObject；删除调用@5 .Delete(
+C/2026-11-24/jie/work/noderead.py,COM 对象,,,选择@3 .SelectionSets；实体@4 .ObjectName；删除调用@5 .Delete(
+C/2026-11-24/jie/work/noderead2.py,COM 对象,,,会话@3 .GetActiveObject；选择@8 .SelectionSets；实体@9 .ObjectName；删除调用@10 .Delete(
+C/2026-11-24/jie/work/pboxes.py,COM 对象,,,实体@4 .HandleToObject；测量@4 .GetBoundingBox
+C/2026-11-24/jie/work/pcrows.py,COM 对象,,,会话@14 .GetVariable；选择@3 .SelectionSets；实体@12 .ObjectName；测量@6 .GetBoundingBox；编辑@22 .Move(；删除调用@4 .Delete(；输出@29 .Regen(
+C/2026-11-24/jie/work/piledump.py,COM→LISP 内联,,,选择@3 (ssget；实体@3 (entget；下发@4 .SendCommand；LISP@3 (progn
+C/2026-11-24/jie/work/pileedit.py,COM→LISP 内联,D06,,会话@114 .GetVariable；选择@113 .SelectionSets；实体@4 .HandleToObject；测量@27 .GetBoundingBox；编辑@7 .Move(；删除调用@113 .Delete(；输出@122 .Regen(；下发@12 .SendCommand；LISP@11 (setq
+C/2026-11-24/jie/work/pilefinish.py,COM 对象,,,会话@3 .GetVariable；选择@4 .SelectionSets；实体@7 .HandleToObject；编辑@11 .Move(；删除调用@6 .Delete(；输出@21 .Regen(
+C/2026-11-24/jie/work/pileloc.py,COM 对象,,,选择@2 .SelectionSets；删除调用@6 .Delete(
+C/2026-11-24/jie/work/pml.py,COM 对象,,,实体@5 .HandleToObject；测量@8 .Measurement
+C/2026-11-24/jie/work/preview.py,COM 对象,,,选择@2 .SelectionSets；删除调用@7 .Delete(；输出@5 .ZoomWindow(
+C/2026-11-24/jie/work/props.py,COM 对象,,,实体@3 .HandleToObject
+C/2026-11-24/jie/work/pverify.py,COM 对象,,,会话@3 .GetVariable；选择@15 .SelectionSets；实体@6 .HandleToObject；测量@14 .Measurement；编辑@6 .Coordinates=；删除调用@18 .Delete(；输出@7 .Regen(
+C/2026-11-24/jie/work/qa_stack.py,COM 对象,,,选择@3 .SelectionSets；实体@2 .HandleToObject；测量@2 .GetBoundingBox；删除调用@7 .Delete(；输出@5 .ZoomWindow(
+C/2026-11-24/jie/work/qa_stack2.py,COM 对象,,,选择@3 .SelectionSets；实体@2 .HandleToObject；测量@2 .GetBoundingBox；删除调用@9 .Delete(；输出@7 .ZoomWindow(
+C/2026-11-24/jie/work/qa_stack3.py,COM 对象,,,选择@3 .SelectionSets；实体@2 .HandleToObject；测量@2 .GetBoundingBox；删除调用@9 .Delete(；输出@7 .ZoomWindow(
+C/2026-11-24/jie/work/ratioformat.py,COM 对象,,,会话@2 .GetVariable；实体@7 .ObjectName；测量@8 .Measurement；编辑@9 .Move(；输出@10 .Regen(
+C/2026-11-24/jie/work/ratioqa.py,COM 对象,,,选择@4 .SelectionSets；删除调用@7 .Delete(；输出@3 .ZoomWindow(
+C/2026-11-24/jie/work/ratioqa2.py,COM 对象,,,选择@4 .SelectionSets；删除调用@7 .Delete(；输出@3 .ZoomWindow(
+C/2026-11-24/jie/work/raw.py,COM→LISP 内联,,,实体@3 (entget；下发@3 .SendCommand；LISP@3 (progn
+C/2026-11-24/jie/work/readright.py,COM 对象,,,实体@4 .HandleToObject；测量@5 .Measurement
+C/2026-11-24/jie/work/readsp.py,COM 对象,,,实体@4 .HandleToObject；测量@5 .Measurement
+C/2026-11-24/jie/work/refmat.py,COM 对象,,,选择@4 .SelectionSets；实体@3 .ModelSpace；删除调用@10 .Delete(
+C/2026-11-24/jie/work/renameghi.py,COM 对象,,,会话@15 .GetVariable；选择@3 .SelectionSets；实体@7 .ObjectName；块属性@12 .GetAttributes；编辑@20 .TextString=；删除调用@14 .Delete(；输出@21 .Regen(
+C/2026-11-24/jie/work/rescale.py,COM 对象,E01,,会话@3 .GetVariable；实体@8 .ObjectName；测量@26 .Measurement；编辑@23 .Move(；输出@32 .Regen(
+C/2026-11-24/jie/work/restcompact.py,COM 对象,,,会话@2 .GetVariable；选择@6 .SelectionSets；实体@9 .ObjectName；编辑@12 .Move(；删除调用@6 .Delete(；输出@21 .Regen(
+C/2026-11-24/jie/work/restnodes.py,COM 对象,,,会话@66 .GetVariable；选择@67 .SelectionSets；实体@29 .HandleToObject；测量@43 .GetBoundingBox；编辑@47 .Coordinates=；删除调用@67 .Delete(；输出@109 .Regen(
+C/2026-11-24/jie/work/restnodes2.py,COM 对象,,,会话@67 .GetVariable；选择@68 .SelectionSets；实体@30 .HandleToObject；测量@44 .GetBoundingBox；编辑@48 .Coordinates=；删除调用@68 .Delete(；输出@110 .Regen(
+C/2026-11-24/jie/work/restqa.py,COM 对象,,,选择@4 .SelectionSets；实体@6 .ObjectName；删除调用@7 .Delete(；输出@3 .ZoomWindow(
+C/2026-11-24/jie/work/resume.py,COM 对象,,,会话@3 .GetVariable；实体@8 .ObjectName；测量@26 .Measurement；编辑@23 .Move(；输出@33 .Regen(
+C/2026-11-24/jie/work/rowread.py,COM 对象,,,选择@2 .SelectionSets；实体@4 .ObjectName；测量@5 .GetBoundingBox；删除调用@6 .Delete(
+C/2026-11-24/jie/work/rsinfo.py,COM 对象,,,实体@3 .HandleToObject；测量@3 .GetBoundingBox
+C/2026-11-24/jie/work/scaleinfo.py,COM 对象,,,选择@6 .SelectionSets；实体@12 .ObjectName；删除调用@6 .Delete(
+C/2026-11-24/jie/work/scaleprops.py,COM 对象,,,实体@3 .ObjectName；测量@3 .GetBoundingBox
+C/2026-11-24/jie/work/scanrest.py,COM 对象,,,选择@2 .SelectionSets；实体@5 .ObjectName；测量@4 .GetBoundingBox；删除调用@7 .Delete(
+C/2026-11-24/jie/work/sel.py,COM 对象,,,选择@4 .SelectionSets；实体@10 .ObjectName；测量@14 .Measurement；删除调用@18 .Delete(
+C/2026-11-24/jie/work/showfour.py,COM 对象,,,选择@3 .SelectionSets；删除调用@7 .Delete(；输出@2 .ZoomWindow(
+C/2026-11-24/jie/work/spacing.py,COM→LISP 内联,D03,,会话@9 .GetVariable；实体@7 (handent；测量@15 .GetBoundingBox；编辑@7 (entmod；输出@57 .Regen(；下发@7 .SendCommand；LISP@6 (setq
+C/2026-11-24/jie/work/spacingpts.py,COM→LISP 内联,,,实体@3 .ObjectName；下发@6 .SendCommand；LISP@6 (progn
+C/2026-11-24/jie/work/stcheck.py,COM 对象,,,选择@3 .SelectionSets；实体@5 .ObjectName；删除调用@9 .Delete(
+C/2026-11-24/jie/work/stcheck2.py,COM 对象,,,选择@3 .SelectionSets；实体@5 .ObjectName；测量@5 .Measurement；删除调用@7 .Delete(
+C/2026-11-24/jie/work/stcheck3.py,COM 对象,,,实体@3 .HandleToObject
+C/2026-11-24/jie/work/stfix.py,COM 对象,,,会话@2 .GetVariable；选择@6 .SelectionSets；实体@3 .HandleToObject；编辑@21 .TextString=；删除调用@14 .Delete(；输出@22 .Regen(
+C/2026-11-24/jie/work/stylesmatch.py,COM 对象,,,实体@5 .HandleToObject
+C/2026-11-24/jie/work/widthright.py,COM 对象,,,会话@2 .GetVariable；实体@7 .HandleToObject；输出@8 .Regen(
+C/2026-11-25/zh/work/rack-drawing-prep/copy_plan_style_to_top.py,COM→LISP 内联,,,会话@11 .GetActiveObject；选择@28 (ssget；实体@14 .ModelSpace；下发@38 .SendCommand；LISP@28 (setq
+C/2026-11-25/zh/work/rack-drawing-prep/draw_bottom_column_joint.py,COM→LISP 内联,D07,,会话@13 .GetActiveObject；选择@167 .SelectionSets；实体@16 .ModelSpace；测量@20 .GetBoundingBox；绘制@83 .AddSolid；编辑@46 .Move(；删除调用@172 .Delete(；输出@152 .Regen(；下发@66 .SendCommand；LISP@67 (progn
+C/2026-11-25/zh/work/rack-drawing-prep/draw_e_axis.py,COM 对象,E04,,会话@15 .GetActiveObject；选择@162 .SelectionSets；实体@19 .ModelSpace；测量@22 .GetBoundingBox；绘制@76 .AddDimRotated；编辑@71 .Move(；删除调用@167 .Delete(；输出@142 .Regen(
+C/2026-11-25/zh/work/rack-drawing-prep/draw_elevations.py,COM→LISP 内联,E02,,会话@16 .GetActiveObject；选择@206 .SelectionSets；实体@20 .ModelSpace；测量@23 .GetBoundingBox；绘制@62 .AddLine；编辑@55 .Layer =；删除调用@211 .Delete(；输出@188 .Regen(；下发@106 .SendCommand；LISP@107 (progn
+C/2026-11-25/zh/work/rack-drawing-prep/draw_plan_grid.py,COM 对象,D01,,会话@22 .GetActiveObject；选择@111 .SelectionSets；实体@26 .ModelSpace；测量@33 .GetBoundingBox；绘制@46 .AddLine；编辑@47 .Layer =；删除调用@116 .Delete(；输出@92 .Regen(
+C/2026-11-25/zh/work/rack-drawing-prep/draw_plan_members.py,COM 对象,D07,,会话@15 .GetActiveObject；选择@185 .SelectionSets；实体@19 .ModelSpace；测量@39 .Measurement；绘制@69 .AddLine；编辑@62 .Layer =；删除调用@190 .Delete(；输出@172 .Regen(
+C/2026-11-25/zh/work/rack-drawing-prep/draw_rack_materials.py,COM 对象,,,会话@15 .GetActiveObject；选择@162 .SelectionSets；实体@17 .ModelSpace；测量@19 .GetBoundingBox；绘制@100 .AddLine；编辑@101 .Layer =；删除调用@167 .Delete(；输出@147 .Regen(
+C/2026-11-25/zh/work/rack-drawing-prep/draw_rack_nodes.py,COM→LISP 内联,,,会话@13 .GetActiveObject；选择@222 .SelectionSets；实体@18 .ModelSpace；测量@20 .GetBoundingBox；绘制@53 .AddLine；编辑@38 .Layer =；删除调用@227 .Delete(；输出@208 .Regen(；下发@88 .SendCommand；LISP@89 (progn
+C/2026-11-25/zh/work/rack-drawing-prep/finish_top_plan.py,COM→LISP 内联,,,会话@16 .GetActiveObject；选择@101 .SelectionSets；实体@19 .ModelSpace；测量@34 .GetBoundingBox；编辑@58 .StartPoint=；删除调用@106 .Delete(；输出@87 .Regen(；下发@66 .SendCommand；LISP@64 (setq
+C/2026-11-25/zh/work/rack-drawing-prep/revise_bottom_joint_welds.py,COM→LISP 内联,,,会话@12 .GetActiveObject；选择@87 .SelectionSets；实体@14 .ModelSpace；测量@19 .GetBoundingBox；编辑@28 .TextString =；删除调用@68 .Delete(；输出@73 .Regen(；下发@43 .SendCommand；LISP@44 (progn
+C/2026-11-27/jie/work/apply_close_supports.py,COM 对象,,,会话@68 .GetActiveObject；实体@78 .HandleToObject；编辑@98 .Move(
+C/2026-11-27/jie/work/apply_crossarm_centering.py,COM 对象,,,会话@12 .GetActiveObject；选择@62 .SelectionSets；实体@24 .HandleToObject；编辑@43 .Move(；删除调用@75 .Delete(；输出@68 .Regen(
+C/2026-11-27/jie/work/apply_drawing1_crossarms.py,COM 对象,P07,,会话@6 .GetActiveObject；选择@53 .SelectionSets；实体@17 .HandleToObject；编辑@29 .Coordinates=；删除调用@67 .Delete(；输出@57 .Regen(
+C/2026-11-27/jie/work/apply_drawing1_single_side.py,COM 对象,,,会话@8 .GetActiveObject；选择@63 .SelectionSets；实体@23 .HandleToObject；绘制@30 .AddLightWeightPolyline；编辑@32 .Layer=；删除调用@54 .Delete(；输出@69 .Regen(
+C/2026-11-27/jie/work/apply_support_clearance_1m.py,COM 对象,,,会话@22 .GetActiveObject；实体@25 .ModelSpace；编辑@60 .Coordinates=
+C/2026-11-27/jie/work/apply_support_draft_v1.py,COM→LISP 加载,,,会话@6 .GetActiveObject；实体@18 .HandleToObject；绘制@70 (entmake；编辑@121 .Color=；删除调用@54 (entdel；下发@126 .SendCommand；LISP@50 (defun；交换端@37 .lsp
+C/2026-11-27/jie/work/apply_support_type_retreat.py,COM 对象,,,会话@15 .GetActiveObject；实体@30 .HandleToObject；编辑@53 .Move(
+C/2026-11-27/jie/work/build_drawing1_piles.mjs,表格或交换线索,,,表格端@5 SpreadsheetFile
+C/2026-11-27/jie/work/build_r2_support_summary.mjs,表格或交换线索,,,表格端@5 SpreadsheetFile
+C/2026-11-27/jie/work/center_drawing1_apply.py,COM 对象,,,会话@8 .GetActiveObject；实体@21 .HandleToObject；测量@42 .GetBulge；编辑@32 .Coordinates=
+C/2026-11-27/jie/work/center_routes.py,COM 对象,,,会话@77 .GetActiveObject；实体@82 .HandleToObject；测量@99 .GetBulge；编辑@92 .Coordinates =
+C/2026-11-27/jie/work/classify_active_ghi_piles.py,表格或交换线索,,,表格端@12 .xlsx
+C/2026-11-27/jie/work/compare_r1_r2.py,表格或交换线索,,,表格端@12 .xlsx
+C/2026-11-27/jie/work/draw_minimum_bridge.py,COM 对象,,,会话@8 .GetActiveObject；实体@25 .HandleToObject；绘制@42 .AddLightWeightPolyline；编辑@35 .Color =；删除调用@76 .Delete(
+C/2026-11-27/jie/work/drawing1-pile-read.lsp,LSP 有同目录引用,,extract_drawing1_piles.py:35,选择@6 (ssget；实体@5 (entget；LISP@2 (defun
+C/2026-11-27/jie/work/extract_active_ghi_geometry.py,COM→LISP 加载,,,会话@6 .GetActiveObject；选择@35 (ssget；实体@9 .ModelSpace；下发@55 .SendCommand；LISP@25 (defun；交换端@21 .lsp
+C/2026-11-27/jie/work/extract_drawing1_piles.py,COM→LISP 加载,,,会话@7 .GetActiveObject；选择@23 .SelectionSets；实体@41 (entget；删除调用@32 .Delete(；下发@58 .SendCommand；LISP@38 (defun；交换端@35 .lsp
+C/2026-11-27/jie/work/ghi-piles-native.lsp,LSP 有同目录引用,,extract_active_ghi_geometry.py:21,选择@12 (ssget；实体@9 (entget；LISP@2 (defun
+C/2026-11-27/jie/work/insert_r2_support_summary.py,表格或交换线索,,,表格端@15 .xlsx
+C/2026-11-27/jie/work/inspect_support_clearance1m.py,COM 对象,,,会话@4 .GetActiveObject；实体@6 .ModelSpace
+C/2026-11-27/jie/work/open_r1_readonly.py,COM 对象,S09,,会话@7 .GetActiveObject；实体@15 .ModelSpace
+C/2026-11-27/jie/work/plan_crossarm_centering.py,COM 对象,,,会话@12 .GetActiveObject；选择@17 .SelectionSets；实体@25 .ObjectName；删除调用@35 .Delete(
+C/2026-11-27/jie/work/plan_drawing1_crossarms.py,COM 对象,,,会话@8 .GetActiveObject；选择@16 .SelectionSets；实体@21 .ObjectName；删除调用@31 .Delete(
+C/2026-11-27/jie/work/preview_minimum_bridge.py,COM 对象,,,会话@6 .GetActiveObject；选择@14 .SelectionSets；删除调用@30 .Delete(；输出@23 .ZoomWindow(
+C/2026-11-27/jie/work/r1-dwg-audit-native.lsp,LSP 有同目录引用,,read_r1_dwg_audit.py:19,选择@7 (ssget；实体@6 (entget；LISP@2 (defun
+C/2026-11-27/jie/work/read_bridge_structure.py,COM 对象,,,会话@6 .GetActiveObject；选择@11 .SelectionSets；实体@17 .ObjectName；测量@22 .Measurement；块属性@28 .TagString；删除调用@33 .Delete(
+C/2026-11-27/jie/work/read_drawing1.py,COM 对象,,,会话@4 .GetActiveObject；实体@11 .ModelSpace；测量@16 .GetBulge
+C/2026-11-27/jie/work/read_minimum_bridge.py,COM 对象,,,会话@6 .GetActiveObject；选择@14 .SelectionSets；实体@20 .ObjectName；测量@24 .GetBulge；删除调用@34 .Delete(
+C/2026-11-27/jie/work/read_pile_applicability.py,表格或交换线索,,,表格端@7 .xlsx
+C/2026-11-27/jie/work/read_r1_dwg_audit.py,COM→LISP 加载,,,会话@6 .GetActiveObject；选择@26 (ssget；实体@14 .HandleToObject；下发@53 .SendCommand；LISP@21 (defun；交换端@19 .lsp
+C/2026-11-27/jie/work/read_r2_bridge_counts.py,表格或交换线索,,,表格端@6 .xlsx
+C/2026-11-27/jie/work/read_r2_endpoint_data.py,表格或交换线索,,,表格端@38 .xlsx
+C/2026-11-27/jie/work/read_support_draft.py,COM 对象,,,会话@5 .GetActiveObject；选择@16 .SelectionSets；实体@8 .ModelSpace；删除调用@32 .Delete(
+C/2026-11-27/jie/work/read_updated_crossarms.py,COM 对象,,,会话@4 .GetActiveObject；选择@10 .SelectionSets；实体@15 .ObjectName；测量@21 .Measurement；删除调用@24 .Delete(
+C/2026-11-27/jie/work/save_pc_pile_applicability.py,表格或交换线索,,,表格端@10 .xlsx
+C/2026-11-27/jie/work/support-layout-v1.lsp,LSP 有同目录引用,,apply_support_draft_v1.py:37,实体@6 (entget；绘制@22 (entmake；删除调用@6 (entdel；LISP@2 (defun
+C/2026-11-27/jie/work/write_ghi_piles_in_place.py,表格或交换线索,,,表格端@15 .xlsx
+C/2026-11-30/du/work/cad_slope_dump.lsp,LSP 入口待核,P10,,选择@15 (ssget；实体@18 (entget；LISP@1 (defun；交换端@9 .tsv
+C/2026-11-30/du/work/cad_slope_sample.lsp,LSP 入口待核,,,选择@9 (ssget；实体@14 (entget；LISP@1 (defun
+C/2026-11-30/du/work/fill_slopes.py,调用端,P10,,会话@124 .GetActiveObject；输出@151 .Save(；表格端@9 openpyxl
+C/2026-11-30/du/work/fill_string_summary.py,表格或交换线索,,,会话@62 .GetActiveObject；输出@86 .Save(；表格端@5 openpyxl
+C/2026-11-30/jie/work/align_general_notes_numbering.py,COM 对象,,,会话@21 .GetActiveObject；选择@84 .SelectionSets；实体@27 .HandleToObject；测量@72 .GetBoundingBox；编辑@55 .Move(；删除调用@91 .Delete(；输出@58 .Regen(
+C/2026-11-30/jie/work/correct_purlin_brackets.py,COM→LISP 加载,,,会话@35 .GetActiveObject；选择@22 .SelectionSets；实体@57 .HandleToObject；测量@15 .GetBoundingBox；删除调用@27 .Delete(；输出@124 .Regen(；下发@118 .SendCommand；LISP@90 (vl-load-com；交换端@87 .lsp
+C/2026-11-30/jie/work/dump_cad_against_pdfs.lsp,LSP 入口待核,,,选择@10 (ssget；实体@15 (entget；LISP@1 (defun
+C/2026-11-30/jie/work/dump_dimension_audit.lsp,LSP 入口待核,T06,,选择@10 (ssget；实体@15 (entget；LISP@1 (defun
+C/2026-11-30/jie/work/dump_dimension_workbook.py,表格或交换线索,,,表格端@4 openpyxl
+C/2026-11-30/jie/work/dump_i_review.lsp,LSP 入口待核,,,选择@10 (ssget；实体@15 (entget；LISP@1 (defun
+C/2026-11-30/jie/work/insert_material_table.py,COM 对象,S05 T02,,会话@26 .GetActiveObject；选择@41 .SelectionSets；实体@31 .HandleToObject；测量@39 .GetBoundingBox；表格@51 .AddTable(；编辑@53 .Layer =；删除调用@46 .Delete(
+C/2026-11-30/jie/work/pdf_cad_edits.py,COM 对象,D06 E01,,会话@13 .GetActiveObject；实体@17 .ModelSpace；测量@30 .GetBoundingBox；表格@214 .GetText(；绘制@56 .AddLightWeightPolyline；编辑@45 .Move(；删除调用@41 .Delete(；输出@492 .Regen(
+C/2026-11-30/jie/work/preview_cad_pdf_details.py,COM 对象,,,会话@21 .GetActiveObject；选择@46 .SelectionSets；删除调用@56 .Delete(；输出@52 .Export(
+C/2026-11-30/jie/work/preview_dimension_audit.py,COM 对象,,,会话@12 .GetActiveObject；选择@26 .SelectionSets；实体@23 .HandleToObject；测量@25 .GetBoundingBox；块属性@24 .TagString；删除调用@35 .Delete(；输出@31 .Export(
+C/2026-11-30/jie/work/preview_material_table.py,COM 对象,,,会话@11 .GetActiveObject；实体@15 .HandleToObject；测量@16 .GetBoundingBox；删除调用@39 .Delete(；输出@29 .SetWindowToPlot
+C/2026-11-30/jie/work/probe_parts_for_pdf_update.py,COM 对象,,,会话@15 .GetActiveObject；选择@48 .SelectionSets；实体@52 .ObjectName；测量@54 .GetBoundingBox；删除调用@68 .Delete(；输出@63 .Export(
+C/2026-11-30/jie/work/reflow_general_notes.py,COM 对象,,,会话@142 .GetActiveObject；选择@196 .SelectionSets；实体@147 .HandleToObject；测量@149 .GetBoundingBox；编辑@156 .Move(；删除调用@204 .Delete(；输出@161 .Regen(
+C/2026-11-30/jie/work/resize_material_table.py,COM 对象,T02,,会话@16 .GetActiveObject；选择@64 .SelectionSets；实体@20 .HandleToObject；测量@56 .GetBoundingBox；表格@23 .GetText(；删除调用@69 .Delete(；输出@67 .Export(
+C/2026-11-30/jie/work/survey_notes_layout.py,COM 对象,,,会话@12 .GetActiveObject；选择@17 .SelectionSets；实体@22 .ObjectName；测量@23 .GetBoundingBox；删除调用@35 .Delete(
+C/2026-11-30/jie/work/swap_purlin_brackets.lsp,LSP 有同目录引用,,correct_purlin_brackets.py:87,实体@12 (handent；LISP@2 (vl-load-com
+C/2026-12-01/ji/work/dims.py,COM 对象,,,会话@5 .GetActiveObject；实体@10 .HandleToObject；测量@11 .Measurement
+C/2026-12-01/ji/work/dump.py,COM→LISP 内联,,,会话@2 .GetActiveObject；实体@4 (entget；下发@5 .SendCommand；LISP@4 (progn
+C/2026-12-01/ji/work/edit_clamps.py,COM 对象,,,会话@3 .GetActiveObject；实体@8 .HandleToObject；表格@9 .GetText(
+C/2026-12-01/ji/work/leads.py,COM 对象,,,会话@3 .GetActiveObject；实体@7 .HandleToObject
+C/2026-12-01/ji/work/model.py,COM→LISP 内联,,,会话@3 .GetActiveObject；选择@5 (ssget；实体@5 (entget；下发@5 .SendCommand；LISP@5 (progn
+C/2026-12-01/ji/work/tabs.py,COM 对象,,,会话@3 .GetActiveObject；实体@6 .HandleToObject；表格@9 .GetText(
+C/2026-12-01/jie-2/work/cgrade_scan.lsp,LSP 有同目录引用,,run_cgrade.py:11,选择@46 (ssget；实体@38 (entnext；LISP@1 (progn；交换端@45 OLE2FRAME
+C/2026-12-01/jie-2/work/run_cgrade.py,COM→LISP 内联,,,会话@6 .GetActiveObject；下发@12 .SendCommand；交换端@10 .tsv
+C/2026-12-02/ji/work/align_rack_purlin_seats.py,COM 对象,E01 P01,,会话@115 .GetActiveObject；选择@101 .SelectionSets；实体@63 .HandleToObject；测量@64 .GetBoundingBox；编辑@128 .Rotate(；删除调用@108 .Delete(
+C/2026-12-02/ji/work/draw_ns_rack_sides.lsp,LSP 有同目录引用,D03 D04 D07 P01,draw_ns_rack_sides.py:263；run_ns_rack_sides.py:60,实体@5 (handent；绘制@26 vla-AddDimRotated；编辑@16 vla-put-Coordinates；LISP@2 (vl-load-com
+C/2026-12-02/ji/work/draw_ns_rack_sides.py,LISP 文件线索,,,实体@197 (handent；绘制@218 vla-AddDimRotated；编辑@208 vla-put-Coordinates；LISP@194 (vl-load-com；交换端@263 .lsp
+C/2026-12-02/ji/work/draw_sloped_rack_elevations.py,LISP 文件线索,,,实体@258 (handent；绘制@273 vla-AddDimAligned；编辑@260 vla-copy；LISP@255 (vl-load-com；交换端@310 .lsp
+C/2026-12-02/ji/work/draw_sloped_racks.lsp,LSP 有同目录引用,,draw_sloped_rack_elevations.py:310,实体@5 (handent；绘制@20 vla-AddDimAligned；编辑@7 vla-copy；LISP@2 (vl-load-com
+C/2026-12-02/ji/work/draw_small_rack_elevations.py,LISP 文件线索,,,编辑@285 vla-put-ArrowheadSize；LISP@280 (defun；交换端@303 .lsp
+C/2026-12-02/ji/work/draw_small_racks.lsp,LSP 有同目录引用,,draw_small_rack_elevations.py:303；run_small_rack_elevations.py:46,实体@5 (handent；绘制@20 vla-AddDimAligned；编辑@7 vla-copy；LISP@2 (vl-load-com
+C/2026-12-02/ji/work/fix_large_rack_tie_connections.py,COM 对象,B01 P01,,会话@48 .GetActiveObject；选择@38 .SelectionSets；实体@51 .HandleToObject；测量@77 .GetBoundingBox；块属性@66 .Blocks；编辑@128 .CopyObjects(；删除调用@44 .Delete(
+C/2026-12-02/ji/work/fix_rack_clamp_heights.lsp,LSP 有同目录引用,,fix_rack_clamp_heights.py:182,实体@3 (handent；绘制@19 vla-AddDimAligned；编辑@13 vla-put-Coordinates；LISP@2 (vl-load-com
+C/2026-12-02/ji/work/fix_rack_clamp_heights.py,COM→LISP 加载,,,会话@185 .GetActiveObject；选择@164 .SelectionSets；实体@81 (handent；测量@127 .GetBoundingBox；绘制@97 vla-AddDimAligned；编辑@91 vla-put-Coordinates；删除调用@169 .Delete(；输出@201 .Regen(；下发@194 .SendCommand；LISP@80 (vl-load-com；交换端@182 .lsp
+C/2026-12-02/ji/work/layout_ns_rack_sides.py,COM 对象,,,会话@71 .GetActiveObject；实体@20 .HandleToObject；测量@44 .GetBoundingBox；编辑@16 .Move(；删除调用@22 .Delete(；输出@66 .Regen(
+C/2026-12-02/ji/work/layout_rack_clamp_notes.py,COM 对象,D06,,会话@43 .GetActiveObject；选择@34 .SelectionSets；实体@14 .ModelSpace；测量@83 .GetBoundingBox；绘制@14 .AddMLeader；编辑@26 .TextString =；删除调用@39 .Delete(；输出@99 .Regen(
+C/2026-12-02/ji/work/renumber_rack_titleblocks.py,COM 对象,B02,,会话@19 .ActiveDocument；选择@64 .SelectionSets；实体@30 .HandleToObject；测量@67 .GetBoundingBox；块属性@32 .GetAttributes；编辑@49 .TextString =；删除调用@74 .Delete(；输出@53 .Regen(
+C/2026-12-02/ji/work/run_ns_rack_sides.py,COM→LISP 加载,P01,,会话@62 .GetVariable；选择@48 .SelectionSets；实体@29 .HandleToObject；测量@32 .GetBoundingBox；编辑@30 .TextString =；删除调用@53 .Delete(；输出@67 .Regen(；下发@60 .SendCommand；LISP@60 (load；交换端@60 .lsp
+C/2026-12-02/ji/work/run_small_rack_elevations.py,COM→LISP 加载,,,会话@48 .GetVariable；选择@29 .SelectionSets；实体@40 .HandleToObject；测量@90 .GetBoundingBox；删除调用@34 .Delete(；输出@61 .Regen(；下发@46 .SendCommand；LISP@46 (load；交换端@46 .lsp
+C/2026-12-02/ji/work/trim_rack_collar_outlines.py,COM 对象,E05,,会话@115 .GetActiveObject；实体@71 .HandleToObject；测量@14 .GetBoundingBox；编辑@129 .Coordinates =
+C/2026-12-02/ji/work/verify_sloped_rack_elevations.py,COM 对象,,,会话@38 .GetActiveObject；选择@26 .SelectionSets；实体@55 .HandleToObject；测量@77 .Measurement；删除调用@33 .Delete(；输出@30 .Regen(
+C/2026-12-04/jie-2/work/array3-move.lsp,LSP 入口待核,P03,,选择@5 (ssget；实体@4 (handent；编辑@13 vla-put-Layer；LISP@2 (vl-load-com
+C/2026-12-04/jie-2/work/cad-wps-audit.lsp,LSP 入口待核,P04,,选择@5 (ssget；实体@13 (entget；测量@21 vla-getboundingbox；LISP@2 (vl-load-com
+C/2026-12-04/jie-2/work/cal-cap-arrays.lsp,LSP 入口待核,P03,,选择@5 (ssget；测量@10 vla-getboundingbox；LISP@2 (vl-load-com
+C/2026-12-04/jie-2/work/cal-cap-labels.lsp,LSP 入口待核,,,选择@4 (ssget；实体@7 (entget；LISP@2 (defun
+C/2026-12-04/jie-2/work/cal-cap-live.lsp,LSP 入口待核,,,选择@4 (ssget；实体@13 (entget；LISP@2 (defun
+C/2026-12-04/jie-2/work/cal-dcac-current-labels.lsp,LSP 入口待核,,,选择@4 (ssget；实体@7 (entget；LISP@2 (defun
+C/2026-12-04/jie-2/work/cal-dcac-current-live.lsp,LSP 入口待核,P04,,选择@4 (ssget；实体@13 (entget；LISP@2 (defun
+C/2026-12-04/jie-2/work/cal-draw.lsp,LSP 入口待核,B04,,选择@13 (ssget；实体@16 (entget；测量@8 vla-getboundingbox；块属性@65 vla-InsertBlock；绘制@35 vla-AddLightWeightPolyline；编辑@36 vla-put-Layer；LISP@2 (vl-load-com
+C/2026-12-04/jie-2/work/cal-layout-compare.lsp,LSP 入口待核,,,选择@4 (ssget；实体@7 (entget；LISP@2 (defun
+C/2026-12-04/jie-2/work/cal-scan.lsp,LSP 入口待核,,,选择@15 (ssget；实体@13 (entget；LISP@2 (defun
+C/2026-12-04/jie-2/work/frame-copy.lsp,LSP 入口待核,P03,,选择@16 (ssget；实体@20 (entget；LISP@2 (vl-load-com
+C/2026-12-04/jie-2/work/frame-manifest.lsp,LSP 入口待核,,,选择@16 (ssget；实体@20 (entget；LISP@2 (vl-load-com
+C/2026-12-04/jie-2/work/green-frame.lsp,LSP 入口待核,,,选择@16 (ssget；实体@20 (entget；LISP@2 (vl-load-com
+C/2026-12-04/jie-2/work/lumot-cap-alltext.lsp,LSP 入口待核,,,实体@6 (entget；LISP@2 (defun
+C/2026-12-04/jie-2/work/lumot-cap-directions.lsp,LSP 入口待核,,,选择@3 (ssget；实体@8 (entget；LISP@2 (defun
+C/2026-12-04/jie-2/work/lumot-cap-source.lsp,LSP 入口待核,,,选择@4 (ssget；实体@9 (entget；LISP@2 (defun
+C/2026-12-04/jie-2/work/lumot-cap-units.lsp,LSP 入口待核,,,选择@4 (ssget；实体@8 (entget；LISP@2 (defun
+C/2026-12-04/jie-2/work/lumot-cap-zones.lsp,LSP 入口待核,,,选择@4 (ssget；实体@7 (entget；LISP@2 (defun
+C/2026-12-04/jie-2/work/lumot-draw.lsp,LSP 入口待核,B01,,选择@13 (ssget；实体@16 (entget；测量@8 vla-getboundingbox；块属性@78 vla-InsertBlock；绘制@62 vla-AddLightWeightPolyline；编辑@57 vla-put-Color；LISP@2 (vl-load-com
+C/2026-12-04/jie-2/work/lumot-pair-draw.lsp,LSP 入口待核,,,选择@13 (ssget；实体@16 (entget；测量@8 vla-getboundingbox；编辑@61 vla-put-Color；LISP@2 (vl-load-com
+C/2026-12-04/jie-2/work/lumot-pair-scan.lsp,LSP 入口待核,,,选择@13 (ssget；实体@16 (entget；测量@8 vla-getboundingbox；LISP@2 (vl-load-com
+C/2026-12-04/jie-2/work/lumot-restore.lsp,LSP 入口待核,,,选择@13 (ssget；实体@16 (entget；测量@8 vla-getboundingbox；编辑@62 vla-put-Layer；LISP@2 (vl-load-com
+C/2026-12-04/jie-2/work/lumot-scan.lsp,LSP 入口待核,,,选择@15 (ssget；实体@12 (entget；LISP@2 (defun
+C/2026-12-04/jie-2/work/string-double.lsp,LSP 入口待核,,,选择@10 (ssget；实体@7 (handent；编辑@20 vla-put-XScaleFactor；LISP@2 (defun
+C/2026-12-04/jie-2/work/string-draw.lsp,LSP 入口待核,,,选择@14 (ssget；实体@22 (handent；测量@19 vla-getboundingbox；编辑@47 vla-put-Color；LISP@2 (vl-load-com
+C/2026-12-04/jie-2/work/string-scan.lsp,LSP 入口待核,,,选择@15 (ssget；实体@12 (entget；LISP@2 (defun
+C/2026-12-04/jie-2/work/string-single.lsp,LSP 入口待核,,,选择@13 (ssget；实体@16 (entget；测量@8 vla-getboundingbox；编辑@62 vla-put-Coordinates；LISP@2 (vl-load-com
+C/2026-12-04/jie-2/work/string-split.lsp,LSP 入口待核,B04,,选择@13 (ssget；实体@16 (entget；测量@8 vla-getboundingbox；绘制@65 vla-AddLightWeightPolyline；编辑@66 vla-put-Layer；LISP@2 (vl-load-com
+C/2026-12-04/jie/work/a3_pdf/plot.py,COM→LISP 内联,O04,,会话@13 .GetActiveObject；下发@40 .SendCommand；LISP@40 (progn
+C/2026-12-07/jie/work/check.py,COM 对象,,,实体@4 .HandleToObject；表格@5 .GetColumnWidth
+C/2026-12-07/jie/work/dump.py,COM→LISP 内联,,,选择@4 (ssget；实体@4 (entget；下发@5 .SendCommand；LISP@4 (progn
+C/2026-12-07/jie/work/edit.py,COM 对象,T03,,会话@8 .GetVariable；实体@9 .HandleToObject；表格@17 .GetText(
+C/2026-12-07/jie/work/exact.py,COM→LISP 内联,,,选择@4 (ssget；实体@4 (entget；测量@4 vla-getboundingbox；下发@5 .SendCommand；LISP@4 (progn
+C/2026-12-07/jie/work/paper.py,COM→LISP 内联,,,选择@4 (ssget；实体@4 (entget；下发@5 .SendCommand；LISP@4 (progn
+C/2026-12-07/jie/work/preview.py,COM 对象,O04,,会话@4 .GetVariable；删除调用@12 .Delete(；输出@9 .SetWindowToPlot
+C/2026-12-07/jie/work/q.py,COM 对象,,,会话@3 .GetActiveObject；选择@5 .SelectionSets；实体@17 .ObjectName；测量@17 .GetBoundingBox；删除调用@11 .Delete(
+C/2026-12-07/jie/work/state.py,COM 对象,,,会话@2 .GetVariable
+C/2026-12-07/jie/work/table.py,COM 对象,,,实体@2 .HandleToObject；测量@3 .GetBoundingBox；表格@4 .GetText(
+C/2026-12-08/jie/work/bataan_compare.py,调用端,T05,,表格端@7 openpyxl；交换端@16 .tsv
+C/2026-12-08/jie/work/bataan_layout_update.py,COM 对象,T05,,会话@29 .GetActiveObject；实体@48 .HandleToObject；测量@52 .GetBoundingBox；表格@37 .GetText(；输出@95 .Regen(；表格端@8 openpyxl
+C/2026-12-08/jie/work/bataan_read.lsp,LSP 入口待核,,,选择@18 (ssget；实体@23 (entget；LISP@1 (vl-load-com
+C/2026-12-08/jie/work/pile_drawing_fix.mjs,表格或交换线索,,,表格端@3 SpreadsheetFile
+C/2026-12-08/jie/work/yari_g01_update.py,COM 对象,,,会话@9 .GetActiveObject；实体@13 .HandleToObject；测量@42 .GetBoundingBox；表格@19 .GetText(；输出@51 .Regen(
+C/2026-12-08/jie/work/yari_rock_read.lsp,LSP 入口待核,T05,,选择@24 (ssget；实体@28 (entget；LISP@1 (vl-load-com
+C/2026-12-09/jie/work/StationBlock.cs,历史 C#,B04,,实体@49 .ModelSpace；块属性@53 WblockCloneObjects；绘制@58 .AppendEntity；编辑@238 .Color =
+C/2026-12-09/jie/work/build_renyi_17_configuration.mjs,表格或交换线索,,,表格端@3 SpreadsheetFile
+C/2026-12-09/jie/work/build_villaverde_configuration.mjs,表格或交换线索,,,表格端@3 SpreadsheetFile
+C/2026-12-09/jie/work/offset_renyi630_boundaries.py,COM 对象,E04,,会话@11 .GetActiveObject；选择@80 .SelectionSets；实体@16 .HandleToObject；测量@23 .Area；编辑@33 .Offset(；删除调用@50 .Delete(；输出@82 .ZoomWindow(
+C/2026-12-09/jie/work/offset_renyi650_boundaries.py,COM 对象,E04,,会话@10 .GetActiveObject；选择@77 .SelectionSets；实体@15 .HandleToObject；测量@59 .Area；编辑@32 .Offset(；删除调用@49 .Delete(；输出@79 .ZoomWindow(
+C/2026-12-09/jie/work/read_renyi_outlines.py,COM→LISP 内联,,,会话@6 .GetActiveObject；选择@18 (ssget；实体@20 (entget；测量@24 vla-getboundingbox；下发@45 .SendCommand；LISP@9 (progn
+C/2026-12-09/jie/work/rene_template_data_only.py,表格或交换线索,,,表格端@8 openpyxl
+C/2026-12-09/jie/work/revise_villaverde_configuration.mjs,表格或交换线索,,,表格端@3 SpreadsheetFile
+C/2026-12-11/j/pile_yari_1224/build.mjs,调用端,T05,,表格端@2 SpreadsheetFile
+C/2026-12-11/j/tray1225/after.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+C/2026-12-11/j/tray1225/apply.lsp,LSP 有同目录引用,P08,draw.py:38,实体@14 (entget；绘制@12 (entmake；LISP@2 (defun
+C/2026-12-11/j/tray1225/check_final.py,调用端,P08 Q03,,交换端@42 .csv
+C/2026-12-11/j/tray1225/dims.py,COM 对象,,,实体@7 .HandleToObject；测量@8 .GetBoundingBox
+C/2026-12-11/j/tray1225/draw.py,COM 对象,,,实体@27 (entget；绘制@25 (entmake；编辑@56 .Color=；LISP@15 (defun；交换端@38 .lsp
+C/2026-12-11/j/tray1225/live.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+C/2026-12-11/j/tray1225/pre.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+C/2026-12-11/j/tray1225/preview.py,COM 对象,,,会话@14 .GetVariable；选择@18 .SelectionSets；实体@5 .ModelSpace；删除调用@24 .Delete(；输出@22 .Export(
+C/2026-12-11/j/tray1225/r2.py,表格或交换线索,,,表格端@3 .xlsx；交换端@29 .tsv
+C/2026-12-11/j/tray1225/read.py,COM→LISP 加载,P08,,会话@5 .GetActiveObject；实体@7 .ModelSpace；下发@20 .SendCommand；LISP@33 (load；交换端@28 .lsp
+C/2026-12-11/j/work/adjust.py,COM 对象,,,实体@14 .HandleToObject；编辑@18 .InsertionPoint=；输出@24 .Regen(
+C/2026-12-11/j/work/adjust_n02.py,COM 对象,,,会话@58 .GetActiveObject；实体@62 .ModelSpace；编辑@88 .TextString =；输出@104 .Regen(
+C/2026-12-11/j/work/after44.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/apply44.py,COM 对象,B01,,会话@5 .GetVariable；实体@5 .ModelSpace；块属性@16 .InsertBlock；编辑@18 .Layer=；删除调用@21 .Delete(
+C/2026-12-11/j/work/apply_cadsync.py,COM 对象,B02 P04,,会话@6 .GetVariable；选择@39 .SelectionSets；实体@9 .HandleToObject；测量@10 .GetBulge；块属性@17 .TagString；编辑@22 .Coordinates=；删除调用@49 .Delete(；输出@30 .Regen(
+C/2026-12-11/j/work/apply_edge_deletions.lsp,LSP 有同目录引用,E03 S07,apply_edge_deletions.py:54；do_live.py:55,实体@8 (entget；绘制@48 (entmake；编辑@74 (entmod；删除调用@69 (entdel；LISP@1 (vl-load-com
+C/2026-12-11/j/work/apply_edge_deletions.py,COM→LISP 加载,E03,,会话@18 .GetActiveObject；实体@28 .ModelSpace；输出@69 .Regen(；下发@53 .SendCommand；LISP@54 (progn；表格端@18 Ket.Application；交换端@29 .tsv
+C/2026-12-11/j/work/apply_power_config.py,表格或交换线索,,,会话@19 .GetActiveObject；表格端@19 Ket.Application
+C/2026-12-11/j/work/applypins.py,COM→LISP 加载,P06,,会话@24 .GetVariable；实体@18 (entget；绘制@18 (entmake；编辑@28 .Color=；输出@33 .Regen(；下发@29 .SendCommand；LISP@11 (defun；交换端@22 .lsp
+C/2026-12-11/j/work/around26.lsp,LSP 有同目录引用,,near26.py:5,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/auditown.py,COM 对象,,,实体@10 .HandleToObject；测量@10 .GetBoundingBox
+C/2026-12-11/j/work/basecad.lsp,LSP 有同目录引用,,get44.py:5；gets2.py:4；near26.py:3；trenow.py:10,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/bboxpart.py,COM 对象,,,实体@4 .HandleToObject；测量@4 .GetBoundingBox
+C/2026-12-11/j/work/block_live.py,COM→LISP 加载,B03,,会话@4 .GetActiveObject；实体@8 .ModelSpace；块属性@17 .Blocks；编辑@20 .CopyObjects(；下发@10 .SendCommand；LISP@10 (progn；交换端@10 .lsp
+C/2026-12-11/j/work/build_stats.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-12-11/j/work/buildp13.py,表格或交换线索,,,表格端@8 .xlsx
+C/2026-12-11/j/work/cables13.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/check8.py,COM 对象,,,会话@7 .GetVariable；选择@6 .SelectionSets；实体@20 .HandleToObject；删除调用@18 .Delete(；输出@9 .ZoomWindow(；交换端@20 .tsv
+C/2026-12-11/j/work/check_edge_deletions.py,COM 对象,,,会话@45 .GetActiveObject；选择@74 .SelectionSets；实体@47 .ModelSpace；测量@52 .GetBoundingBox；删除调用@81 .Delete(；输出@78 .Export(；交换端@14 .tsv
+C/2026-12-11/j/work/check_finish_deletions.py,COM 对象,,,会话@37 .GetActiveObject；选择@88 .SelectionSets；实体@60 .ModelSpace；测量@64 .GetBoundingBox；删除调用@100 .Delete(；输出@90 .ZoomWindow(；表格端@37 Ket.Application；交换端@17 .tsv
+C/2026-12-11/j/work/check_full_perimeter.py,COM 对象,,,会话@54 .GetActiveObject；实体@96 .ModelSpace；测量@101 .GetBoundingBox；表格端@54 Ket.Application；交换端@13 .tsv
+C/2026-12-11/j/work/check_outer_rework.py,COM 对象,,,会话@56 .GetActiveObject；实体@65 .ModelSpace；测量@73 .GetBoundingBox；表格端@56 Ket.Application；交换端@15 .tsv
+C/2026-12-11/j/work/check_stats.mjs,表格或交换线索,,,表格端@2 SpreadsheetFile
+C/2026-12-11/j/work/checktable13.py,COM 对象,,,会话@3 .GetVariable；实体@4 .HandleToObject；块属性@10 .GetAttributes；表格@17 .GetText(
+C/2026-12-11/j/work/cmp_live.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/commit_p13.py,表格或交换线索,,,表格端@3 .xlsx
+C/2026-12-11/j/work/do_live.py,COM→LISP 加载,,,会话@18 .GetActiveObject；实体@29 .ModelSpace；输出@70 .Regen(；下发@54 .SendCommand；LISP@55 (progn；表格端@18 Ket.Application；交换端@30 .tsv
+C/2026-12-11/j/work/drawpile.py,表格或交换线索,,,会话@6 .GetActiveObject；表格端@6 Ket.Application
+C/2026-12-11/j/work/drawreport.py,COM→LISP 加载,,,会话@9 .GetVariable；选择@35 .SelectionSets；实体@9 .ModelSpace；绘制@18 (entmake；删除调用@48 .Delete(；输出@42 .ZoomWindow(；下发@30 .SendCommand；LISP@14 (defun；交换端@26 .lsp
+C/2026-12-11/j/work/drop44.lsp,LSP 有同目录引用,,get44.py:6,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/dump13.py,COM→LISP 加载,,,会话@6 .ActiveDocument；实体@3 .ModelSpace；块属性@18 .TagString；下发@9 .SendCommand；LISP@9 (load；交换端@7 .lsp
+C/2026-12-11/j/work/ec6.py,COM 对象,,,会话@3 .GetActiveObject；实体@6 .HandleToObject
+C/2026-12-11/j/work/edittable13.py,COM 对象,,,会话@2 .ActiveDocument；表格@6 .SetText(；输出@9 .Regen(
+C/2026-12-11/j/work/elec14.lsp,LSP 有同目录引用,,elec14.py:10,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/elec14.py,COM→LISP 加载,,,会话@3 .GetActiveObject；实体@6 .ModelSpace；下发@11 .SendCommand；LISP@11 (load；交换端@8 .lsp
+C/2026-12-11/j/work/ex14.py,COM→LISP 加载,,,会话@4 .ActiveDocument；下发@7 .SendCommand；LISP@7 (load；交换端@5 .lsp
+C/2026-12-11/j/work/exback.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/exbase.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/exported.lsp,LSP 有同目录引用,,extra.py:3,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/extra.py,COM→LISP 加载,,,实体@11 .HandleToObject；块属性@11 .TagString；下发@7 .SendCommand；LISP@7 (load；交换端@3 .lsp
+C/2026-12-11/j/work/extra_new.lsp,LSP 有同目录引用,,extra.py:6,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/extract.py,表格或交换线索,,,表格端@1 openpyxl
+C/2026-12-11/j/work/fixreview.py,COM 对象,,,实体@11 .HandleToObject；编辑@17 .TextString=
+C/2026-12-11/j/work/get44.py,COM→LISP 加载,,,会话@3 .GetVariable；实体@4 .ModelSpace；下发@7 .SendCommand；LISP@7 (load；交换端@5 .lsp
+C/2026-12-11/j/work/gets2.py,COM→LISP 加载,,,会话@3 .GetVariable；下发@6 .SendCommand；LISP@6 (load；交换端@4 .lsp
+C/2026-12-11/j/work/hand.py,COM→LISP 加载,S09,,会话@6 .ActiveDocument；实体@15 .HandleToObject；块属性@15 .TagString；输出@19 .SaveAs(；下发@12 .SendCommand；LISP@12 (load；交换端@9 .lsp
+C/2026-12-11/j/work/handoff01.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/handoff11.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/hdfix.py,COM 对象,,,实体@5 .ModelSpace；测量@7 .GetBoundingBox；绘制@26 .AddLightWeightPolyline；编辑@15 .InsertionPoint=
+C/2026-12-11/j/work/hdpv.py,COM 对象,,,会话@11 .GetVariable；选择@10 .SelectionSets；实体@8 .HandleToObject；删除调用@22 .Delete(；输出@13 .ZoomWindow(
+C/2026-12-11/j/work/hdraw.py,COM 对象,,,会话@9 .GetVariable；实体@9 .ModelSpace；测量@27 .GetBoundingBox；绘制@18 .AddLightWeightPolyline；编辑@16 .Layer=
+C/2026-12-11/j/work/hdsave.py,COM 对象,,,实体@3 .ModelSpace；输出@5 .Save(
+C/2026-12-11/j/work/ids13/ids.mjs,表格或交换线索,,,表格端@1 SpreadsheetFile
+C/2026-12-11/j/work/ids13/preserve.py,表格或交换线索,,,表格端@2 openpyxl；交换端@18 .csv
+C/2026-12-11/j/work/inspectp13.py,表格或交换线索,,,会话@2 .GetActiveObject；表格端@1 openpyxl
+C/2026-12-11/j/work/invnow.lsp,LSP 有同目录引用,,recovercad.py:8,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/iv0.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/iv1.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/ivapply.py,COM→LISP 加载,P06,,会话@6 .GetVariable；实体@6 .ModelSpace；编辑@22 (entmod；输出@50 .Regen(；下发@33 .SendCommand；LISP@13 (defun；交换端@29 .lsp
+C/2026-12-11/j/work/ivpreview.py,COM 对象,,,会话@5 .GetVariable；选择@8 .SelectionSets；删除调用@15 .Delete(；输出@11 .ZoomWindow(
+C/2026-12-11/j/work/ivren.lsp,LSP 有同目录引用,P06,ivapply.py:29；r2put.py:19,实体@6 (entget；编辑@10 (entmod；LISP@1 (defun
+C/2026-12-11/j/work/linesold.py,COM→LISP 加载,S09,,会话@3 .Documents.Open；下发@10 .SendCommand；LISP@10 (load；交换端@7 .lsp
+C/2026-12-11/j/work/lnold.lsp,LSP 有同目录引用,,linesold.py:9,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/lookr2.py,COM→LISP 加载,,,下发@8 .SendCommand；LISP@8 (load；交换端@6 .lsp
+C/2026-12-11/j/work/move_t73.py,COM 对象,P05,,会话@40 .GetActiveObject；实体@43 .ModelSpace；块属性@50 .GetAttributes；表格@35 .GetText(；编辑@72 .Move(；输出@90 .Regen(
+C/2026-12-11/j/work/near26.py,COM→LISP 加载,,,下发@6 .SendCommand；LISP@6 (load；交换端@3 .lsp
+C/2026-12-11/j/work/network.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/new13.lsp,LSP 有同目录引用,,hand.py:9；linesold.py:7；now1c.py:4；r2ivread.py:6；r2read.py:6,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/newE14.lsp,LSP 有同目录引用,,newE14.py:4,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/newE14.py,COM→LISP 加载,,,会话@2 .GetVariable；下发@5 .SendCommand；LISP@5 (load；交换端@3 .lsp
+C/2026-12-11/j/work/notch.py,COM 对象,,,会话@2 .GetVariable；实体@4 .HandleToObject
+C/2026-12-11/j/work/notchapply.py,COM 对象,,,会话@15 .GetVariable；选择@20 .SelectionSets；测量@5 .GetBulge；编辑@16 .Coordinates=；删除调用@29 .Delete(；输出@23 .ZoomWindow(
+C/2026-12-11/j/work/now1c.lsp,LSP 有同目录引用,E03,now1c.py:6；remove8.py:14,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/now1c.py,COM→LISP 加载,,,会话@3 .GetVariable；实体@3 .ModelSpace；下发@7 .SendCommand；LISP@7 (load；交换端@4 .lsp
+C/2026-12-11/j/work/pbase.py,表格或交换线索,,,会话@6 .GetActiveObject；表格端@6 Ket.Application
+C/2026-12-11/j/work/piles.py,表格或交换线索,,,表格端@1 openpyxl
+C/2026-12-11/j/work/pins.lsp,LSP 有同目录引用,,applypins.py:22,实体@8 (entget；绘制@8 (entmake；LISP@1 (defun
+C/2026-12-11/j/work/powercolors.py,COM 对象,,,会话@18 .ActiveDocument；选择@29 .SelectionSets；实体@16 .HandleToObject；编辑@21 .Color=；删除调用@37 .Delete(；输出@23 .Regen(；交换端@5 .tsv
+C/2026-12-11/j/work/preview_live.py,COM 对象,,,会话@23 .GetActiveObject；选择@48 .SelectionSets；实体@51 .HandleToObject；测量@67 .GetBoundingBox；删除调用@60 .Delete(；输出@50 .ZoomWindow(；交换端@16 .tsv
+C/2026-12-11/j/work/preview_outer_rework.py,COM 对象,,,会话@22 .GetActiveObject；选择@45 .SelectionSets；实体@48 .HandleToObject；删除调用@57 .Delete(；输出@47 .ZoomWindow(；交换端@16 .tsv
+C/2026-12-11/j/work/pvattr.lsp,LSP 有同目录引用,S05,block_live.py:10,选择@2 (ssget；实体@4 (entnext；LISP@1 (defun
+C/2026-12-11/j/work/pvc.lsp,LSP 有同目录引用,,drawreport.py:26,实体@9 (entget；绘制@5 (entmake；LISP@1 (defun
+C/2026-12-11/j/work/pvstep2.py,COM 对象,,,会话@4 .GetVariable；选择@3 .SelectionSets；实体@8 .HandleToObject；删除调用@11 .Delete(；输出@6 .ZoomWindow(；交换端@2 .tsv
+C/2026-12-11/j/work/pvtt13.py,COM 对象,,,会话@4 .GetVariable；选择@7 .SelectionSets；实体@5 .HandleToObject；删除调用@14 .Delete(；输出@9 .ZoomWindow(
+C/2026-12-11/j/work/q328.py,COM 对象,,,实体@9 .HandleToObject；测量@5 .GetBulge；块属性@3 .Blocks
+C/2026-12-11/j/work/r2ipv.py,COM 对象,E02,,会话@8 .GetVariable；选择@13 .SelectionSets；实体@18 .HandleToObject；删除调用@21 .Delete(；输出@11 .Regen(；交换端@5 .tsv
+C/2026-12-11/j/work/r2iv0.lsp,LSP 有同目录引用,,r2ivread.py:8；r2put.py:9,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/r2iv1.lsp,LSP 有同目录引用,,r2put.py:10；westread.py:4,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/r2ivread.py,COM→LISP 加载,,,会话@5 .GetVariable；下发@9 .SendCommand；LISP@9 (load；交换端@6 .lsp
+C/2026-12-11/j/work/r2ivren.lsp,LSP 有同目录引用,,r2put.py:19；westwrite.py:13,实体@6 (entget；编辑@10 (entmod；LISP@1 (defun
+C/2026-12-11/j/work/r2now.lsp,LSP 有同目录引用,,lookr2.py:6；r2read.py:8；step2.py:4,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/r2put.py,COM→LISP 加载,,,会话@7 .GetVariable；实体@16 .HandleToObject；编辑@27 .Coordinates=；输出@31 .Regen(；下发@11 .SendCommand；LISP@11 (load；交换端@9 .lsp
+C/2026-12-11/j/work/r2pv.py,COM 对象,,,会话@7 .GetVariable；选择@3 .SelectionSets；实体@11 .HandleToObject；删除调用@16 .Delete(；输出@9 .ZoomWindow(
+C/2026-12-11/j/work/r2read.py,COM→LISP 加载,,,会话@5 .GetVariable；下发@9 .SendCommand；LISP@9 (load；交换端@6 .lsp
+C/2026-12-11/j/work/r2step.lsp,LSP 有同目录引用,,step2.py:5,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/r2str.lsp,LSP 有同目录引用,,lookr2.py:7,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/r2swap.py,COM 对象,,,会话@33 .GetVariable；实体@34 .HandleToObject；编辑@39 .Color=；输出@43 .Regen(；交换端@2 .tsv
+C/2026-12-11/j/work/r2west0.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/r2zone.py,COM 对象,,,会话@33 .GetVariable；实体@37 .HandleToObject；编辑@42 .Color=；输出@45 .Regen(；交换端@5 .tsv
+C/2026-12-11/j/work/rdlook.py,COM 对象,,,实体@4 .HandleToObject；测量@5 .GetBoundingBox；块属性@4 .Blocks
+C/2026-12-11/j/work/read_adjustment_locations.lsp,LSP 入口待核,,,选择@17 (ssget；实体@21 (entget；LISP@1 (defun；交换端@18 .tsv
+C/2026-12-11/j/work/read_arrays.lsp,LSP 入口待核,,,选择@33 (ssget；实体@37 (entget；LISP@1 (defun；交换端@30 .tsv
+C/2026-12-11/j/work/read_cad_power_text.lsp,LSP 入口待核,,,选择@3 (ssget；实体@6 (entget；LISP@1 (defun
+C/2026-12-11/j/work/read_deletion_cad.lsp,LSP 有同目录引用,,roundget.py:11；swap_live.py:20,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/read_n02_label_links.lsp,LSP 入口待核,,,选择@2 (ssget；实体@8 (entget；LISP@1 (defun
+C/2026-12-11/j/work/read_strings_geometry.lsp,LSP 入口待核,,,选择@10 (ssget；实体@15 (entget；LISP@1 (defun；交换端@12 .tsv
+C/2026-12-11/j/work/read_visible_strings.lsp,LSP 入口待核,,,选择@12 (ssget；实体@16 (entget；LISP@1 (defun；交换端@13 .tsv
+C/2026-12-11/j/work/recovercad.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/recovercad.py,COM→LISP 加载,,,会话@4 .GetVariable；实体@11 .ModelSpace；下发@10 .SendCommand；LISP@10 (load；交换端@8 .lsp
+C/2026-12-11/j/work/ref13.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/refinv.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/remove8.py,COM→LISP 加载,,,实体@5 .HandleToObject；编辑@12 .TextString=；删除调用@11 .Delete(；下发@14 .SendCommand；LISP@14 (load；交换端@14 .lsp
+C/2026-12-11/j/work/resume13.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/rollback_finish_deletion.lsp,LSP 有同目录引用,E03,rollback_finish_deletion.py:41,实体@22 (entget；编辑@25 (entmod；删除调用@23 (entdel；LISP@1 (vl-load-com
+C/2026-12-11/j/work/rollback_finish_deletion.py,COM→LISP 加载,,,会话@21 .GetActiveObject；实体@23 .ModelSpace；输出@52 .Regen(；下发@41 .SendCommand；LISP@41 (progn；交换端@41 .lsp
+C/2026-12-11/j/work/roundget.py,COM→LISP 加载,,,会话@4 .GetVariable；下发@17 .SendCommand；LISP@17 (load；表格端@8 Ket.Application；交换端@11 .lsp
+C/2026-12-11/j/work/sortlive13.py,表格或交换线索,,,会话@3 .GetActiveObject；表格端@3 Ket.Application
+C/2026-12-11/j/work/stage2.lsp,LSP 有同目录引用,,gets2.py:5,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/stage2new.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/step2.py,COM→LISP 加载,,,下发@6 .SendCommand；LISP@6 (load；交换端@4 .lsp
+C/2026-12-11/j/work/su_cad.lsp,LSP 入口待核,P10 S06,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/swap_live.py,COM→LISP 加载,,,输出@17 .Regen(；下发@14 .SendCommand；LISP@14 (progn；交换端@2 .tsv
+C/2026-12-11/j/work/switch.lsp,LSP 有同目录引用,B04,swap_live.py:14,实体@5 (handent；编辑@7 (entmod；LISP@1 (defun
+C/2026-12-11/j/work/sync_transformer_labels.py,COM 对象,D02 P04,,会话@63 .GetActiveObject；实体@66 .ModelSpace；块属性@79 .TagString；编辑@113 .TextString=；输出@121 .Regen(；表格端@68 Ket.Application；交换端@25 .tsv
+C/2026-12-11/j/work/todaycad.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/tr1.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/trNowA.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/trNowB.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/tray01.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/trenow.py,COM→LISP 加载,,,会话@6 .ActiveDocument；下发@16 .SendCommand；LISP@16 (load；交换端@10 .lsp
+C/2026-12-11/j/work/trim01.py,COM 对象,,,会话@8 .GetVariable；选择@26 .SelectionSets；实体@6 .HandleToObject；编辑@16 .Coordinates=；删除调用@35 .Delete(；输出@28 .ZoomWindow(；交换端@21 .tsv
+C/2026-12-11/j/work/verify44.py,COM 对象,,,会话@10 .GetVariable；选择@13 .SelectionSets；删除调用@21 .Delete(；输出@16 .ZoomWindow(；交换端@3 .tsv
+C/2026-12-11/j/work/verify8.py,COM 对象,,,会话@7 .GetVariable；选择@6 .SelectionSets；实体@23 .HandleToObject；删除调用@18 .Delete(；输出@9 .ZoomWindow(；交换端@23 .tsv
+C/2026-12-11/j/work/verify_live.py,COM 对象,,,实体@43 .HandleToObject；测量@45 .GetBoundingBox；交换端@4 .tsv
+C/2026-12-11/j/work/verify_p13.py,表格或交换线索,,,表格端@3 .xlsx
+C/2026-12-11/j/work/verifypins.py,COM 对象,,,会话@18 .GetVariable；选择@22 .SelectionSets；实体@12 .HandleToObject；删除调用@30 .Delete(；输出@25 .ZoomWindow(
+C/2026-12-11/j/work/westend.lsp,LSP 有同目录引用,,elec14.py:8；ex14.py:5；newE14.py:3,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/westpv.py,COM 对象,,,会话@8 .GetVariable；选择@13 .SelectionSets；实体@18 .HandleToObject；删除调用@21 .Delete(；输出@11 .Regen(；交换端@5 .tsv
+C/2026-12-11/j/work/westread.py,COM→LISP 加载,,,下发@7 .SendCommand；LISP@7 (load；交换端@4 .lsp
+C/2026-12-11/j/work/westren.lsp,LSP 有同目录引用,,westwrite.py:13,实体@6 (entget；编辑@10 (entmod；LISP@1 (defun
+C/2026-12-11/j/work/westverify.py,COM 对象,,,实体@8 .HandleToObject；交换端@2 .tsv
+C/2026-12-11/j/work/westwrite.py,COM→LISP 加载,,,会话@3 .GetVariable；实体@7 .HandleToObject；编辑@21 .Coordinates=；输出@24 .Regen(；下发@17 .SendCommand；LISP@17 (load；交换端@13 .lsp
+C/2026-12-11/j/work/whyverify.py,COM 对象,,,会话@7 .GetVariable；实体@8 .HandleToObject
+C/2026-12-11/j/work/xcheck.py,表格或交换线索,,,会话@15 .GetActiveObject；表格端@2 openpyxl
+C/2026-12-11/j/work/zoneafter.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/zoneapply.py,COM 对象,E02 O01 P06,,会话@27 .GetVariable；选择@28 .SelectionSets；实体@11 .HandleToObject；编辑@11 .Color=；删除调用@36 .Delete(；输出@15 .Regen(；交换端@17 .tsv
+C/2026-12-11/j/work/zonebefore.lsp,LSP 入口待核,,,选择@21 (ssget；实体@25 (entget；LISP@1 (defun；交换端@22 .tsv
+C/2026-12-11/j/work/zonego.py,COM 对象,,,会话@26 .GetVariable；实体@26 .ModelSpace
+C/2026-12-16/new-chat-2/work/extract_labels.py,COM 对象,,,实体@9 .ModelSpace
+C/2026-12-16/new-chat-2/work/extract_range.py,COM 对象,,,实体@15 .ModelSpace；测量@51 .GetBoundingBox；块属性@54 .GetAttributes
+C/2026-12-16/new-chat-2/work/extract_support_fast.py,COM 对象,S06,,实体@9 .ModelSpace
+C/2026-12-16/new-chat-2/work/scan_inventory.py,COM 对象,,,实体@10 .ModelSpace
+C/2026-12-18/cad/work/areas.py,COM 对象,,,会话@27 .ActiveDocument；选择@5 .PickfirstSelectionSet；删除调用@25 .Delete(；输出@13 .ZoomWindow(
+C/2026-12-18/cad/work/book.py,表格或交换线索,,,表格端@3 .xlsx
+C/2026-12-18/cad/work/gc.py,COM 对象,,,会话@3 .GetActiveObject；实体@6 .ModelSpace
+C/2026-12-18/cad/work/gcx.py,COM 对象,,,会话@3 .GetActiveObject；实体@6 .ModelSpace
+C/2026-12-18/cad/work/material.py,调用端,T06,,复算@6 tableCheck
+C/2026-12-18/cad/work/native.py,COM 对象,O01 T06,,会话@8 .GetVariable；选择@14 .SelectionSets；实体@11 .ModelSpace；测量@50 .GetBoundingBox；删除调用@35 .Delete(；输出@26 .ZoomWindow(
+C/2026-12-18/cad/work/reprev.py,COM 对象,,,会话@8 .GetVariable；选择@14 .SelectionSets；实体@11 .ModelSpace；测量@50 .GetBoundingBox；删除调用@35 .Delete(；输出@26 .ZoomWindow(
+C/2026-12-18/cad/work/revisit.py,COM 对象,,,实体@14 .HandleToObject；测量@55 .Measurement；块属性@29 .TagString
+C/2026-12-18/cad/work/scan.py,COM 对象,Q01 S06 T01 T06,,实体@5 .ObjectName；测量@34 .GetBulge；块属性@28 .TagString；表格@23 .GetText(
+C/2026-12-23/cad/work/run.py,调用端,T05,,表格端@30 openpyxl
+C/2026-12-25/cad/work/g.py,COM 对象,O04,,会话@2 .GetActiveObject
+C/2026-12-25/cad/work/g3.py,COM 对象,,,会话@2 .GetActiveObject
+C/2026-12-25/cad/work/job.py,COM 对象,O04,,会话@5 .GetVariable；实体@13 .HandleToObject；测量@13 .GetBoundingBox；删除调用@25 .Delete(；输出@20 .SetWindowToPlot
+C/2026-12-25/cad/work/new.py,COM 对象,,,会话@2 .GetActiveObject；选择@25 .SelectionSets；实体@4 .ModelSpace；删除调用@33 .Delete(
+C/2026-12-25/cad/work/read.py,COM 对象,,,会话@2 .GetActiveObject；实体@11 .ObjectName；块属性@8 .Blocks；表格@17 .GetText(
+E/after16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/afterEmptyR16.lsp,LSP 有同目录引用,,getWpsGeo16.py:7；verifyShrink16.py:8,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/apply15.py,COM 对象,,,会话@20 .GetVariable；实体@13 .HandleToObject；测量@16 .GetBulge；绘制@34 .AddCircle；编辑@24 .Coordinates=；删除调用@37 .Delete(
+E/apply16.py,COM 对象,,,实体@10 .HandleToObject；测量@11 .GetBulge；编辑@18 .Coordinates=
+E/applyBoxAssign16.py,COM 对象,,,会话@6 .GetActiveObject；实体@23 .HandleToObject；绘制@34 .AddCircle；编辑@24 .Color=；删除调用@28 .Delete(；输出@40 .Regen(
+E/applyShift16.py,COM 对象,,,实体@15 .HandleToObject；编辑@22 .Move(；输出@25 .Regen(
+E/applyShrink16.py,COM 对象,,,会话@4 .ActiveDocument；实体@6 .ModelSpace；编辑@19 .Coordinates=；删除调用@33 .Delete(
+E/before16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/boxAssign16.py,COM 对象,,,会话@5 .GetActiveObject；实体@20 .HandleToObject；测量@20 .GetBoundingBox；表格端@41 openpyxl
+E/cap16.py,COM→LISP 加载,,,会话@4 .GetActiveObject；下发@19 .SendCommand；LISP@19 (load；交换端@15 .lsp
+E/capture.py,COM→LISP 加载,,,会话@4 .GetActiveObject；下发@19 .SendCommand；LISP@19 (load；交换端@15 .lsp
+E/checkZonesR.py,COM 对象,,,会话@3 .ActiveDocument；实体@3 .ModelSpace
+E/colorCheckLive.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/confirmShift16.py,COM 对象,,,会话@20 .GetActiveObject；选择@24 .SelectionSets；实体@31 .HandleToObject；删除调用@34 .Delete(；输出@32 .Export(
+E/copySupports16.py,COM 对象,,,会话@5 .GetActiveObject；实体@22 .HandleToObject；编辑@24 .CopyObjects(
+E/deliverGeo16pm.py,表格或交换线索,,,表格端@5 openpyxl；交换端@43 .csv
+E/drawInside16.py,COM 对象,,,会话@5 .GetVariable；实体@15 .ModelSpace；测量@18 .GetBoundingBox；绘制@15 .AddLightWeightPolyline；编辑@13 .Color=
+E/edge16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/editPlanOne16.py,COM 对象,P05,,会话@27 .ActiveDocument；实体@3 .HandleToObject；测量@25 .GetBoundingBox；块属性@23 .TagString；表格@14 .GetText(；编辑@56 .TextString=；输出@63 .Regen(；表格端@2 openpyxl
+E/editZoneR16.py,COM 对象,,,会话@4 .ActiveDocument；选择@69 .SelectionSets；实体@8 .HandleToObject；编辑@50 .Coordinates=；删除调用@76 .Delete(；输出@74 .Export(
+E/emptyR16.lsp,LSP 有同目录引用,,verifyShrink16.py:7,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/fillWpsGeo16.py,调用端,P10,,会话@3 .GetActiveObject；表格端@3 ket.Application
+E/final16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/fixArrowOne16.py,COM→LISP 内联,D06,,实体@7 (entget；编辑@10 (entmod；输出@17 .Regen(；下发@12 .SendCommand；LISP@7 (setq
+E/fixSupportColors16.py,COM 对象,P08,,会话@7 .ActiveDocument；实体@21 .HandleToObject；编辑@23 .Color=；输出@25 .Regen(
+E/geo16pm.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/getPileDelivery16.py,COM→LISP 加载,P10,,会话@4 .GetActiveObject；下发@19 .SendCommand；LISP@19 (load；交换端@15 .lsp
+E/getSupports16.py,COM→LISP 加载,,,会话@4 .GetActiveObject；下发@19 .SendCommand；LISP@19 (load；交换端@15 .lsp
+E/getVerifiedSupports16.py,COM→LISP 加载,,,会话@4 .GetActiveObject；下发@19 .SendCommand；LISP@19 (load；交换端@15 .lsp
+E/getWpsGeo16.py,COM→LISP 加载,,,会话@5 .ActiveDocument；下发@8 .SendCommand；LISP@8 (load；表格端@2 openpyxl；交换端@7 .lsp
+E/hvCheck.py,表格或交换线索,,,表格端@3 openpyxl
+E/hvGeo.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/hvPrep.py,表格或交换线索,,,表格端@3 .xlsx
+E/hvSave.py,表格或交换线索,,,表格端@4 .xlsx
+E/info16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/inside16.py,COM→LISP 加载,,,会话@4 .ActiveDocument；实体@7 .ModelSpace；下发@10 .SendCommand；LISP@10 (load；交换端@9 .lsp
+E/insidePost16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/insidePre16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/inspectHV16.lsp,LSP 入口待核,,,选择@2 (ssget；实体@4 (entget；LISP@1 (defun；交换端@2 .tsv
+E/labels16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/labelsdone16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/lease16.lsp,LSP 有同目录引用,,inside16.py:9,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/leaseCheck.py,COM 对象,,,会话@4 .ActiveDocument；实体@12 .HandleToObject；块属性@12 .Blocks
+E/leaseDiff.py,COM 对象,,,会话@4 .ActiveDocument；实体@13 .HandleToObject；测量@13 .Area；块属性@13 .Blocks
+E/makePileDelivery16.py,表格或交换线索,,,表格端@3 openpyxl
+E/moveStudy.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/oldSupports16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/pileDelivery16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/placeSupports16.py,COM 对象,P07,,会话@7 .GetActiveObject；实体@34 .ModelSpace；绘制@34 .AddLightWeightPolyline；编辑@35 .Layer=
+E/planR1cad.py,COM 对象,,,会话@5 .GetVariable；选择@10 .SelectionSets；实体@14 .ObjectName；删除调用@23 .Delete(；输出@17 .Export(
+E/post0.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/post1.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/prepWpsGeo16.py,表格或交换线索,,,表格端@2 openpyxl
+E/preview16.py,COM 对象,,,会话@5 .GetVariable；选择@8 .SelectionSets；实体@13 .HandleToObject；删除调用@16 .Delete(；输出@15 .Export(
+E/previewOne16.py,COM 对象,,,会话@3 .GetVariable；选择@4 .SelectionSets；实体@6 .ObjectName；删除调用@15 .Delete(；输出@11 .Export(
+E/pv.py,COM 对象,,,会话@6 .GetVariable；选择@7 .SelectionSets；实体@13 .HandleToObject；删除调用@17 .Delete(；输出@15 .Export(
+E/rackContactLive.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/rackRecheckNow.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/readMove.py,COM 对象,,,会话@4 .ActiveDocument
+E/readSheet1R.py,COM 对象,,,实体@4 .HandleToObject；块属性@4 .TagString；表格@10 .GetText(；表格端@2 openpyxl
+E/rebase16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/reexport16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/reload16pm.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/rentAfter.lsp,LSP 有同目录引用,,rentDraw16.py:29,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/rentBefore.lsp,LSP 有同目录引用,,rentDraw16.py:29,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/rentData16.py,COM 对象,,,实体@13 .HandleToObject；块属性@8 .Blocks
+E/rentDraw16.py,COM→LISP 加载,P09,,会话@16 .GetVariable；选择@39 .SelectionSets；实体@11 .HandleToObject；测量@37 .Area；绘制@24 .AddLightWeightPolyline；编辑@21 .Color=；删除调用@45 .Delete(；输出@43 .Export(；下发@29 .SendCommand；LISP@29 (load；交换端@29 .lsp
+E/restoreShift16.py,COM 对象,,,实体@9 .HandleToObject；编辑@14 .Coordinates=；输出@16 .Regen(
+E/sheet1R16.py,COM 对象,,,会话@4 .ActiveDocument；实体@9 .ObjectName；测量@10 .GetBoundingBox
+E/shiftAfter.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/shiftBefore.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/shiftFinal.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/site.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/supportColorsAfter.lsp,LSP 入口待核,P08,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/supportColorsBefore.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/targetSupports16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/tray.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/updateinfo16.py,COM 对象,,,会话@29 .GetVariable；选择@30 .SelectionSets；实体@7 .HandleToObject；测量@22 .GetBoundingBox；编辑@21 .TextString=；删除调用@38 .Delete(；输出@32 .ZoomWindow(
+E/verifiedSupports16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/verifyShrink16.py,COM→LISP 加载,,,会话@5 .ActiveDocument；选择@20 .SelectionSets；实体@25 .HandleToObject；删除调用@28 .Delete(；输出@26 .Export(；下发@8 .SendCommand；LISP@8 (load；交换端@7 .lsp
+E/verifySupports16.py,COM 对象,,,会话@9 .GetActiveObject；选择@24 .SelectionSets；实体@29 .HandleToObject；删除调用@35 .Delete(；输出@32 .Export(
+E/zoneLabel1R.py,COM 对象,,,实体@7 .HandleToObject
+E/zoneR16.lsp,LSP 入口待核,,,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+E/zoneWps16.lsp,LSP 有同目录引用,,getWpsGeo16.py:8,选择@41 (ssget；实体@49 (entget；LISP@1 (defun；交换端@43 .tsv
+G/SKILL.md,Skill,Q01 S03,,会话@3 Gcad.Application；实体@114 .ModelSpace；测量@111 .GetBoundingBox；绘制@104 .AddLine
+G/scripts/gstar_cad.py,Skill,S01 S02 S03 S04,,会话@6 .GetActiveObject；选择@358 .SelectionSets；实体@356 .ModelSpace；测量@512 .GetBoundingBox；绘制@577 .AddLine
+F/SU15.lsp,LSP 跨目录模板,P10,,选择@41 (ssget；实体@49 (entget；写出@55 (write-line；入口@91 (da-dump-deletion)
+T/获取多段线上各顶点坐标  并导出Excel表格 导出表格.lsp,LSP 命令入口,T07,,入口@7 c:zbdc；选择@8 (ssget；实体@15 (entget；写出@18 (write-line；绘制@20 (entmake

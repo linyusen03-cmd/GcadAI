@@ -18,10 +18,12 @@ internal sealed class Drawing(Database db) : IDrawing
     public static object Query(Database db, string[]? handles, long revision) =>
         new Drawing(db).Read().Project(handles, revision);
 
-    public static object Apply(Document doc, Job job)
+    public static object Apply(Document doc, Job job, Action confirmTarget)
     {
         // Invoked only inside the registered modal command, with the host's document lock.
-        var result = Batch.Apply(new Drawing(doc.Database), job);
+        Rejection.Require(doc.Database.TransactionManager.NumberOfActiveTransactions == 0,
+            "OUTER_TRANSACTION", "当前存在外层事务，无法保证独立提交。");
+        var result = Batch.Apply(new Drawing(doc.Database), job, confirmTarget);
         doc.Editor.Regen();
         return result;
     }
@@ -118,7 +120,8 @@ internal sealed class Drawing(Database db) : IDrawing
 
         public void Commit() => _tr.Commit();
 
-        // The host aborts a transaction disposed without Commit.
+        public void Abort() => _tr.Abort();
+
         public void Dispose() => _tr.Dispose();
 
         private static Point3d Point(double[] xyz) => new(xyz[0], xyz[1], xyz[2]);

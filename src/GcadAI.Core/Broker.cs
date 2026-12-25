@@ -14,7 +14,18 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
     private bool _blocked;
 
     public Identity Host { get; } = host;
-    public bool Blocked { get { lock (_gate) return _blocked; } }
+    public bool Blocked
+    {
+        get
+        {
+            lock (_gate)
+            {
+                if (_active is { Completion.IsCompletedSuccessfully: true }
+                    && _active.Completion.Result is { Ok: false, Committed: not false }) _blocked = true;
+                return _blocked;
+            }
+        }
+    }
     public Job? Pending { get { lock (_gate) return _active is { Phase: "queued" } ? _active : null; } }
 
     public Task<Response> Submit(Request r)
@@ -28,7 +39,10 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
             if (_history.TryGetValue(r.RequestId, out var old))
             {
                 if (old.Digest != r.Fingerprint()) return Reject("ID_CONFLICT", "该编号已用于不同内容。");
-                return old.Job.Completion;
+                if (old.Job.Completion.IsCompleted) return old.Job.Completion;
+                return Task.FromResult(Host.Reply(r, new { phase = old.Job.Phase },
+                    committed: r.Action == "apply" ? null : false, code: "IN_PROGRESS",
+                    message: "原任务尚在进行，请按原编号查询。"));
             }
             if (r.Action is "cancel" or "request_status")
             {
@@ -48,12 +62,11 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
                 return Task.FromResult(Host.Reply(r, new
                 {
                     actions = Wire.Actions, operations = new[] { "line", "setLine", "dimAligned" },
-                    Wire.MaxOperations, Wire.MaxBytes, sandboxOnly = true, blocked = _blocked
+                    Wire.MaxOperations, Wire.MaxBytes, sandboxOnly = true, blocked = Blocked
                 }));
             if (_active is { Completion.IsCompleted: false })
                 return Reject("BUSY", "上一任务尚未完成。请按原编号查询。");
-            if (_active?.Completion.Result is { Ok: false, Committed: not false }) _blocked = true;
-            if (_blocked && r.Action is "apply" or "validate")
+            if (Blocked && r.Action is "apply" or "validate")
                 return Reject("WRITE_BLOCKED", "提交或复核异常，本会话停止写入。");
             if (r.Target != null && r.Target.SessionId != Host.SessionId)
                 return Reject("STALE_SESSION", "会话已失效。");

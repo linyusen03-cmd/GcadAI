@@ -16,6 +16,8 @@ internal sealed class MemoryDrawing : IDrawing
     public bool CorruptPost { get; init; }
     public bool FailCommit { get; init; }
     public bool FailCleanup { get; init; }
+    public bool FailAbort { get; init; }
+    public int Aborts { get; private set; }
     public Action? AfterPerform { get; set; }
     public Action? AtCommit { get; set; }
     private int _next = 16;
@@ -57,6 +59,12 @@ internal sealed class MemoryDrawing : IDrawing
             store.Commits++;
             store.Revision++;
             if (store.FailCommit) throw new IOException("injected failure during commit");
+        }
+
+        public void Abort()
+        {
+            store.Aborts++;
+            if (store.FailAbort) throw new IOException("injected abort failure");
         }
 
         public void Dispose()
