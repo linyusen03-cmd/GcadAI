@@ -57,6 +57,7 @@ internal static class Program
         }
         Console.WriteLine($"Host-free runner .NET {Environment.Version}, x64={Environment.Is64BitProcess}");
         Test("package/PE references commands and undo markers", PluginMetadata.Inspect);
+        Test("package/detect host API stubs", HostCompatibility.Inspect);
         Test("protocol/parse example requests", () =>
         {
             foreach (var path in Directory.GetFiles("examples/json", "*.json"))
@@ -107,6 +108,16 @@ internal static class Program
 
     private static void HostTests()
     {
+        Test("binding/DWGTITLED and both full paths", () =>
+        {
+            string path = Host.SandboxPath;
+            Check(Binding.MatchesNamedDrawing((short)1, path, path, path));
+            Check(Binding.MatchesNamedDrawing(true, path, path, path));
+            Check(!Binding.MatchesNamedDrawing(0, path, path, path));
+            Check(!Binding.MatchesNamedDrawing(null, path, path, path));
+            Check(!Binding.MatchesNamedDrawing(1, path, @"D:\测试\rack-demo.dwg", path));
+            Check(!Binding.MatchesNamedDrawing(1, "rack-demo.dwg", path, path));
+        });
         Test("binding/sole target", () => Binding.Check(Host, Write, State));
         foreach (var (name, state, code) in new[]
         {

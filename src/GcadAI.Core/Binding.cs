@@ -10,6 +10,12 @@ internal sealed record DrawingState(
 
 internal static class Binding
 {
+    public static bool MatchesNamedDrawing(object? titled, string? document, string? database, string expected) =>
+        (titled is true || (titled is short or int or long or byte or ushort && Convert.ToInt64(titled) == 1))
+        && Path.IsPathFullyQualified(expected)
+        && string.Equals(document, expected, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(database, expected, StringComparison.OrdinalIgnoreCase);
+
     public static void Check(Identity host, Request request, DrawingState state, string ownCommand = "")
     {
         var t = request.Target!;

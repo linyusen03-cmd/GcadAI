@@ -87,9 +87,11 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
             throw new Rejection("NO_STATE", $"系统变量 {name} 不可用。");
         return Convert.ToInt32(value);
     }
+
+    // GstarCAD 26.2.0.1226 exposes Document.IsNamedDrawing but throws NotImplementedException.
+    // Check the active drawing's native variable and two independent full paths instead.
     private static bool IsTarget(Document doc, string path) =>
-        doc.IsNamedDrawing && string.Equals(doc.Name, path, StringComparison.OrdinalIgnoreCase)
-        && string.Equals(doc.Database.Filename, path, StringComparison.OrdinalIgnoreCase);
+        Binding.MatchesNamedDrawing(App.GetSystemVariable("DWGTITLED"), doc.Name, doc.Database.Filename, path);
 
     private DrawingState State(Document doc)
     {
@@ -141,6 +143,8 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
         {
             documents,
             active,
+            activeDatabasePath = doc?.Database.Filename,
+            dwgTitled = doc == null ? null : App.GetSystemVariable("DWGTITLED"),
             broker.Host.SandboxPath,
             broker.Blocked,
             broker.PendingWriteId,
