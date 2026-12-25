@@ -1,6 +1,12 @@
 # GcadAI 本地协议 v1
 
-适用于 `0.1.0-m1.5`。结构定义见[请求 Schema](../../schemas/request-v1.schema.json)和[响应 Schema](../../schemas/response-v1.schema.json)。另有[静态请求示例](../../examples/json/)。这些例子内的目标和 Handle 均为占位值，实际调用请从本次会话读取。
+适用于 `0.1.0-m1.5` 和 `0.1.0-m1.6`。结构定义见[请求 Schema](../../schemas/request-v1.schema.json)和[响应 Schema](../../schemas/response-v1.schema.json)。另有[静态请求示例](../../examples/json/)。这些例子内的目标和 Handle 均为占位值，实际调用请从本次会话读取。
+
+## M1.6 单图只读模式
+
+以 `capabilities.data.actions` 判断本会话可用操作。`inspectionOnly=true` 时，`operations` 为空，仅允许发现、列出绑定文档、查询能力和读取状态。其他已识别操作均在进入宿主队列前返回 `INSPECTION_ONLY`。下文的图元查询、交互、预览和写入示例限专用测试图模式。
+
+`discover` 与 `documents` 只返回绑定图的文档信息。`status` 在空闲时额外使用只读事务返回 `data.summary`，含 `currentLayer`、`currentLocked`、`layerCount` 和最多 8 个图层名 `sample`。`active.isReadOnly` 描述 DWG 在宿主中的打开状态，与管道所授予的操作范围无关。切图失效后返回 `WRONG_DOCUMENT` 或 `NO_DOCUMENT`。读取期间状态变化返回 `STALE_DOCUMENT`，应重新核对。
 
 ## 帧与连接
 
