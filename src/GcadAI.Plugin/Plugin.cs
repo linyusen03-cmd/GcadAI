@@ -113,6 +113,9 @@ public static class Commands
     [CommandMethod(CadDispatcher.InputCommand, Flags | CommandFlags.NoUndoMarker)]
     public static void Input() => Extension.Execute(CadDispatcher.InputCommand);
 
+    [CommandMethod(CadDispatcher.UndoCommand, Flags | CommandFlags.NoUndoMarker)]
+    public static void Undo() => Extension.Execute(CadDispatcher.UndoCommand);
+
     [CommandMethod(CadDispatcher.PreviewCommand, Flags | CommandFlags.NoUndoMarker)]
     public static void Preview() => Extension.Execute(CadDispatcher.PreviewCommand);
 

@@ -29,7 +29,8 @@ internal sealed record Request(
     string? ValidationId = null, string[]? Handles = null, double[]? Window = null,
     string? Kind = null, string? SessionId = null, string? ReferenceId = null, string? Receipt = null)
 {
-    public bool Retain => Action is "apply" or "prompt" or "preview";
+    public bool Mutates => Action is "apply" or "undo";
+    public bool Retain => Mutates || Action is "prompt" or "preview";
     public string Fingerprint() => Wire.Digest(this);
     public string PlanDigest() => Wire.Digest(new { Target, Coordinates, Operations });
 }
@@ -58,7 +59,7 @@ internal static class Wire
     public const int MaxBytes = 131072;
     public const int MaxOperations = 32;
     public static readonly string[] Actions = ["discover", "status", "documents", "capabilities",
-        "query", "verify", "prompt", "validate", "apply", "preview", "request_status", "cancel", "acknowledge"];
+        "query", "verify", "prompt", "validate", "apply", "undo", "preview", "request_status", "cancel", "acknowledge"];
 
     public static readonly JsonSerializerOptions Json = new()
     {
@@ -96,6 +97,7 @@ internal static class Wire
             "query" or "verify" => ["target", "handles"],
             "validate" => ["target", "coordinates", "operations"],
             "apply" => ["target", "coordinates", "operations", "validationId"],
+            "undo" => ["target", "referenceId"],
             "prompt" => ["target", "kind"],
             "preview" => ["target", "coordinates", "window"],
             "request_status" or "cancel" => ["sessionId", "referenceId"],
@@ -121,7 +123,7 @@ internal static class Wire
         }
         if (fields.Contains("referenceId"))
         {
-            Rejection.Require(IsId(request.SessionId) && IsId(request.ReferenceId)
+            Rejection.Require((request.Action == "undo" || IsId(request.SessionId)) && IsId(request.ReferenceId)
                 && request.ReferenceId != request.RequestId, "BAD_REQUEST", "需指定原会话和原请求编号。");
         }
         if (request.Action == "prompt")

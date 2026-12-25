@@ -9,6 +9,7 @@ internal sealed class CommandSlot
     private (Job Job, string Name)? _current;
 
     public bool IsWaiting(Job job) => _current?.Job == job;
+    public bool IsQueued(string name) => _current is { } c && c.Name == name && c.Job.Phase == "queued";
     public bool IsStalled => _current?.Job.Completion.IsCompleted == true;
 
     public void Schedule(Job job, string name, Action<string> send)

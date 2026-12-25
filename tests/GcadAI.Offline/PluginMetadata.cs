@@ -25,7 +25,8 @@ internal static class PluginMetadata
         {
             var name = reader.GetString(reader.GetMemberReference(handle).Name);
             if (name is "GetTypeFromProgID" or "GetActiveObject" or "get_AcadApplication" or "GetLispSymbol"
-                or "SetLispSymbol" or "Save" or "SaveAs" or "Erase" or "SetSystemVariable")
+                or "SetLispSymbol" or "Save" or "SaveAs" or "Erase" or "SetSystemVariable"
+                or "get_ValidatedSettings" or "get_ValidatedConfig")
                 throw new InvalidDataException($"Disallowed M1 member {name}");
         }
 
@@ -63,7 +64,7 @@ internal static class PluginMetadata
                     throw new InvalidDataException($"Unsafe command flags or duplicate {command}");
             }
         }
-        if (!commands.SetEquals(["GCADAIM1APPLY", "GCADAIM1INPUT", "GCADAIM1PREVIEW", "GCADAISTOP"]))
+        if (!commands.SetEquals(["GCADAIM1APPLY", "GCADAIM1INPUT", "GCADAIM1PREVIEW", "GCADAIM1UNDO", "GCADAISTOP"]))
             throw new InvalidDataException("Unexpected command set");
     }
 }

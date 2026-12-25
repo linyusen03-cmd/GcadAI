@@ -116,7 +116,8 @@ internal interface IDrawing
 
 internal static class Batch
 {
-    public static object Apply(IDrawing drawing, Job job, Action? confirmTarget = null)
+    public static object Apply(IDrawing drawing, Job job, Action? confirmTarget = null,
+        Action<Snapshot, Snapshot>? record = null)
     {
         var operations = job.Request.Operations!;
         var handles = new string[operations.Length];
@@ -154,6 +155,7 @@ internal static class Batch
         // The writer is disposed before opening a fresh read transaction.
         var actual = drawing.Read();
         actual.VerifyAgainst(original, operations, handles);
+        record?.Invoke(original, actual);
         return new
         {
             verified = true,

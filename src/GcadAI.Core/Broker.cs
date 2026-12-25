@@ -56,7 +56,7 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
                 if (old.Digest != r.Fingerprint()) return Reject("ID_CONFLICT", "该编号已用于不同内容。");
                 if (old.Job.Completion.IsCompleted) return old.Job.Completion;
                 return Task.FromResult(Host.Reply(r, new { phase = old.Job.Phase },
-                    committed: r.Action == "apply" ? null : false, code: "IN_PROGRESS",
+                    committed: r.Mutates ? null : false, code: "IN_PROGRESS",
                     message: "原任务尚在进行，请按原编号查询。"));
             }
             if (r.Action is "cancel" or "request_status" or "acknowledge")
@@ -95,9 +95,9 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
                 }));
             if (_active is { Completion.IsCompleted: false })
                 return Reject("BUSY", "上一任务尚未完成。请按原编号查询。");
-            if (Blocked && r.Action is "apply" or "validate")
+            if (Blocked && (r.Mutates || r.Action == "validate"))
                 return Reject("WRITE_BLOCKED", "提交或复核异常，本会话停止写入。");
-            if (PendingWriteId is { } prior && r.Action is "apply" or "validate")
+            if (PendingWriteId is { } prior && (r.Mutates || r.Action == "validate"))
                 return Reject("RECEIPT_PENDING", $"请先通过 request_status 核对上次写入 {prior}。");
             if (r.Target != null && r.Target.SessionId != Host.SessionId)
                 return Reject("STALE_SESSION", "会话已失效。");
@@ -105,7 +105,7 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null)
                 return Reject("HISTORY_FULL", "本次测试会话已达记录上限，拒绝淘汰旧写记录。");
 
             var next = new Job(Host, r);
-            if (r.Action == "apply") _unconfirmed = next;
+            if (r.Mutates) _unconfirmed = next;
             if (r.Retain) _history.Add(r.RequestId, (r.Fingerprint(), next));
             _active = next;
             _ = ExpireAsync(next);

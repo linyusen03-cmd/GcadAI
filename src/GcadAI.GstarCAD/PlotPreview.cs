@@ -23,13 +23,15 @@ internal static class PlotPreview
         var window = Window(doc, job.Request.Window!);
         using var settings = new PlotSettings(true);
         using var info = new PlotInfo();
+        ObjectId layoutId;
         using (var tr = doc.Database.TransactionManager.StartTransaction())
         {
             var model = (BlockTableRecord)tr.GetObject(doc.Database.CurrentSpaceId, OpenMode.ForRead);
             var layout = (Layout)tr.GetObject(model.LayoutId, OpenMode.ForRead);
             Rejection.Require(layout.ModelType, "WRONG_SPACE", "预览仅支持模型空间。");
             settings.CopyFrom(layout);
-            info.Layout = model.LayoutId;
+            layoutId = model.LayoutId;
+            info.Layout = layoutId;
             tr.Commit();
         }
 
@@ -52,9 +54,11 @@ internal static class PlotPreview
         info.OverrideSettings = settings;
         using var verifier = new PlotInfoValidator { MediaMatchingPolicy = MatchingPolicy.MatchEnabled };
         verifier.Validate(info);
-        Rejection.Require(info.IsValidated
-            && info.ValidatedSettings.PlotConfigurationName.Equals(Device, StringComparison.OrdinalIgnoreCase)
-            && info.ValidatedConfig.PlotToFileCapability != PlotToFileCapability.NoPlotToFile,
+        // 26.2.0.1226 throws inside PlotInfo.ValidatedSettings's wrapper constructor.
+        // Verify the owned override, the accepted plot info, and a file-only destination.
+        Rejection.Require(info.IsValidated && info.Layout == layoutId
+            && Device.Equals(settings.PlotConfigurationName, StringComparison.OrdinalIgnoreCase)
+            && settings.PlotType == Gssoft.Gscad.DatabaseServices.PlotType.Window && !File.Exists(path),
             "WRONG_DEVICE", "未能验证 PNG 输出设备。");
         job.BeginExport();
         using (var engine = PlotFactory.CreatePublishEngine())

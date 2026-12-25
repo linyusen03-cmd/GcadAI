@@ -87,7 +87,7 @@ internal sealed class Job(Identity host, Request request)
         {
             result = action(this);
             CheckCancellation();
-            if (Request.Action == "apply" && _committed != true)
+            if (Request.Mutates && _committed != true)
                 throw new InvalidOperationException("Missing commit confirmation");
         }
         catch (Exception error)
@@ -99,6 +99,8 @@ internal sealed class Job(Identity host, Request request)
                 true => ("VERIFY_FAILED", "已提交、复核失败。停止写入，保留现场。"),
                 null when error is TransactionCleanupException =>
                     ("ROLLBACK_UNKNOWN", "事务清理失败，无法确认是否回滚，停止写入。"),
+                null when Request.Action == "undo" =>
+                    ("UNDO_UNKNOWN", "未能确认原生 U 的最终效果。停止写入，禁止再次撤销。"),
                 null => ("COMMIT_UNKNOWN", "提交结果未知。停止写入，禁止重放。"),
                 _ when error is Rejection r => (r.Code, r.Message),
                 _ => ("HOST_ERROR", "宿主执行出错，请查看本地日志并核对现场。")

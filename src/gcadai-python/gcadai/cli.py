@@ -30,11 +30,13 @@ def main():
     subs.add_parser("send").add_argument("file", type=Path)
     for name in ("request_status", "cancel"):
         subs.add_parser(name).add_argument("reference_id")
-    for name in ("query", "verify", "prompt"):
+    for name in ("query", "verify", "prompt", "undo"):
         action = subs.add_parser(name)
         action.add_argument("--path", required=True)
         if name == "prompt":
             action.add_argument("--kind", choices=("point", "twoPoints"), default="point")
+        elif name == "undo":
+            action.add_argument("--source", required=True, help="最近一次写入的 requestId")
         else:
             action.add_argument("--handles", nargs="+", required=name == "verify")
     args = p.parse_args()
@@ -52,12 +54,14 @@ def main():
                         if not args.session:
                             raise ValueError("请用 --session 指定原请求的会话标识。")
                         extra.update(sessionId=args.session, referenceId=args.reference_id)
-                    if args.action in ("query", "verify", "prompt"):
+                    if args.action in ("query", "verify", "prompt", "undo"):
                         extra["target"] = client.bind(args.path)["target"]
                         if getattr(args, "handles", None):
                             extra["handles"] = args.handles
                         if args.action == "prompt":
                             extra["kind"] = args.kind
+                        if args.action == "undo":
+                            extra["referenceId"] = args.source
                     req = make_request(args.action, **extra)
                 output = client.send(req)
     except GcadError as exc:

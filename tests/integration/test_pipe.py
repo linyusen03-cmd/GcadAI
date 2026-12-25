@@ -125,6 +125,17 @@ class Loopback(unittest.TestCase):
                     rack.execute(client, "after-undo", source=changed["requestId"], directory=directory)
                 with self.assertRaises(ValueError):
                     rack.execute(client, "raise", source=first["requestId"], apply=True, directory=directory)
+                target = client.bind(rack.DWG)["target"]
+                old = client.send(make_request("undo", referenceId=first["requestId"], target=target))
+                self.assertEqual(old["code"], "STALE_UNDO")
+                undo = make_request("undo", referenceId=changed["requestId"], target=target)
+                restored = client.send(undo)
+                self.assertTrue(restored["data"]["undone"])
+                self.assertEqual(restored, client.send(undo))
+                check = rack.execute(client, "after-undo", source=changed["requestId"], directory=directory)
+                self.assertTrue(check["matchesBefore"])
+                self.assertTrue(rack.execute(client, "check", source=first["requestId"],
+                                             directory=directory)["matchesAfter"])
         finally:
             proc.communicate("stop\\n", timeout=10)
         self.assertEqual(proc.returncode, 0)

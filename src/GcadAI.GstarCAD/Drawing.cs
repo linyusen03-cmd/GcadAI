@@ -18,12 +18,12 @@ internal sealed class Drawing(Database db) : IDrawing
     public static object Query(Database db, string[]? handles, long revision) =>
         new Drawing(db).Read().Project(handles, revision);
 
-    public static object Apply(Document doc, Job job, Action confirmTarget)
+    public static object Apply(Document doc, Job job, Action confirmTarget, Action<Snapshot, Snapshot> record)
     {
         // Invoked only inside the registered modal command, with the host's document lock.
         Rejection.Require(doc.Database.TransactionManager.NumberOfActiveTransactions == 0,
             "OUTER_TRANSACTION", "当前存在外层事务，无法保证独立提交。");
-        var result = Batch.Apply(new Drawing(doc.Database), job, confirmTarget);
+        var result = Batch.Apply(new Drawing(doc.Database), job, confirmTarget, record);
         doc.Editor.Regen();
         return result;
     }

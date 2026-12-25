@@ -13,11 +13,13 @@ namespace GcadAI.GstarCAD;
 internal sealed class CadDispatcher(Broker broker, string root, Action<string, object> log)
 {
     public const string ApplyCommand = "GCADAIM1APPLY";
+    public const string UndoCommand = "GCADAIM1UNDO";
     public const string InputCommand = "GCADAIM1INPUT";
     public const string PreviewCommand = "GCADAIM1PREVIEW";
     private const string TemplateHash = "7B84A7298D7798465015FD8AEDC5214A056B885D93C7FA2F748FBDAA5706FF54";
     private readonly int _thread = Environment.CurrentManagedThreadId;
     private readonly Plans _plans = new(TimeProvider.System);
+    private readonly UndoGuard _undo = new();
     private Document? _watched;
     private string _documentId = "";
     private long _revision;
@@ -49,10 +51,12 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
 
     private void Unwatch()
     {
+        _undo.Clear();
         var old = _watched;
         _watched = null;
         _documentId = "";
         if (old == null) return;
+        old.CommandWillStart -= CommandStarting;
         var db = old.Database;
         db.ObjectAppended -= Changed;
         db.ObjectModified -= Changed;
@@ -65,12 +69,24 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
     private void Changed(object sender, ObjectEventArgs e) => _revision++;
     private void Erased(object sender, ObjectErasedEventArgs e) => _revision++;
 
+    private void CommandStarting(object sender, CommandEventArgs e)
+    {
+        try
+        {
+            if (_slot.IsQueued(UndoCommand)
+                && string.Equals(e.GlobalCommandName, UndoCommand, StringComparison.OrdinalIgnoreCase)) return;
+            _undo.Clear();
+        }
+        catch (Exception error) { _undo.Clear(); LogError(error); }
+    }
+
     private void Watch(Document doc)
     {
         if (ReferenceEquals(_watched, doc)) return;
         Unwatch();
         var db = doc.Database;
         _watched = doc;
+        doc.CommandWillStart += CommandStarting;
         db.ObjectAppended += Changed;
         db.ObjectModified += Changed;
         db.ObjectErased += Erased;
@@ -148,6 +164,7 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
             broker.Host.SandboxPath,
             broker.Blocked,
             broker.PendingWriteId,
+            undoableRequestId = _undo.Candidate(_revision),
             dispatchStalled = _slot.IsStalled,
             hostVersion = "26.2.0.1226",
             pluginVersion = Plugin.Extension.Version
@@ -186,9 +203,9 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
                 recording = doc.Database.UndoRecording
             });
         Binding.Check(job.Host, job.Request, state, command);
-        if (job.Request.Action is "apply" or "validate")
+        if (job.Request.Mutates || job.Request.Action == "validate")
             Rejection.Require(doc.Database.UndoRecording, "UNDO_UNAVAILABLE", "数据库未记录撤销。");
-        if (command == ApplyCommand)
+        if (command is ApplyCommand or UndoCommand)
             Rejection.Require(!App.DocumentManager.IsApplicationContext && doc.LockMode(true) is
                 DocumentLockMode.Write or DocumentLockMode.ExclusiveWrite or DocumentLockMode.AutoWrite
                 or DocumentLockMode.ProtectedAutoWrite, "NO_LOCK", "当前命令无已确认的文档写锁。");
@@ -198,7 +215,9 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
 
     private void OnIdle(object? sender, EventArgs e)
     {
-        if (_inside || broker.Pending is not { } job) return;
+        if (_inside) return;
+        _undo.OnIdle(_revision);
+        if (broker.Pending is not { } job) return;
         if (_slot.IsWaiting(job)) return;
         _inside = true;
         try
@@ -208,6 +227,7 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
             string? command = job.Request.Action switch
             {
                 "apply" => ApplyCommand,
+                "undo" => UndoCommand,
                 "prompt" => InputCommand,
                 "preview" => PreviewCommand,
                 _ => null
@@ -222,6 +242,8 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
                 && App.GetSystemVariable("CMDNAMES") is string { Length: 0 }, "CAD_BUSY", "未能确认宿主与编辑器均空闲。");
             if (job.Request.Action == "apply")
                 _plans.Check(job.Request, state.Revision);
+            if (job.Request.Action == "undo")
+                _undo.Check(job.Request, state.Revision);
             // Only fixed command names. Never include input data in a command string.
             _slot.Schedule(job, command, name => doc.SendStringToExecute(name + " ", false, false, false));
         }
@@ -265,7 +287,21 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
                 if (name == ApplyCommand)
                 {
                     _plans.Consume(j.Request, state.Revision);
-                    return Drawing.Apply(doc, j, () => Check(j, name));
+                    _undo.Clear();
+                    return Drawing.Apply(doc, j, () => Check(j, name), (before, after) => _undo.Record(j, before, after));
+                }
+                if (name == UndoCommand)
+                {
+                    Rejection.Require(doc.Database.TransactionManager.NumberOfActiveTransactions == 0,
+                        "OUTER_TRANSACTION", "禁止在活动事务内执行 U。");
+                    var drawing = new Drawing(doc.Database);
+                    return _undo.Execute(j, () => _revision, drawing.Read, () => Check(j, name), () =>
+                    {
+                        doc.Editor.Command("_.U");
+                        Rejection.Require(ReferenceEquals(_watched, doc)
+                            && ReferenceEquals(App.DocumentManager.MdiActiveDocument, doc),
+                            "WRONG_DOCUMENT", "撤销期间文档发生变化。");
+                    });
                 }
                 return name switch
                 {
@@ -295,5 +331,12 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
         return new { frame = "WCS", points };
     }
 
-    private void LogError(Exception e) => log("cad_error", new { type = e.GetType().Name, e.Message, e.StackTrace });
+    private void LogError(Exception e) => log("cad_error", new
+    {
+        type = e.GetType().Name,
+        e.Message,
+        e.StackTrace,
+        cause = e.GetBaseException().GetType().Name,
+        causeMessage = e.GetBaseException().Message
+    });
 }

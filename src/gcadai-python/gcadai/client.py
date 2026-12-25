@@ -69,7 +69,7 @@ class Client:
             raise ValueError("请求必须提供字符串 requestId。")
         body = json.dumps(request, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
         with self._lock:
-            if self._uncertain and request.get("action") in ("validate", "apply"):
+            if self._uncertain and request.get("action") in ("validate", "apply", "undo"):
                 raise TransportError("上次写入结果未核清，请先按原编号查询。",
                                      self._uncertain, self.endpoint.session_id)
             try:
@@ -81,12 +81,12 @@ class Client:
                         or result.get("requestId") != request["requestId"]
                         or result.get("action") != request.get("action")
                         or not isinstance(result.get("ok"), bool)
-                        or (result.get("ok") and request.get("action") == "apply"
+                        or (result.get("ok") and request.get("action") in ("apply", "undo")
                             and (result.get("committed") is not True or result.get("saved") is not False))):
                     raise OSError("响应编号、操作、会话或协议不匹配。")
             except (EOFError, OSError, UnicodeError, json.JSONDecodeError) as exc:
                 self.close()
-                if request.get("action") == "apply":
+                if request.get("action") in ("apply", "undo"):
                     self._uncertain = request["requestId"]
                 raise TransportError(f"连接异常，未自动重发。{exc}", request["requestId"],
                                      self.endpoint.session_id) from exc
@@ -100,10 +100,10 @@ class Client:
                     raise TransportError("原请求的身份不符。", request.get("referenceId"), self.endpoint.session_id)
                 if original["requestId"] == self._uncertain and original["committed"] is False:
                     self._uncertain = None
-            if original["ok"] and original["action"] == "apply":
+            if original["ok"] and original["action"] in ("apply", "undo"):
                 ref = original["requestId"]
                 receipt = original.pop("receipt", None)
-                if verify is not None and request["action"] == "apply":
+                if verify is not None and request["action"] in ("apply", "undo"):
                     self._uncertain = ref
                     try:
                         verify(original)

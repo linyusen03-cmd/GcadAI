@@ -66,6 +66,7 @@ internal static class Program
         ProtocolTests();
         HostTests();
         BatchTests();
+        UndoTests();
         BrokerTests();
         Console.WriteLine($"C# offline: {_passed} passed, {_failed} failed");
         return _failed == 0 ? 0 : 1;
@@ -287,6 +288,64 @@ internal static class Program
             var d = new MemoryDrawing { CorruptPost = true };
             Check(Run(d, broker: b) is { Code: "VERIFY_FAILED", Committed: true });
             Check(Run(d, Write with { RequestId = "w2" }, b).Code == "WRITE_BLOCKED" && d.Rows.Count == 4);
+        });
+    }
+
+    private static void UndoTests()
+    {
+        static (UndoGuard Gate, MemoryDrawing Drawing, Snapshot Before) Setup()
+        {
+            var d = new MemoryDrawing();
+            var before = d.Read();
+            var gate = new UndoGuard();
+            var write = new Job(Host, Write);
+            write.Run(j => Batch.Apply(d, j, record: (a, b) => gate.Record(j, a, b)), _ => { });
+            gate.OnIdle(d.Revision);
+            return (gate, d, before);
+        }
+        var request = new Request(1, "u", "undo", Target, ReferenceId: Write.RequestId);
+        Test("undo/one-shot and repeat rejection", () =>
+        {
+            var (gate, d, before) = Setup();
+            int calls = 0;
+            var first = new Job(Host, request);
+            first.Run(j => gate.Execute(j, () => d.Revision, () => calls == 0 ? d.Read() : before,
+                () => { }, () => calls++), _ => { });
+            Check(calls == 1 && first.Completion.Result is { Committed: true, Ok: true });
+            Expect("STALE_UNDO", () => gate.Check(request, d.Revision));
+        });
+        Test("undo/wrong request, document or later action", () =>
+        {
+            var (gate, d, _) = Setup();
+            Expect("STALE_UNDO", () => gate.Check(request with { ReferenceId = "other" }, d.Revision));
+            Expect("STALE_UNDO", () => gate.Check(request with { Target = Target with { DocumentId = "other" } }, d.Revision));
+            Expect("STALE_UNDO", () => gate.Check(request, d.Revision + 1));
+            gate.Clear();
+            Expect("STALE_UNDO", () => gate.Check(request, d.Revision));
+        });
+        Test("undo/edited snapshot rejects before native command", () =>
+        {
+            var (gate, d, _) = Setup();
+            d.Rows["10"] = d.Rows["10"] with { End = [100, 200, 0] };
+            var undo = new Job(Host, request);
+            int calls = 0;
+            undo.Run(j => gate.Execute(j, () => d.Revision, d.Read, () => { }, () => calls++), _ => { });
+            Check(calls == 0 && undo.Completion.Result is { Code: "STALE_UNDO", Committed: false });
+        });
+        Test("undo/no effect cannot be reported as success", () =>
+        {
+            var (gate, d, _) = Setup();
+            var broker = new Broker(Host);
+            var job = broker.Submit(request);
+            broker.Pending!.Run(j => gate.Execute(j, () => d.Revision, d.Read, () => { }, () => { }), _ => { });
+            Check(job.Result is { Code: "UNDO_UNKNOWN", Committed: null } && broker.Blocked);
+        });
+        Test("undo/noop not eligible", () =>
+        {
+            var (gate, d, _) = Setup();
+            gate.Record(new Job(Host, Write), d.Read(), d.Read());
+            gate.OnIdle(d.Revision);
+            Check(gate.Candidate(d.Revision) == null);
         });
     }
 

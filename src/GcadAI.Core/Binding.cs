@@ -31,7 +31,7 @@ internal static class Binding
         Rejection.Require(ownCommand.Length == 0 ? idle : executing, "CAD_BUSY", "CAD 忙碌或命令上下文不符。");
         if (request.Coordinates != null)
             Rejection.Require(state.Unit == request.Coordinates.Unit, "UNIT_MISMATCH", "单位未定义或与实际图纸不符。");
-        if (request.Action is "validate" or "apply")
+        if (request.Mutates || request.Action == "validate")
         {
             Rejection.Require(!state.IsReadOnly, "READ_ONLY", "测试图只读。");
             Rejection.Require((state.UndoCtl & 1) != 0 && (state.UndoCtl & 10) == 0,

@@ -13,6 +13,8 @@ internal static class OfflineServer
         var broker = new Broker(host);
         var plans = new Plans(TimeProvider.System);
         var drawing = new MemoryDrawing();
+        var undo = new UndoGuard();
+        Snapshot? baseline = null;
         var target = new Target(host.SessionId, "offline-doc", path, "model");
         var server = new PipeServer(broker, (name, data) =>
         {
@@ -62,9 +64,20 @@ internal static class OfflineServer
                             };
                         case "apply":
                             plans.Consume(r, drawing.Revision);
-                            var applied = Batch.Apply(drawing, j);
+                            var applied = Batch.Apply(drawing, j, record: (a, b) =>
+                            {
+                                baseline = a;
+                                undo.Record(j, a, b);
+                            });
                             if (r.RequestId.StartsWith("slow-", StringComparison.Ordinal)) Thread.Sleep(350);
                             return applied;
+                        case "undo":
+                            return undo.Execute(j, () => drawing.Revision, drawing.Read, () => { }, () =>
+                            {
+                                drawing.Rows.Clear();
+                                foreach (var pair in baseline!.Entities) drawing.Rows.Add(pair.Key, pair.Value);
+                                drawing.Revision++;
+                            });
                         case "prompt":
                             for (int i = 0; i < 100; i++)
                             {
@@ -75,6 +88,7 @@ internal static class OfflineServer
                         default: throw new Rejection("UNSUPPORTED", "Offline stub");
                     }
                 }, e => Console.Error.WriteLine(e));
+                undo.OnIdle(drawing.Revision);
             }
             await Task.Delay(5);
         }
