@@ -95,4 +95,25 @@ ExpectGap(j => j.Gap("detached"), "detached");
 ExpectGap(j => { j.Start("MOVE"); j.Observe("1", Signal.Before, "A"); j.End("MOVE", true);
     j.Flush(_ => "B"); }, "missing_events");
 ExpectGap(j => j.Start("MOVE"), "pending");
+foreach (var (command, source) in new[] { ("_.U", "undo"), ("REDO", "redo") })
+{
+    var nested = new ChangeJournal("N");
+    nested.Start("EXTERNAL");
+    nested.Start(command);
+    nested.Observe("AA", Signal.Before, "before");
+    nested.Observe("AA", Signal.Modify);
+    nested.End(command, true);
+    nested.End("EXTERNAL", true);
+    nested.Flush(_ => "after");
+    Expect(nested.Changes("N", 0).Changes.Single().Source == source, "nested " + command);
+}
+var mixed = new ChangeJournal("M");
+mixed.Start("EXTERNAL");
+mixed.Start("UNDO");
+mixed.Observe("AA", Signal.Delete);
+mixed.End("UNDO", true);
+mixed.Observe("BB", Signal.Add);
+mixed.End("EXTERNAL", true);
+mixed.Flush(h => h == "AA" ? null : "new");
+Expect(mixed.Changes("M", 0).Changes.Single().Source == "manual", "mixed external command");
 Console.WriteLine($"Tracking offline: {checks} checks passed.");

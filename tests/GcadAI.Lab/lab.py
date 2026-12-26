@@ -13,8 +13,9 @@ import time
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run")
-    parser.add_argument("action", choices=("status", "fixture", "open", "activate", "close", "audit", "register",
-                                         "openreadonly", "inspectselection", "pickfirst", "clearfirst", "abort"))
+    parser.add_argument("action", choices=("status", "fixture", "fixtureannotated", "open", "activate", "close", "audit", "register",
+                                         "openreadonly", "inspectselection", "pickfirst", "clearfirst", "abort",
+                                         "externaladd", "externaledit", "externalundo", "externalredo", "externalstatus"))
     parser.add_argument("alias", nargs="?")
     args = parser.parse_args()
     if os.name != "nt" or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", args.run):
@@ -34,12 +35,16 @@ def main():
         parser.error("Expected a configured drawing alias")
     elif args.action == "audit" and args.alias not in ("E", "F"):
         parser.error("Audit is limited to E and F")
+    elif args.action == "fixtureannotated" and args.alias != "E":
+        parser.error("Annotated fixture is limited to E")
     elif args.action == "close" and args.alias in ("E", "F"):
         parser.error("Automatic close is disabled for E and F")
     elif args.action == "register" and args.alias != "G":
         parser.error("Registration is limited to G")
     elif args.action == "openreadonly" and args.alias != "B":
         parser.error("Read-only opening is limited to B")
+    elif args.action.startswith("external") and args.alias != "A":
+        parser.error("External command exercise is restricted to A")
     elif args.action in ("inspectselection", "pickfirst", "clearfirst", "abort") and args.alias != "A":
         parser.error("Selection and rollback probes are limited to A")
     if args.alias == "G":

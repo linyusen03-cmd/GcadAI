@@ -9,6 +9,30 @@ namespace GcadAI.Lab;
 
 public sealed partial class Entry
 {
+    private bool annotatedE;
+
+    private static void AddLeafDimension(Database db, Transaction tx)
+    {
+        var table = (BlockTable)tx.GetObject(db.BlockTableId, OpenMode.ForRead);
+        var inner = (BlockTableRecord)tx.GetObject(table["M24_INNER"], OpenMode.ForWrite);
+        var style = (DimStyleTableRecord)tx.GetObject(db.Dimstyle, OpenMode.ForRead);
+        Check(style.Name == "ISO-25" && !style.IsDependent && Math.Abs(style.Dimlfac - 1) < 1e-8 &&
+              inner.Cast<ObjectId>().Count(id => !id.IsErased) == 2, "ANNOTATED_BASELINE");
+        // No associative dependencies, object snaps or working-database switch.
+        using var dim = new AlignedDimension();
+        dim.SetDatabaseDefaults(db);
+        dim.DimensionStyle = style.ObjectId;
+        dim.XLine1Point = new Point3d(1, 0, 0);
+        dim.XLine2Point = new Point3d(11, 0, 0);
+        dim.DimLinePoint = new Point3d(6, -4, 0);
+        dim.DimensionText = string.Empty;
+        inner.AppendEntity(dim);
+        tx.AddNewlyCreatedDBObject(dim, true);
+        using var reactors = dim.GetPersistentReactorIds();
+        Check(dim.OwnerId == inner.ObjectId && dim.DimensionStyle == style.ObjectId && !dim.HasFields &&
+              (reactors == null || reactors.Count == 0), "ANNOTATED_ASSOCIATION");
+    }
+
     private static void BuildBlocks(Database db, Transaction tr, BlockTableRecord model)
     {
         var table = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForWrite);
@@ -111,7 +135,7 @@ public sealed partial class Entry
             }
     }
 
-    private static object Audit(Document doc, string alias, bool detailed)
+    private object Audit(Document doc, string alias, bool detailed)
     {
         var db = doc.Database;
         int dbmod = Sys("DBMOD");
@@ -205,13 +229,14 @@ public sealed partial class Entry
         };
     }
 
-    private static object Nested(Transaction tr, BlockReference root, BlockTableRecord outer)
+    private object Nested(Transaction tr, BlockReference root, BlockTableRecord outer)
     {
         var children = outer.Cast<ObjectId>().Where(id => !id.IsErased).Take(2).ToArray();
         Check(children.Length == 1, "NESTED_COUNT");
         var child = (BlockReference)tr.GetObject(children[0], OpenMode.ForRead);
         var inner = (BlockTableRecord)tr.GetObject(child.BlockTableRecord, OpenMode.ForRead);
         var members = new List<object>();
+        int dimensionCount = 0;
         // Apply each transform separately, from the leaf towards the root.
         double[] World(Point3d p) => p.TransformBy(child.BlockTransform).TransformBy(root.BlockTransform).ToArray();
         foreach (ObjectId id in inner)
@@ -220,6 +245,30 @@ public sealed partial class Entry
             Check(members.Count < 16, "LEAF_LIMIT");
             var e = (Entity)tr.GetObject(id, OpenMode.ForRead);
             string handle = e.Handle.ToString();
+            if (e is AlignedDimension dim)
+            {
+                Check(annotatedE && ++dimensionCount == 1, "UNEXPECTED_DIMENSION");
+                using var reactors = dim.GetPersistentReactorIds();
+                Check(!dim.HasFields && (reactors == null || reactors.Count == 0), "ANNOTATED_ASSOCIATION");
+                members.Add(new
+                {
+                    handle,
+                    type = "AlignedDimension",
+                    layer = dim.Layer,
+                    start = dim.XLine1Point.ToArray(),
+                    end = dim.XLine2Point.ToArray(),
+                    dimLinePoint = dim.DimLinePoint.ToArray(),
+                    measurement = dim.Measurement,
+                    style = dim.DimensionStyleName,
+                    scale = dim.Dimscale,
+                    factor = dim.Dimlfac,
+                    text = dim.DimensionText,
+                    wcsStart = World(dim.XLine1Point),
+                    wcsEnd = World(dim.XLine2Point),
+                    wcsDimLinePoint = World(dim.DimLinePoint)
+                });
+                continue;
+            }
             members.Add(e switch
             {
                 Line line => new
@@ -242,6 +291,7 @@ public sealed partial class Entry
                 _ => throw new InvalidDataException("LEAF_TYPE")
             });
         }
+        Check(!annotatedE || (dimensionCount == 1 && members.Count == 3), "ANNOTATED_COUNT");
         return new
         {
             path = new[] { root.Handle.ToString(), child.Handle.ToString() },

@@ -18,10 +18,11 @@ internal sealed class ChangeJournal(string documentId, int capacity = 128, int o
 
     private readonly Queue<ChangeBatch> _history = new();
     private readonly Dictionary<string, Candidate> _pending = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Stack<string> _commands = new();
+    private readonly Stack<(string Name, string Source)> _commands = new();
     private long _floor;
     private string _reason = "expired";
     private string _source = "manual";
+    private bool _sourceSeen;
     private string? _request;
     private bool _jobRunning;
     private bool _verified;
@@ -48,6 +49,7 @@ internal sealed class ChangeJournal(string documentId, int capacity = 128, int o
         _pending.Clear();
         _request = null;
         _source = "manual";
+        _sourceSeen = false;
         _verified = _ended = _failed = false;
         Generation++;
     }
@@ -69,19 +71,20 @@ internal sealed class ChangeJournal(string documentId, int capacity = 128, int o
             if (_pending.Count > 0 || _verified) Gap("missed_boundary");
             else ResetBatch();
         }
-        if (_commands.Count == 0 && !_jobRunning)
-            _source = name.TrimStart('_', '.').ToUpperInvariant() switch
-            {
-                "U" or "UNDO" => "undo",
-                "REDO" or "MREDO" => "redo",
-                _ => "manual"
-            };
-        _commands.Push(name);
+        // The editor reports nested U/REDO inside a third-party command. Attribute
+        // the signals to the native operation actually changing the objects.
+        var source = name.TrimStart('_', '.').ToUpperInvariant() switch
+        {
+            "U" or "UNDO" => "undo",
+            "REDO" or "MREDO" => "redo",
+            _ => _commands.TryPeek(out var parent) ? parent.Source : "manual"
+        };
+        _commands.Push((name, source));
     }
 
     public void End(string name, bool succeeded)
     {
-        if (!_commands.TryPop(out var expected) || !string.Equals(name, expected, StringComparison.OrdinalIgnoreCase))
+        if (!_commands.TryPop(out var expected) || !string.Equals(name, expected.Name, StringComparison.OrdinalIgnoreCase))
         {
             Gap("command_order");
             return;
@@ -132,7 +135,16 @@ internal sealed class ChangeJournal(string documentId, int capacity = 128, int o
             candidate = new Candidate(signal == Signal.Add, before);
             _pending.Add(handle, candidate);
         }
-        if (signal != Signal.Before) candidate.Last = signal;
+        if (signal != Signal.Before)
+        {
+            candidate.Last = signal;
+            if (!_jobRunning && !_verified && _commands.TryPeek(out var scope))
+            {
+                // Mixed edits in one external command are not a pure undo/redo.
+                _source = _sourceSeen && _source != scope.Source ? "manual" : scope.Source;
+                _sourceSeen = true;
+            }
+        }
         Generation++;
     }
 

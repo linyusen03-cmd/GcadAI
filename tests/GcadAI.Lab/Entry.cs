@@ -220,9 +220,22 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
     }
 
     // The sole write transaction belongs to a fresh side database, never a document.
-    private object CreateFixture(string alias, string path)
+    private object CreateFixture(string alias, string path, Document? annotatedSource = null)
     {
         Check(alias is "B" or "C" or "E" or "F", "FIXTURE_TARGET");
+        int originalMod = 0;
+        if (annotatedSource != null)
+        {
+            Check(alias == "E", "ANNOTATED_TARGET");
+            RequireA(annotatedSource, annotatedSource.Database);
+            originalMod = Sys("DBMOD");
+        }
+        void CheckSource()
+        {
+            if (annotatedSource == null) return;
+            RequireA(annotatedSource, annotatedSource.Database);
+            Check(Sys("DBMOD") == originalMod, "SOURCE_CHANGED");
+        }
         RequireAbsent(path);
         Check(!hashes.ContainsKey(path), "ALREADY_CREATED");
         var template = fixtures["A"];
@@ -237,6 +250,14 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         {
             db.ReadDwgFile(template, FileOpenMode.OpenForReadAndAllShare, false, "");
             db.CloseInput(true);
+            if (annotatedSource != null)
+            {
+                CheckSource();
+                var live = annotatedSource.Database;
+                Check(db.BlockTableId != live.BlockTableId && db.LayerTableId != live.LayerTableId &&
+                      db.DimStyleTableId != live.DimStyleTableId && db.Insunits == UnitsValue.Millimeters,
+                      "UNSAFE_SIDE_DATABASE");
+            }
             using (var tr = db.TransactionManager.StartTransaction())
             {
                 var model = (BlockTableRecord)tr.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db), OpenMode.ForWrite);
@@ -256,11 +277,18 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                     model.AppendEntity(line);
                     tr.AddNewlyCreatedDBObject(line, true);
                 }
+                if (annotatedSource != null)
+                {
+                    AddLeafDimension(db, tr);
+                    CheckSource();
+                }
                 tr.Commit();
             }
+            CheckSource();
             RequireAbsent(temp);
             db.SaveAs(temp, DwgVersion.AC1032);
         }
+        CheckSource();
         var sha256 = Digest(temp);
         RequireAbsent(path);
         File.Move(temp, path, overwrite: false);
@@ -268,6 +296,11 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         using (var f = File.Open(path + ".sha256", FileMode.CreateNew, FileAccess.Write, FileShare.None))
             f.Write(Encoding.ASCII.GetBytes(sha256));
         hashes.Add(path, sha256);
+        if (annotatedSource != null)
+        {
+            annotatedE = true;
+            return new { path, sha256, alias, expectedCount = 1002, expectedMembers = 3 };
+        }
         if (alias is "E" or "F")
             return new { path, sha256, alias, expectedCount = alias == "E" ? 1002 : 10000 };
         var (name, start, end) = Marker(alias);
@@ -360,6 +393,10 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         var pathToActOn = fixtures[target];
         switch (action)
         {
+            case "externaladd" or "externaledit" or "externalundo" or "externalredo" or "externalstatus":
+                Check(target == "A" && opened.Count == 1 && active != null &&
+                      ReferenceEquals(active, opened.GetValueOrDefault("A")), "EXTERNAL_A_ONLY");
+                return External(active!, action);
             case "openreadonly":
                 Check(target == "B" && !opened.ContainsKey("B"), "READONLY_TARGET");
                 Verify(pathToActOn);
@@ -383,6 +420,10 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 Check(target is "E" or "F" && active != null &&
                       ReferenceEquals(active, opened.GetValueOrDefault(target)), "AUDIT_TARGET");
                 return Audit(active!, target, true);
+            case "fixtureannotated":
+                Check(target == "E" && active != null && ReferenceEquals(active, opened.GetValueOrDefault("A")),
+                      "ANNOTATED_TARGET");
+                return CreateFixture(target, pathToActOn, active!);
             case "fixture":
                 Check(active != null && ReferenceEquals(active, opened.GetValueOrDefault("A")), "NEED_A");
                 return CreateFixture(target, pathToActOn);

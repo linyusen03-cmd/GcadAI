@@ -1,4 +1,4 @@
-"""仅限已激活的 Lab A 合成空图。创建、编辑并一次 U、PNG、CSV 分步执行。"""
+"""仅限已激活的 Lab A 或未分配导出任务的 D 合成空图。创建、编辑并一次 U、PNG、CSV 分步执行。"""
 
 import argparse
 import csv
@@ -110,20 +110,20 @@ def verify_sheet(rows, edited):
 
 class Sheet(Case):
     def state(self, writable=False):
-        state = self.cad.current(self.path("A"))
+        state = self.cad.current(self.path(self.alias))
         a = state["active"]
         require(a["target"] == self.target and a["unit"] == "mm" and a["insunits"] == 4
                 and self.target["space"] == "model" and a["quiescent"] and a["editorQuiescent"]
                 and not a["isReadOnly"] and a["cmdActive"] == 0 and not state["blocked"]
                 and not state["dispatchStalled"] and all(d["path"] in self.allowed for d in state["documents"]),
-                "A 图状态不满足要求")
+                "测试图状态不满足要求")
         if writable:
             require(a["writeEnabled"] and a["undoRecording"] and not state["pendingWriteId"], "当前不可提交")
         self.log("status", state)
         return state
 
     def query(self, method, **args):
-        data = Operations(self.cad, self.path("A")).read(method, args)
+        data = Operations(self.cad, self.path(self.alias)).read(method, args)
         self.log(method, {"args": args, "data": data})
         return data["result"]
 
@@ -134,7 +134,7 @@ class Sheet(Case):
         require(full["count"] == len(entities) == len(full["entities"]) and full["next_offset"] is None,
                 "数量或分页异常")
         model = self.lab("status")["model"]
-        require(model["path"] == self.path("A") and model["count"] == len(entities)
+        require(model["path"] == self.path(self.alias) and model["count"] == len(entities)
                 and {r["handle"] for r in model["entities"]} == set(entities), "Lab 对象清单不符")
         for item in model["entities"]:
             row = entities[item["handle"]]
@@ -150,8 +150,11 @@ class Sheet(Case):
         return entities
 
     def begin(self, args):
-        path = Path(self.path("A"))
-        require(path.resolve(strict=True) == path and path.stat().st_nlink == 1, "A 图路径异常")
+        self.alias = args.alias
+        require(self.alias == "A" or (self.alias == "D" and not (self.base / "lab/export.local").exists()),
+                "参数组导出试验占用 D 图，请勿进行图面演练")
+        path = Path(self.path(self.alias))
+        require(path.resolve(strict=True) == path and path.stat().st_nlink == 1, "测试图路径异常")
         self.cad.timeout = 120
         self.allowed = set(self.cad.call("capabilities")["testPaths"])
         self.target = self.cad.current(str(path))["active"]["target"].copy()
@@ -159,12 +162,12 @@ class Sheet(Case):
         self.ops = Operations(self.cad, str(path))
         if args.case == "create":
             require(self.initial["dbmod"] in (0, 1), "初始 DBMOD 必须为 0 或 1")
-            self.expect("A", empty=True)
+            self.expect(self.alias, empty=True)
             catalog = self.query("catalog")
             require("Standard" in catalog["text_styles"] and "ISO-25" in catalog["dimension_styles"],
                     "样本要求 Standard 文字和 ISO-25 尺寸样式")
             self.before = self.snapshot()
-            require(not self.before, "仅允许空白 A")
+            require(not self.before, "仅允许指定空白样本")
             return
         path = RUNS / args.baseline
         require(path.resolve(strict=True).parent == RUNS.resolve() and path.name == args.baseline
@@ -310,6 +313,7 @@ class Sheet(Case):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", required=True)
+    parser.add_argument("--alias", choices=("A", "D"), default="A")
     parser.add_argument("--pid", type=int, required=True)
     parser.add_argument("--session", required=True)
     parser.add_argument("--baseline", help="同一激活中成功的 create 日志文件名，不含路径")

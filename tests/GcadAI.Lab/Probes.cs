@@ -98,14 +98,23 @@ public sealed partial class Entry
         using var view = doc.Editor.GetCurrentView();
         var snapshot = new
         {
-            path = doc.Name, dbmod = Sys("DBMOD"), pickfirst = Sys("PICKFIRST"),
-            selectionStatus = status.ToString(), count = selected.Length,
+            path = doc.Name,
+            dbmod = Sys("DBMOD"),
+            pickfirst = Sys("PICKFIRST"),
+            selectionStatus = status.ToString(),
+            count = selected.Length,
             handles = selected.Select(id => id.Handle.ToString()).Order(StringComparer.Ordinal).ToArray(),
-            layout = (string)App.GetSystemVariable("CTAB"), currentLayer = (string)App.GetSystemVariable("CLAYER"),
+            layout = (string)App.GetSystemVariable("CTAB"),
+            currentLayer = (string)App.GetSystemVariable("CLAYER"),
             view = new
             {
-                center = view.CenterPoint.ToArray(), target = view.Target.ToArray(), direction = view.ViewDirection.ToArray(),
-                width = view.Width, height = view.Height, twist = view.ViewTwist, perspective = view.PerspectiveEnabled
+                center = view.CenterPoint.ToArray(),
+                target = view.Target.ToArray(),
+                direction = view.ViewDirection.ToArray(),
+                width = view.Width,
+                height = view.Height,
+                twist = view.ViewTwist,
+                perspective = view.PerspectiveEnabled
             }
         };
         RequireA(doc, db);
@@ -160,7 +169,16 @@ public sealed partial class Entry
             read.Abort();
         }
         Check(Selection(doc, out _).Length == 0, "SELECTION_CHANGED");
-        return new { path = doc.Name, dbmodBefore = before, dbmodAfter = Sys("DBMOD"),
-                     countBefore = 0, transientHandles = handles, aborted = true, committed = false, countAfter = 0 };
+        return new
+        {
+            path = doc.Name,
+            dbmodBefore = before,
+            dbmodAfter = Sys("DBMOD"),
+            countBefore = 0,
+            transientHandles = handles,
+            aborted = true,
+            committed = false,
+            countAfter = 0
+        };
     }
 }

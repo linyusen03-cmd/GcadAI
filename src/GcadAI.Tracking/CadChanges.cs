@@ -108,9 +108,30 @@ internal sealed class CadChanges : IDisposable
         {
             Line line => new { a = line.StartPoint.ToArray(), b = line.EndPoint.ToArray() },
             Circle circle => new { center = circle.Center.ToArray(), circle.Radius },
+            Arc arc => new { center = arc.Center.ToArray(), arc.Radius, arc.StartAngle, arc.EndAngle },
+            Polyline pl when pl.NumberOfVertices <= 4096 => new
+            {
+                pl.Closed,
+                pl.Elevation,
+                vertices = Enumerable.Range(0, pl.NumberOfVertices).Select(i => new
+                {
+                    point = pl.GetPoint2dAt(i).ToArray(),
+                    bulge = pl.GetBulgeAt(i),
+                    startWidth = pl.GetStartWidthAt(i),
+                    endWidth = pl.GetEndWidthAt(i)
+                }).ToArray()
+            },
             DBText text => new { text.TextString, point = text.Position.ToArray(), text.Rotation, text.Height },
             MText text => new { text.Contents, point = text.Location.ToArray(), text.Rotation, text.TextHeight },
-            BlockReference block => new { point = block.Position.ToArray(), block.Rotation },
+            BlockReference block => new { definition = block.BlockTableRecord.Handle.ToString(), transform = block.BlockTransform.ToArray() },
+            RotatedDimension d => new
+            {
+                a = d.XLine1Point.ToArray(),
+                b = d.XLine2Point.ToArray(),
+                point = d.DimLinePoint.ToArray(),
+                d.DimensionText,
+                d.Rotation
+            },
             AlignedDimension dim => new
             {
                 a = dim.XLine1Point.ToArray(),

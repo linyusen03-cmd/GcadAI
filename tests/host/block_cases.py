@@ -112,13 +112,39 @@ def main(alias, execute):
     print("PASS", args.case)
 
 
+def check_dimension(path, dim, local, wcs):
+    # Derived independently from the two specified insertions. Dimension values
+    # remain in the definition's units even when instance geometry is scaled.
+    # GstarCAD may project the supplied annotation point onto the second extension
+    # line. Its coordinate along the dimension line does not define that line.
+    x = dim["dimLinePoint"][0]
+    require(math.isfinite(x), "Non-finite dimension location")
+    if path["position"] == [500, 1000, 0]:
+        a, b, p, span = [482, 1030, 0], [452, 1030, 0], [485 - 3*x, 1042, 0], 30
+    else:
+        require(path["position"] == [1000, 1000, 0], "Unexpected annotated placement")
+        a, b, p, span = [990, 994, 0], [990, 984, 0], [986, 995 - x, 0], 10
+    require(dim["style"] == local["dim_style"] == "ISO-25" and dim["layer"] == local["layer"] == "0"
+            and dim["scale"] == local["dim_scale"] and dim["factor"] == local["dim_lfac"] == 1
+            and dim["text"] == local["text"] and dim["text"] in ("", None, "<>"), "Dimension style or text")
+    require(near(dim["start"], [1, 0, 0]) and near(dim["end"], [11, 0, 0])
+            and near(dim["dimLinePoint"], [x, -4, 0]) and near(local["dim_line_point"], dim["dimLinePoint"])
+            and near([dim["measurement"], local["measurement"], math.dist(dim["start"], dim["end"])],
+                     [10, 10, 10]), "Dimension local geometry or value")
+    require(near(dim["wcsStart"], a) and near(dim["wcsEnd"], b) and near(dim["wcsDimLinePoint"], p)
+            and near(wcs["dim_line_point"], p) and near([math.dist(dim["wcsStart"], dim["wcsEnd"])], [span]),
+            "Dimension instance geometry")
+
+
 def nested(lab, path, indirect):
     result = lab.read("read_block", path=path["path"], include_impact=True)
+    kinds = sorted(m["type"] for m in path["members"])
+    require(kinds in (["Line", "Text"], ["AlignedDimension", "Line", "Text"]), "Wrong leaf members")
     require([s["reference"] for s in result["path"]] == path["path"]
             and [s["definition"] for s in result["path"]] == path["definitions"]
             and [s["name"] for s in result["path"]] == path["names"]
             and result["impact"]["direct_count"] == 1 and result["impact"]["indirect_count"] == indirect
-            and result["count"] == len(result["members"]) == len(path["members"]) == 2, "Nested scope")
+            and result["count"] == len(result["members"]) == len(path["members"]), "Nested scope")
     for step, matrix in zip(result["path"], path["transforms"]):
         require(near(step["to_parent"], matrix), "Nested transform")
     for member in path["members"]:
@@ -127,6 +153,8 @@ def nested(lab, path, indirect):
         require(local["type"] == member["type"] and bool(local["etag"]), "Nested type or tag")
         if member["type"] == "Text":
             require(local["text"] == member["text"], "Leaf text")
+        elif member["type"] == "AlignedDimension":
+            check_dimension(path, member, local, actual["wcs_points"])
         for key in ("position",) if member["type"] == "Text" else ("start", "end"):
             require(near(member[key], local[key]) and
                     near(member["wcs" + key.title()], actual["wcs_points"][key]), "Nested WCS mismatch")
@@ -162,6 +190,9 @@ def baseline(lab):
             "Expected shared two-level block references")
     selected = nested(lab, first, 2)
     other = nested(lab, second, 2)
+    require([m["local"] for m in selected["members"]] == [m["local"] for m in other["members"]],
+            "Shared leaf definition differs between insertions")
+    lab.log("leaf_baseline", {"memberCount": selected["count"], "annotated": selected["count"] == 3})
     for path, start, end, label in ((first, [482, 1024, 0], [452, 1024, 0], [479, 1015, 0]),
                                     (second, [992, 994, 0], [992, 984, 0], [995, 993, 0])):
         members = {m["type"]: m for m in path["members"]}
@@ -226,13 +257,21 @@ def run_blocks(lab, mode):
         old = nested(lab, untouched, 1)
         require(old["impact"]["definitions"] == other["impact"]["definitions"] and
                 old["members"] == other["members"], "Shared definition or original member changed")
-        nested(lab, changed, 1)
+        isolated = nested(lab, changed, 1)
+        require(isolated["count"] == selected["count"], "Clone member count changed")
         for origin in first["members"]:
             clone = next(m for m in changed["members"] if m["type"] == origin["type"])
             intended = {**origin, "handle": clone["handle"]}
             if origin["type"] == "Text":
                 intended["text"] = "LEAF-ONLY"
                 require(receipt["member_map"][origin["handle"]] == clone["handle"], "Wrong cloned member")
+            elif origin["type"] == "AlignedDimension":
+                def dimension_state(result):
+                    row = next(m for m in result["members"] if m["local"]["type"] == "AlignedDimension")
+                    fields = {k: v for k, v in row["local"].items() if k not in ("handle", "etag")}
+                    return fields, row["wcs_points"]
+                require(dimension_state(isolated) == dimension_state(selected)
+                        and origin["handle"] not in receipt["member_map"], "Untargeted dimension changed")
             require(origin["handle"] != clone["handle"] and clone == intended, "Clone geometry or text changed")
 
     rid = uuid4().hex
