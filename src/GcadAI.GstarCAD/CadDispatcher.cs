@@ -299,8 +299,9 @@ internal sealed partial class CadDispatcher
                 writeEnabled = idle && !_eventFailure && !broker.Blocked && broker.PendingWriteId == null
                     && !_slot.IsStalled && state.IsNamed && !state.IsReadOnly && state.IsModelSpace && recording
                     && state.Unit is "mm" or "m"
-                    && (state.UndoCtl & 11) == 1 && broker.Host.AllowsTest(state.FullName)
-                    && _fixtures != null && all.All(d => broker.Host.AllowsTest(d.Name))
+                    && (state.UndoCtl & 11) == 1 && !broker.InspectionOnly && broker.Host.AllowsDrawing(state.FullName)
+                    && (broker.Host.Controlled ? ExistingDrawing(state.FullName)
+                        : _fixtures != null && all.All(d => broker.Host.AllowsTest(d.Name)))
             };
         }
         return new
@@ -311,6 +312,8 @@ internal sealed partial class CadDispatcher
             dwgTitled = doc == null ? null : App.GetSystemVariable("DWGTITLED"),
             summary,
             broker.InspectionOnly,
+            controlledWrite = broker.Host.Controlled,
+            autoSave = false,
             sandboxOnly = _fixtures != null,
             documentSequence = _documents.Sequence,
             blocked = broker.Blocked || _eventFailure,
@@ -322,16 +325,29 @@ internal sealed partial class CadDispatcher
         };
     }
 
+    private static bool ExistingDrawing(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            return file.Exists && !file.IsReadOnly;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
     private (Document Document, DrawingState State) Check(Job job, string command = "")
     {
         Rejection.Require(Environment.CurrentManagedThreadId == _thread, "WRONG_THREAD", "拒绝在非宿主线程运行。");
         var doc = App.DocumentManager.MdiActiveDocument
             ?? throw new Rejection("NO_DOCUMENT", "没有活动图。");
-        if (job.Request.Mutates || job.Request.Action == "validate")
+        if (job.Request.Mutates || job.Request.Action is "validate" or "preview")
             Rejection.Require(!_eventFailure && !broker.Blocked, "WRITE_BLOCKED", "写入或文档事件状态异常。");
         Rejection.Require(ReferenceEquals(_watched, doc)
             && _documents.IsActive(doc), "WRONG_DOCUMENT", "活动图已变化，请重新绑定。");
-        if (!job.Request.BoundRead)
+        if (!job.Request.BoundRead && !broker.Host.Controlled)
         {
             Rejection.Require(_fixtures != null, "INSPECTION_ONLY", "当前会话仅允许只读查询。");
             foreach (Document item in App.DocumentManager)
@@ -352,6 +368,8 @@ internal sealed partial class CadDispatcher
                 recording = doc.Database.UndoRecording
             });
         Binding.Check(job.Host, job.Request, state, command);
+        if (job.Host.Controlled && (job.Request.Mutates || job.Request.Action is "validate" or "preview"))
+            Rejection.Require(ExistingDrawing(state.FullName), "READ_ONLY", "磁盘 DWG 不存在或不可写。");
         if (job.Request.Mutates || job.Request.Action == "validate")
             Rejection.Require(doc.Database.UndoRecording, "UNDO_UNAVAILABLE", "数据库未记录撤销。");
         if (command is ApplyCommand or UndoCommand)

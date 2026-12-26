@@ -1,10 +1,10 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([switch]$LabIO)
+param([switch]$LabIO, [switch]$Controlled)
 . "$PSScriptRoot\Environment.ps1"
 Push-Location -LiteralPath $ProjectRoot
 try {
-    & "$PSScriptRoot\Build.ps1" -Configuration Release -LabIO:$LabIO
+    & "$PSScriptRoot\Build.ps1" -Configuration Release -LabIO:$LabIO -Controlled:$Controlled
     $runner = if ($env:GCADAI_RUNTIME) { $env:GCADAI_RUNTIME } else { $Dotnet }
     $env:GCADAI_TEST_RUNTIME = $runner
     & $runner .\tests\GcadAI.Offline\bin\Release\net8.0-windows\GcadAI.Offline.dll

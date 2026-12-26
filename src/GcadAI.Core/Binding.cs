@@ -21,7 +21,7 @@ internal static class Binding
     {
         Rejection.Require(!readOnly, "READ_ONLY", "只读图不启动原生打印。");
         Rejection.Require((dbmod & 1) != 0, "PREVIEW_REQUIRES_MODIFIED_COPY",
-            "浩辰 2026 首次原生打印可能改变未修改图纸的 DBMOD。本次未打印，限已有图元修改的专用副本。");
+            "浩辰 2026 首次原生打印可能改变未修改图纸的 DBMOD。本次未打印，限已有图元修改标记的已授权图。");
     }
 
     public static bool MatchesNamedDrawing(object? titled, string? document, string? database, string expected) =>
@@ -40,7 +40,7 @@ internal static class Binding
         Rejection.Require(state.ActivationId > 0 && t.ActivationId == state.ActivationId,
             "STALE_ACTIVATION", "图纸曾失活或改名，请重新读取目标。");
         if (!request.BoundRead)
-            Rejection.Require(host.AllowsTest(state.FullName), "INSPECTION_ONLY", "该文档不在专用测试范围内。");
+            Rejection.Require(host.AllowsDrawing(state.FullName), "INSPECTION_ONLY", "该文档不在当前服务允许的范围内。");
         Rejection.Require(state.IsModelSpace ? t.Space == "model" : request.BoundRead && t.Space == "layout",
             "WRONG_SPACE", "当前空间与目标空间不符。");
         bool idle = state.CmdActive == 0 && string.IsNullOrEmpty(state.Command);
@@ -52,7 +52,7 @@ internal static class Binding
         if (request.Mutates || request.Action == "validate")
         {
             Rejection.Require(state.Unit is "mm" or "m", "UNIT_MISMATCH", "单位未知或来源不一致，暂停写入和撤销。");
-            Rejection.Require(!state.IsReadOnly, "READ_ONLY", "测试图只读。");
+            Rejection.Require(!state.IsReadOnly, "READ_ONLY", "当前图纸只读。");
             Rejection.Require((state.UndoCtl & 1) != 0 && (state.UndoCtl & 10) == 0,
                 "UNDO_UNAVAILABLE", "撤销已关闭、仅限一步或已有活动撤销组。");
         }

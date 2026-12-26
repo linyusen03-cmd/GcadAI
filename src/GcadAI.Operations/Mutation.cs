@@ -314,6 +314,11 @@ namespace GcadAI.Operations
                         op.Expected["position"] = snapshot["position"];
                 }
             }
+#if GCADAI_CONTROLLED
+            if (kind is not ("Line" or "Circle" or "Arc" or "Polyline" or "Text" or "MText" or
+                "AlignedDimension" or "RotatedDimension" or "Leader" or "BlockReference"))
+                throw new Fault("UNSUPPORTED_ENTITY", "此图元类型未在受控读写版开放。");
+#endif
             op.Kind = kind;
             s.Only(Allowed(kind, create));
             op.Expected["type"] = kind;

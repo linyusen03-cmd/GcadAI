@@ -43,7 +43,7 @@ DESCRIPTIONS = {
     "get_selection": "只读当前预选集，翻页须回传首个 selection_id。",
     "query_entities": "按图层、类型、句柄等条件分页、统计或分析。角度单位为度。",
     "verify_entities": "按句柄独立核对 expect 字段或 exists=false，核查 result.ok。",
-    "create_entities_batch": "专用副本新建图元。先预检，核对原计划并明确授权后提交。",
+    "create_entities_batch": "在明确绑定的 DWG 新建图元。先预检，核对原计划并获准后提交。",
     "update_entities_batch": "按 handle、etag 和 set 预检原值。仅提交原计划，不重新读取选择集。",
 }
 
@@ -97,12 +97,14 @@ class BoundOps(Operations):
             raise ValueError("原会话、文档、激活序号、路径、单位或版本已变化。")
 
 
-def _write_guard(cap, name, path):
-    if (cap.get("inspectionOnly") is not False or cap.get("sandboxOnly") is not True
-            or path not in cap.get("testPaths", []) or name not in cap.get("methods", [])
+def _write_guard(cap, name, path, controlled=False):
+    allowed = ((cap.get("controlledWrite") is True and cap.get("sandboxOnly") is False
+                and cap.get("autoSave") is False and not cap.get("testPaths")) if controlled else
+               (cap.get("sandboxOnly") is True and path in cap.get("testPaths", [])))
+    if (cap.get("inspectionOnly") is not False or not allowed or name not in cap.get("methods", [])
             or not {"validate", "apply"} <= set(cap.get("actions", []))
             or cap.get("blocked") is not False or cap.get("pendingWriteId")):
-        raise ValueError("当前插件未开放对应测试权限或存在未核清写入。")
+        raise ValueError("当前服务模式、目标或权限不符，或存在未核清写入。")
 
 
 def _batch(name, params):
@@ -124,7 +126,10 @@ def _batch(name, params):
 
 
 class Adapter:
-    def __init__(self, scope=None):
+    def __init__(self, scope=None, *, controlled=False):
+        if scope is not None and controlled:
+            raise ValueError("受控读写与测试范围互斥。")
+        self.controlled = controlled
         self.scope = scope
         self.plan = None
         self.uncertain = None
@@ -138,7 +143,8 @@ class Adapter:
                 endpoint = client.endpoint
                 if name == "ping":
                     return {"pid": endpoint.pid, "session_id": endpoint.session_id,
-                            "capabilities": client.call("capabilities"), "adapter_read_only": self.scope is None}
+                            "capabilities": client.call("capabilities"),
+                            "adapter_read_only": self.scope is None and not self.controlled}
                 data = client.current(params.get("expected_path"))
                 active = data["active"]
                 binding = _binding(endpoint, active["target"], active["revision"], active["insunits"])
@@ -148,12 +154,12 @@ class Adapter:
 
         binding = {key: params.pop(key) for key in BIND}
         if name in WRITES:
-            if self.scope is None:
+            if self.scope is None and not self.controlled:
                 return {"ok": False, "code": "READ_ONLY", "message": "适配器默认只读，未发送预检或写入。"}
             if self.uncertain:
                 return {"ok": False, "code": "UNCERTAIN", "requestId": self.uncertain,
                         "message": "原提交结果待核清，停止后续写入。"}
-            if (binding["pid"], binding["session_id"], binding["expected_path"]) != self.scope:
+            if not self.controlled and (binding["pid"], binding["session_id"], binding["expected_path"]) != self.scope:
                 raise ValueError("目标超出服务启动时指定的单图范围。")
             if params.pop("dry_run", True) is False:
                 return self._commit(name, binding, params, output)
@@ -170,7 +176,7 @@ class Adapter:
                 if info:
                     info["details"] = "以原绑定、相同筛选和分页条件重新调用，output=full。"
                 return {"binding": binding, **data}
-            _write_guard(client.call("capabilities"), name, binding["expected_path"])
+            _write_guard(client.call("capabilities"), name, binding["expected_path"], self.controlled)
             pre = ops.validate(name, params)
             ref = uuid4().hex
             targets = [item["handle"].upper() for item in params.get("updates", [])]
@@ -197,7 +203,7 @@ class Adapter:
                 raise ValueError("业务回执中的图纸、数量或目标句柄不符，保留现场。")
 
         with client:
-            _write_guard(client.reconnect(), name, binding["expected_path"])
+            _write_guard(client.reconnect(), name, binding["expected_path"], self.controlled)
             self.uncertain = ref
             try:
                 reply = ops.apply(plan_id, request_id=ref, verify=verify)

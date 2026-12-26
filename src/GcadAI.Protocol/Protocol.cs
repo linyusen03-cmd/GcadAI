@@ -52,9 +52,13 @@ internal sealed record Response(
     public string? Receipt { get; init; }
 }
 
-internal sealed record Identity(string SessionId, int ProcessId, string[] TestPaths)
+internal sealed record Identity(string SessionId, int ProcessId, string[] TestPaths, bool Controlled = false)
 {
     public bool AllowsTest(string path) => TestPaths.Contains(path, StringComparer.OrdinalIgnoreCase);
+    public bool AllowsDrawing(string path) => Controlled
+        ? TestPaths.Length == 0 && Path.IsPathFullyQualified(path)
+            && string.Equals(Path.GetExtension(path), ".dwg", StringComparison.OrdinalIgnoreCase)
+        : AllowsTest(path);
 
     public Response Reply(Request request, object? data = null, bool? committed = false,
         string code = "OK", string message = "") =>

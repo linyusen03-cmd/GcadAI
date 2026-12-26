@@ -9,6 +9,10 @@ using Gssoft.Gscad.Runtime;
 using App = Gssoft.Gscad.ApplicationServices.Core.Application;
 using Exception = System.Exception;
 
+#if GCADAI_CONTROLLED && (GCADAI_LAB_IO || GCADAI_ERASE_TEST)
+#error A controlled release cannot include Lab I/O or erase routines.
+#endif
+
 [assembly: ExtensionApplication(typeof(GcadAI.Plugin.Extension))]
 [assembly: CommandClass(typeof(GcadAI.Plugin.Commands))]
 
@@ -32,6 +36,9 @@ public sealed class Extension : IExtensionApplication
             var release = dll.Directory!;
             bool lab = release.Name == "lab" && release.Parent?.Parent?.Name == "m2"
                 && release.Parent.Parent.Parent?.Name == "sandbox";
+#if GCADAI_CONTROLLED
+            if (lab) throw new InvalidOperationException("受控读写版不能用作 Lab 试验构建。");
+#endif
 #if GCADAI_LAB_IO
             if (!lab) throw new InvalidOperationException("此构建仅限已绑定的独立 Lab 进程。");
 #endif
@@ -47,9 +54,7 @@ public sealed class Extension : IExtensionApplication
                 || !Environment.Is64BitProcess)
                 throw new InvalidOperationException("宿主不是已核对的浩辰 CAD 2026 x64 版本。");
 
-            // Normal releases only inspect. Fixture permissions exist only in a separate test process.
             var fixtures = lab ? new FixtureScope(root, release.FullName, process.Id, process.StartTime.ToUniversalTime().Ticks) : null;
-            var host = new Identity(session, process.Id, fixtures?.Paths ?? []);
             string scopePath = Path.Combine(release.FullName, "inspect.local");
             string? inspectionPath = null;
             if (File.Exists(scopePath))
@@ -62,7 +67,12 @@ public sealed class Extension : IExtensionApplication
                 inspectionPath = scope.Bind(process.Id, process.StartTime.ToUniversalTime().Ticks,
                     App.GetSystemVariable("DWGTITLED"), doc.Name, doc.Database.Filename);
             }
-            var broker = new Broker(host, inspectionOnly: fixtures == null, extended: inspectionPath == null,
+            bool controlled = false;
+#if GCADAI_CONTROLLED
+            controlled = inspectionPath == null;
+#endif
+            var host = new Identity(session, process.Id, fixtures?.Paths ?? [], controlled);
+            var broker = new Broker(host, inspectionOnly: fixtures == null && !controlled, extended: inspectionPath == null,
                 scope: fixtures);
             _dispatcher = new CadDispatcher(broker, root, Log, fixtures, inspectionPath);
             _dispatcher.Attach();
@@ -72,12 +82,14 @@ public sealed class Extension : IExtensionApplication
                 host.ProcessId,
                 host.SessionId,
                 host.TestPaths,
+                host.Controlled,
                 broker.InspectionOnly,
                 version = Version,
                 runtime = Environment.Version.ToString(),
                 thread = Environment.CurrentManagedThreadId
             });
             Tell(inspectionPath != null ? "GcadAI M2 单图只读，切图即失效。"
+                : controlled ? "GcadAI M2 受控读写已就绪，仅对已绑定的当前 DWG 执行预检与提交。不自动保存。GCADAISTOP 可停用服务。"
                 : broker.InspectionOnly
                     ? "GcadAI M2 已就绪，可切换当前图纸。只读接入，GCADAISTOP 可停用服务。"
                     : "GcadAI M2 隔离试验已就绪，仅允许专用测试副本。GCADAISTOP 可停用服务。");

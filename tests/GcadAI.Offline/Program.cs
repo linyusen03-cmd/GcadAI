@@ -374,6 +374,38 @@ internal static class Program
             Check(!Binding.MatchesNamedDrawing(1, "rack-demo.dwg", path, path));
         });
         Test("binding/sole target", () => Binding.Check(Host, Write, State));
+        Test("controlled/ordinary DWG binding rejects wrong targets and invalid states", () =>
+        {
+            var identity = Host with { TestPaths = [], Controlled = true };
+            Binding.Check(identity, Write, State with { DocumentCount = 4 });
+            Check(!identity.AllowsDrawing(@"C:\项目\模板.dwt") && !identity.AllowsDrawing("untitled.dwg"));
+            Expect("WRONG_DOCUMENT", () => Binding.Check(identity, Write, State with { IsNamed = false }));
+            Expect("WRONG_DOCUMENT", () => Binding.Check(identity, Write, State with { DocumentId = "other" }));
+            Expect("WRONG_DOCUMENT", () => Binding.Check(identity, Write, State with { FullName = @"C:\其他\rack-demo.dwg" }));
+            Expect("STALE_ACTIVATION", () => Binding.Check(identity, Write, State with { ActivationId = 3 }));
+            Expect("READ_ONLY", () => Binding.Check(identity, Write, State with { IsReadOnly = true }));
+            Expect("CAD_BUSY", () => Binding.Check(identity, Write, State with { CmdActive = 1 }));
+            Expect("WRONG_SPACE", () => Binding.Check(identity, Write, State with { IsModelSpace = false }));
+            Expect("UNIT_MISMATCH", () => Binding.Check(identity, Write, State with { Unit = "unknown" }));
+        });
+        Test("controlled/capabilities and direct requests fail closed for excluded operations", () =>
+        {
+            var b = new Broker(Host with { TestPaths = [], Controlled = true }, extended: true);
+            var caps = JsonSerializer.SerializeToElement(b.Submit(new(2, "caps", "capabilities")).Result.Data, Wire.Json);
+            Check(caps.GetProperty("controlledWrite").GetBoolean() && !caps.GetProperty("sandboxOnly").GetBoolean()
+                && !caps.GetProperty("autoSave").GetBoolean() && !caps.GetProperty("inspectionOnly").GetBoolean());
+            var methods = caps.GetProperty("methods").EnumerateArray().Select(v => v.GetString()).ToHashSet();
+            Check(methods.Contains("create_entities_batch") && methods.Contains("update_entities_batch")
+                && methods.Contains("isolate_block") && !methods.Contains("erase_markers")
+                && !methods.Contains("update_shared_definition"));
+            Check(!caps.GetProperty("actions").EnumerateArray().Any(v => v.GetString() == "export_copy"));
+            foreach (var method in new[] { "erase_markers", "update_shared_definition", "delete_all" })
+                foreach (var action in new[] { "validate", "apply" })
+                    Check(b.Submit(Write with { Action = action, RequestId = action + method, Method = method }).Result.Code
+                        == "SCOPE_DENIED");
+            Check(b.Submit(Write with { Action = "export_copy", Method = "frame_copy" }).Result.Code == "SCOPE_DENIED");
+            Check(b.Pending == null && b.PendingWriteId == null);
+        });
         Test("binding/active and native drawing units must agree", () =>
         {
             Check(Binding.DrawingUnit(4, 4) == "mm" && Binding.DrawingUnit(6, 6) == "m");

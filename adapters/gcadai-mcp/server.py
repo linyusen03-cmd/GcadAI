@@ -96,7 +96,7 @@ class Server:
         elif method == "tools/list":
             if set(params) - {"_meta"}:
                 return error(ref, -32602, "工具列表为单页。")
-            result = {"tools": definitions(self.adapter.scope is not None)}
+            result = {"tools": definitions(self.adapter.scope is not None or self.adapter.controlled)}
         elif method == "tools/call":
             name, args = params.get("name"), params.get("arguments", {})
             if (not isinstance(name, str) or name not in ARGS or not isinstance(args, dict)
@@ -132,15 +132,18 @@ def main():
     parser.add_argument("--sandbox-pid", type=int)
     parser.add_argument("--sandbox-session")
     parser.add_argument("--sandbox-path")
+    parser.add_argument("--controlled", action="store_true", help="允许已绑定普通 DWG 的预检和原计划提交，要求受控读写版")
     args = parser.parse_args()
     scope = None
-    if any(v is not None for v in vars(args).values()):
+    if any(v is not None for v in (args.sandbox_pid, args.sandbox_session, args.sandbox_path)):
+        if args.controlled:
+            parser.error("--controlled 不能与专用测试范围混用。")
         if (not args.sandbox_pid or args.sandbox_pid < 1
                 or not re.fullmatch(r"[0-9a-f]{32}", args.sandbox_session or "")
                 or not PureWindowsPath(args.sandbox_path or "").is_absolute()):
             parser.error("限定测试写入须同时指定正 PID、32 位插件会话及授权测试副本的绝对路径。")
         scope = (args.sandbox_pid, args.sandbox_session, args.sandbox_path)
-    serve(Server(Adapter(scope)), sys.stdin.buffer, sys.stdout.buffer)
+    serve(Server(Adapter(scope, controlled=args.controlled)), sys.stdin.buffer, sys.stdout.buffer)
 
 
 if __name__ == "__main__":

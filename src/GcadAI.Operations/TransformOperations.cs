@@ -214,6 +214,10 @@ namespace GcadAI.Operations
             foreach (var e in targets)
             {
                 bool block = e.GetType() == typeof(BlockReference);
+#if GCADAI_CONTROLLED
+                if (e is Ellipse or DBPoint || ((op is "offset" or "array_rect" or "array_polar" or "mirror") && e is not Circle))
+                    throw new Fault("UNSUPPORTED_OPERATION", "该变换与对象的组合未通过受控版验证。");
+#endif
                 if (e is Polyline poly)
                     vertexBudget += (long)poly.NumberOfVertices * Math.Max(matrixCount, 1);
                 Require(vertexBudget <= 250000, "Vertex limit exceeded.");

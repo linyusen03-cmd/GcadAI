@@ -74,7 +74,9 @@ internal sealed partial class CadDispatcher
         request.Method switch
         {
             "create_group" or "update_group" => GroupEngine.Prepare(doc, tx, request.Method, request.Args!.Value),
+#if !GCADAI_CONTROLLED
             "update_shared_definition" => SharedBlockBatch.Prepare(doc, tx, request.Args!.Value),
+#endif
 #if GCADAI_ERASE_TEST
             "erase_markers" => EraseBatch.Prepare(doc, tx, request.Args!.Value),
 #endif

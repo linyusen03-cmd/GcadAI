@@ -83,6 +83,21 @@ class ClientTests(unittest.TestCase):
             return reply(req, {"received": True, "referenceId": "wrong" if self.bad_ack else req["referenceId"]})
         return reply(req, self.data)
 
+    def test_controlled_target_requires_matching_native_activation(self):
+        self.cap.update(inspectionOnly=False, controlledWrite=True, autoSave=False)
+        with Client.connect() as client:
+            with self.assertRaises(ValueError):
+                client.call("validate", target=target(seq=5))
+            self.assertEqual(self.sent, ["capabilities", "status"])
+            client.call("validate", target=target())
+            self.assertEqual(self.sent[-1], "validate")
+            for method in ("update_shared_definition", "erase_markers"):
+                with self.assertRaises(ValueError):
+                    client.call("validate", target=target(), method=method)
+            with self.assertRaises(ValueError):
+                client.call("export_copy", target=target())
+            self.assertEqual(self.sent.count("validate"), 1)
+
     def test_probe_readonly_layout_and_binding(self):
         self.data["active"]["target"]["space"] = "layout"
         with Client.connect() as client:

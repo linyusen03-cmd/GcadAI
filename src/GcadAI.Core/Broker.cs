@@ -17,6 +17,11 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
     private static bool Restricted(string? method) =>
         method is "isolate_block" or "update_shared_definition" or "erase_markers";
 
+    private bool MethodAllowed(string method) => Host.Controlled
+        ? method is "create_entities_batch" or "update_entities_batch" or "create_layers_batch" or
+            "update_layers_batch" or "create_group" or "update_group" or "isolate_block"
+        : !Restricted(method) || ScopedPath(method) != null;
+
     private static readonly string[] InspectionActions = ["capabilities", "discover", "documents", "status"];
     private const int MaxRetained = 256;
     private readonly object _gate = new();
@@ -122,9 +127,9 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                 return Task.FromResult(Host.Reply(r, new
                 {
                     actions = InspectionOnly ? extended ? [.. InspectionActions, "read", "subscribe", "changes"]
-                        : InspectionActions : Wire.Actions.Where(x => x != "export_copy" || scope?.CopySource != null).ToArray(),
+                        : InspectionActions : Wire.Actions.Where(x => x != "export_copy" || (!Host.Controlled && scope?.CopySource != null)).ToArray(),
                     methods = !extended ? Array.Empty<string>() : InspectionOnly ? Wire.Reads :
-                        Wire.Reads.Concat(Wire.Writes.Where(x => !Restricted(x) || ScopedPath(x) != null)).ToArray(),
+                        Wire.Reads.Concat(Wire.Writes.Where(MethodAllowed)).ToArray(),
                     isolationPath = scope?.IsolationPath,
                     sharedPath = scope?.SharedPath,
                     erasePath = scope?.ErasePath,
@@ -139,7 +144,9 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                     operations = InspectionOnly ? Array.Empty<string>() : new[] { "line", "setLine", "dimAligned" },
                     Wire.MaxOperations,
                     Wire.MaxBytes,
-                    sandboxOnly = !InspectionOnly,
+                    sandboxOnly = !InspectionOnly && !Host.Controlled,
+                    controlledWrite = !InspectionOnly && Host.Controlled,
+                    autoSave = false,
                     InspectionOnly,
                     blocked = Blocked,
                     PendingWriteId
@@ -147,8 +154,11 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
             if (r.Target != null && r.Target.SessionId != Host.SessionId)
                 return Reject("STALE_SESSION", "会话已失效。");
             if (r.Retain && _history.Count >= MaxRetained)
-                return Reject("HISTORY_FULL", "本次测试会话已达记录上限，拒绝淘汰旧写记录。");
-            if (Restricted(r.Method) && (ScopedPath(r.Method) is not { } granted || r.Target?.ExpectedPath != granted))
+                return Reject("HISTORY_FULL", "本次会话已达记录上限，拒绝淘汰旧写记录。");
+            if (Host.Controlled && (r.Action == "export_copy" ||
+                ((r.Action is "validate" or "apply") && r.Method != null && !MethodAllowed(r.Method))))
+                return RejectOperation("SCOPE_DENIED", "受控读写版禁止另存、删除和修改共享块定义。");
+            if (!Host.Controlled && Restricted(r.Method) && (ScopedPath(r.Method) is not { } granted || r.Target?.ExpectedPath != granted))
                 return RejectOperation("SCOPE_DENIED", "超出本次测试明确授权的操作或目标。");
             if (r.Action == "export_copy" && (scope?.CopySource == null || r.Target?.ExpectedPath != scope.CopySource))
                 return RejectOperation("SCOPE_DENIED", "没有针对本组 D、G 测试副本的独立另存授权。");

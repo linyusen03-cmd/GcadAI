@@ -141,6 +141,14 @@ class Tools(unittest.TestCase):
         self.assertIn("code", self.invoke(WRITES[1], self.args))
         self.assertFalse(self.client.sent)
 
+    def test_controlled_adapter_requires_matching_mode(self):
+        self.server = Server(Adapter(controlled=True))
+        self.assertIn("code", self.invoke(WRITES[1], self.args))
+        self.client.cap.update(sandboxOnly=False, controlledWrite=True, autoSave=False, testPaths=[])
+        pre = self.invoke(WRITES[1], self.args)
+        self.assertTrue(pre["dry_run"])
+        self.assertFalse(self.client.sent)
+
     def test_exact_plan_once(self):
         pre = self.invoke(WRITES[1], self.args)
         self.args["updates"]["rows"][0][-1]["color_index"] = 7

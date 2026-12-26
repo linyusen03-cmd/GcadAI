@@ -123,6 +123,10 @@ namespace GcadAI.Operations
                     throw new Fault("SCAN_LIMIT", "Use a smaller batch.");
                 Obj o = list[index];
                 string op = o.Str("op");
+#if GCADAI_CONTROLLED
+                if (op is "trim" or "extend")
+                    throw new Fault("UNSUPPORTED_OPERATION", "受控读写版未开放修剪或延伸。");
+#endif
                 var info = new Obj { ["op"] = op };
                 details.Add(info);
                 counts[op] = ((int?)counts.Get(op) ?? 0) + 1;

@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([switch]$LabIO)
+param([switch]$LabIO, [switch]$Controlled)
 . "$PSScriptRoot\Environment.ps1"
 Push-Location -LiteralPath $ProjectRoot
 try {
@@ -8,7 +8,7 @@ try {
     $dir = Join-Path $ProjectRoot 'reports\runs'
     [void][IO.Directory]::CreateDirectory($dir)
     $report = Join-Path $dir "offline-$stamp.txt"
-    & "$PSScriptRoot\Test.ps1" -LabIO:$LabIO *>&1 | Tee-Object -FilePath $report
+    & "$PSScriptRoot\Test.ps1" -LabIO:$LabIO -Controlled:$Controlled *>&1 | Tee-Object -FilePath $report
     & "$PSScriptRoot\New-Sandbox.ps1"
     $artifact = Get-Item -LiteralPath 'src\GcadAI.Plugin\bin\Release\net8.0-windows\GcadAI.Plugin.dll'
     $hash = (Get-FileHash -LiteralPath $artifact.FullName -Algorithm SHA256).Hash
@@ -19,7 +19,7 @@ try {
     if ($LASTEXITCODE -ne 0 -or $artifact.VersionInfo.ProductVersion -ne "$version+$head") {
         throw '程序集标识与当前源码提交不符。'
     }
-    $changed = git status --porcelain -- 'src' 'Directory.Build.props' 'schemas' 'tests' 'scripts' 'examples/json' ':(exclude)tests/host'
+    $changed = git status --porcelain -- 'src' 'Directory.Build.props' 'schemas' 'tests' 'scripts' 'examples/json' 'adapters/gcadai-mcp' ':(exclude)tests/host'
     if ($LASTEXITCODE -ne 0 -or $changed) { throw '发布前请先提交源码、接口及离线测试。' }
     $package = Join-Path $Work ('m2-' + $hash.Substring(0, 12).ToLowerInvariant())
     [void][IO.Directory]::CreateDirectory($package)
@@ -41,7 +41,10 @@ try {
             offlineReport = "reports/runs/offline-$stamp.txt"
             protocol = 2
             labOnly = $LabIO.IsPresent
+            controlledWrite = $Controlled.IsPresent
+            autoSave = $false
             scope = if ($LabIO) { 'Isolated Lab only. Never load in a normal CAD session.' }
+                    elseif ($Controlled) { 'Controlled: verified active DWG only, in memory, no save/erase/shared definition edits' }
                     else { 'M2 read-only; write tests require a separate process-bound project fixture' }
         } | ConvertTo-Json | Set-Content -LiteralPath $manifest -Encoding utf8NoBOM
     }

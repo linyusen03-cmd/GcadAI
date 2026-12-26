@@ -29,6 +29,7 @@ class Operations:
         self._plan = None
         self.last_read = None
         capabilities = client.call("capabilities")
+        self._named_scope = expected_path is not None or capabilities.get("controlledWrite") is not True
         self._methods = frozenset(capabilities.get("methods", ()))
         active = client.current(expected_path)["active"]
         self._target = active["target"].copy()
@@ -44,6 +45,8 @@ class Operations:
             raise ValueError("变化序号缺失或已改变，停止使用旧分页和计划。")
 
     def _check_write(self):
+        if not self._named_scope:
+            raise ValueError("受控写入必须在 Operations(client, dwg) 中明确指定预期 DWG 完整路径。")
         if self._client.endpoint != self._endpoint:
             raise ValueError("原进程或会话已改变。")
         active = self._client.current(self._target["expectedPath"])["active"]

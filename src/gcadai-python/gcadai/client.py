@@ -154,11 +154,14 @@ class Client:
                                  self._uncertain[0], self.endpoint.session_id)
         if action in _READ:
             return
+        controlled = (self._cap.get("controlledWrite") is True and self._cap.get("sandboxOnly") is False
+                      and self._cap.get("inspectionOnly") is False and self._cap.get("autoSave") is False
+                      and self._cap.get("testPaths") == ())
         if action in _BOUND_READ:
             actions = self._cap.get("actions")
             if not isinstance(actions, list) or action not in actions:
                 raise GcadError({"ok": False, "code": "UNSUPPORTED", "message": "会话未声明此读取能力。"})
-        elif self._cap.get("inspectionOnly") is not False or self._cap.get("sandboxOnly") is not True:
+        elif not controlled and (self._cap.get("inspectionOnly") is not False or self._cap.get("sandboxOnly") is not True):
             raise GcadError({"ok": False, "code": "INSPECTION_ONLY", "message": "此会话仅允许只读接入。",
                              "requestId": request["requestId"], "committed": False})
         if action not in _TARGET:
@@ -166,11 +169,21 @@ class Client:
         target = request.get("target")
         if not _valid_target(target, self.endpoint.session_id):
             raise ValueError("要求本会话完整的 v2 target，禁止补填旧请求。")
+        if controlled and action not in _BOUND_READ and self._bound is None:
+            # Read the actual active drawing but never replace a target in a frozen request.
+            self.current(target["expectedPath"])
         if self._bound is not None and self._bound != target:
             raise ValueError("请求与本任务已绑定的文档、激活序号或空间不符。")
-        if action not in _BOUND_READ and (target["space"] != "model" or not any(
-                _same_path(target["expectedPath"], p) for p in self._cap.get("testPaths", []))):
-            raise ValueError("此操作仅适用于会话明确授权的测试副本模型空间。")
+        if action not in _BOUND_READ:
+            if target["space"] != "model":
+                raise ValueError("请核对当前图纸的模型空间。")
+            if controlled:
+                if self._bound is None or PureWindowsPath(target["expectedPath"]).suffix.lower() != ".dwg":
+                    raise ValueError("请先核对并绑定已打开的 DWG 完整路径。")
+                if action == "export_copy" or request.get("method") in ("update_shared_definition", "erase_markers"):
+                    raise ValueError("受控读写版不允许另存、删除或修改共享定义。")
+            elif not any(_same_path(target["expectedPath"], p) for p in self._cap.get("testPaths", [])):
+                raise ValueError("此操作仅适用于会话明确授权的测试副本模型空间。")
         self._bound = target.copy()
 
     def _check_response(self, reply, ref, action, target=None):
