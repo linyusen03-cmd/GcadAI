@@ -140,7 +140,12 @@ class Case:
                 "试验图缺少预期标注或文字样式。")
         if mode in ("preview", "create", "roundtrip"):
             require(not model(ops), "初始试验图必须为空，不覆盖已有对象。")
-            self.submit(ops, "create_group", create_group(), Frame(), preview_only=mode == "preview")
+            style = next(row for row in catalog["dimension_details"] if row["current"])
+            require(style["name"] == "ISO-25" and style["text_height"] > 0 and style["linear_factor"] == 1,
+                    "当前试验标注样式不适用。")
+            # 125 mm model-space height makes the native dimension readable in the full rack window.
+            group = create_group(style=style["name"], dim_scale=125 / style["text_height"])
+            self.submit(ops, "create_group", group, Frame(), preview_only=mode == "preview")
             if mode != "roundtrip":
                 return
             ops = Operations(self.cad, self.path)

@@ -13,7 +13,7 @@ import time
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run")
-    parser.add_argument("action", choices=("status", "fixture", "open", "activate", "close", "audit"))
+    parser.add_argument("action", choices=("status", "fixture", "open", "activate", "close", "audit", "register"))
     parser.add_argument("alias", nargs="?")
     args = parser.parse_args()
     if os.name != "nt" or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", args.run):
@@ -35,6 +35,14 @@ def main():
         parser.error("Audit is limited to E and F")
     elif args.action == "close" and args.alias in ("E", "F"):
         parser.error("Automatic close is disabled for E and F")
+    elif args.action == "register" and args.alias != "G":
+        parser.error("Registration is limited to G")
+    if args.alias == "G":
+        if args.action not in ("register", "open", "activate", "close"):
+            parser.error("G must be created separately by the authorized export")
+        for item in (lab / "export.local", root / "G/同名测试.dwg", root / "G/同名测试.dwg.sha256"):
+            if not item.is_file() or item.resolve(strict=True) != item or item.stat().st_nlink != 1:
+                parser.error("Missing or redirected G file")
     for relative in config["drawings"].values():
         drawing = root / relative
         if drawing.exists() and drawing.stat().st_nlink != 1:

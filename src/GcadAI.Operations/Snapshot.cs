@@ -240,6 +240,8 @@ namespace GcadAI.Operations
                     break;
                 case Dimension dim:
                     map["dim_style"] = dim.DimensionStyleName;
+                    map["dim_scale"] = dim.Dimscale;
+                    map["dim_lfac"] = dim.Dimlfac;
                     if (dim is RadialDimension radial)
                     {
                         map["center"] = XYZ(radial.Center);

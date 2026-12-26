@@ -5,7 +5,7 @@ namespace GcadAI.Core;
 /// <summary>One-shot permission for the last verified edit in the current document lifetime.</summary>
 internal sealed class UndoGuard
 {
-    private sealed record Entry(Job Owner, string? Before, string? After);
+    private sealed record Entry(Job Owner, string? Before, string? After, long? CheckedRevision);
     private Entry? _entry;
     private long? _revision;
 
@@ -18,18 +18,18 @@ internal sealed class UndoGuard
         _revision = null;
     }
 
-    public void Record(Job job, Snapshot before, Snapshot after)
+    public void Record(Job job, Snapshot before, Snapshot after, long? revision = null)
     {
         Clear();
         string original = Wire.Digest(before);
         string updated = Wire.Digest(after);
-        if (original != updated) _entry = new Entry(job, original, updated);
+        if (original != updated) _entry = new Entry(job, original, updated, revision);
     }
 
-    public void RecordExternal(Job job)
+    public void RecordExternal(Job job, long revision)
     {
         Clear();
-        _entry = new Entry(job, null, null);
+        _entry = new Entry(job, null, null, revision);
     }
 
     public void ExecuteExternal(Job job, Func<long> revision, Func<bool> unchanged, Action confirm,
@@ -47,11 +47,12 @@ internal sealed class UndoGuard
         job.MarkCommitted();
     }
 
-    // End of the write command may still generate host-owned database notifications.
+    // Do not absorb unrelated changes during the interval from verification to the next idle.
     public void OnIdle(long revision)
     {
         if (_entry == null || _revision.HasValue) return;
-        if (_entry.Owner.Completion is { IsCompletedSuccessfully: true, Result.Ok: true, Result.Committed: true })
+        if ((!_entry.CheckedRevision.HasValue || _entry.CheckedRevision == revision) &&
+            _entry.Owner.Completion is { IsCompletedSuccessfully: true, Result.Ok: true, Result.Committed: true })
             _revision = revision;
         else Clear();
     }

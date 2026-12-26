@@ -541,6 +541,21 @@ internal static class Program
             Check(calls == 1 && first.Completion.Result is { Committed: true, Ok: true });
             Expect("STALE_UNDO", () => gate.Check(request, d.Revision));
         });
+        Test("undo/unsolicited change between readback and idle invalidates U", () =>
+        {
+            var gate = new UndoGuard();
+            var job = new Job(Host, Write);
+            job.Run(j =>
+            {
+                j.BeginCommit();
+                j.MarkCommitted();
+                gate.RecordExternal(j, 7);
+                return "verified";
+            }, _ => { });
+            gate.OnIdle(8);
+            Check(gate.Candidate(8) == null && gate.Candidate(7) == null);
+            Expect("STALE_UNDO", () => gate.Check(request, 8));
+        });
         Test("undo/wrong request, document or later action", () =>
         {
             var (gate, d, _) = Setup();

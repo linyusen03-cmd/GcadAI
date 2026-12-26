@@ -61,11 +61,15 @@ class Frame:
         return rows
 
 
-def create_group(frame=Frame(), *, group_id=GROUP_ID, layer="0", dimension_layer="0", style="ISO-25"):
+def create_group(frame=Frame(), *, group_id=GROUP_ID, layer="0", dimension_layer="0", style="ISO-25",
+                 dim_scale=None):
     members = []
     for key, shape in frame.geometry().items():
         base = ({"type": "AlignedDimension", "layer": dimension_layer, "dim_style": style}
                 if key == "d1" else {"type": "Line", "layer": layer})
+        if key == "d1" and dim_scale is not None:
+            require(number(dim_scale) and 0 < dim_scale <= 10000, "无效的标注整体比例。")
+            base["dim_scale"] = dim_scale
         members.append({"id": key, "role": ROLES[key], "entity": {**base, **shape}})
     return {"group_id": group_id, "parameters": frame.parameters(), "relations": relations(), "members": members}
 

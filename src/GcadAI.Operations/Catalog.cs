@@ -10,6 +10,7 @@ namespace GcadAI.Operations
         public static Obj Read(Database db, Transaction tr)
         {
             bool truncated = false;
+            var dimensions = new List<Obj>();
             List<string> Names(ObjectId tableId)
             {
                 var result = new List<string>();
@@ -28,6 +29,19 @@ namespace GcadAI.Operations
                         continue;
                     if (entry is TextStyleTableRecord style && style.IsShapeFile)
                         continue;
+                    if (entry is DimStyleTableRecord dim)
+                    {
+                        var font = (TextStyleTableRecord)tr.GetObject(dim.Dimtxsty, OpenMode.ForRead);
+                        dimensions.Add(new Obj
+                        {
+                            ["name"] = dim.Name,
+                            ["text_style"] = font.Name,
+                            ["text_height"] = font.TextSize > 0 ? font.TextSize : dim.Dimtxt,
+                            ["scale"] = dim.Dimscale,
+                            ["linear_factor"] = dim.Dimlfac,
+                            ["current"] = id == db.Dimstyle
+                        });
+                    }
                     result.Add(entry.Name);
                 }
                 return result;
@@ -37,6 +51,7 @@ namespace GcadAI.Operations
                 ["linetypes"] = Names(db.LinetypeTableId),
                 ["text_styles"] = Names(db.TextStyleTableId),
                 ["dimension_styles"] = Names(db.DimStyleTableId),
+                ["dimension_details"] = dimensions,
                 ["static_blocks"] = Names(db.BlockTableId),
                 ["truncated"] = truncated
             };

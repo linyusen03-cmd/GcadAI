@@ -72,9 +72,9 @@ internal static class Wire
     public const int MaxBytes = 16 * 1024 * 1024;
     public const int MaxOperations = 32;
     public static readonly string[] Reads = ["get_layers", "get_selection", "query_entities", "verify_entities",
-        "read_block", "catalog", "read_group"];
+        "read_block", "catalog", "read_group", "inspect_shared_block"];
     public static readonly string[] Writes = ["create_entities_batch", "update_entities_batch",
-        "create_layers_batch", "create_group", "update_group", "isolate_block"];
+        "create_layers_batch", "create_group", "update_group", "isolate_block", "update_shared_definition", "erase_markers"];
     public static readonly string[] Prompts = ["point", "twoPoints", "two_points", "angle", "distance",
         "integer", "real", "string", "keyword", "entity", "selection"];
     public static readonly string[] Actions = ["discover", "status", "documents", "capabilities",

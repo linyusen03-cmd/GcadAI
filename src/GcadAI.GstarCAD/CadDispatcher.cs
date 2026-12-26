@@ -464,7 +464,7 @@ internal sealed partial class CadDispatcher
                     _proof = null;
                     if (j.Request.Method != null)
                         return ExtendedApply(doc, state, j, digest);
-                    return Drawing.Apply(doc, j, () => Check(j, name), (before, after) => _undo.Record(j, before, after));
+                    return Drawing.Apply(doc, j, () => Check(j, name), (before, after) => _undo.Record(j, before, after, Revision));
                 }
                 if (name == UndoCommand)
                 {

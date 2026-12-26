@@ -204,8 +204,6 @@ namespace GcadAI.Operations
                 ["plan_id"] = plan,
                 ["dry_run"] = false,
                 ["committed"] = true,
-                ["replayed"] = false,
-                ["current_snapshot"] = true,
                 ["saved_by_bridge"] = false,
                 ["count"] = Count,
                 ["by_type"] = counts,

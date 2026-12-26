@@ -743,7 +743,8 @@
         "verify_entities",
         "read_block",
         "catalog",
-        "read_group"
+        "read_group",
+        "inspect_shared_block"
       ]
     },
     "writeMethod": {
@@ -753,7 +754,9 @@
         "create_layers_batch",
         "create_group",
         "update_group",
-        "isolate_block"
+        "isolate_block",
+        "update_shared_definition",
+        "erase_markers"
       ]
     }
   }

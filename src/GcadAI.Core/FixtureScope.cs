@@ -14,6 +14,10 @@ internal sealed class FixtureScope
     public string[] Paths => _paths.Values.ToArray();
     public string First => _paths["A"];
     public string? IsolationPath { get; }
+    public string? SharedPath { get; }
+    public string? ErasePath { get; }
+    public string? CopySource { get; }
+    public string? CopyDestination { get; }
 
     public FixtureScope(string root, string labPath, int pid, long startTicks)
     {
@@ -40,14 +44,24 @@ internal sealed class FixtureScope
             _paths.Add(key, Path.Combine(parent.FullName, key, "同名测试.dwg"));
         }
         Root = root;
-        string grant = Path.Combine(labPath, "isolate.local");
-        if (File.Exists(grant))
+        string? Grant(string name, string alias)
         {
+            string grant = Path.Combine(labPath, name + ".local");
+            if (!File.Exists(grant)) return null;
             NoLinks(root, grant);
-            Rejection.Require(_paths.ContainsKey("E") && File.ReadAllText(grant).Trim() == $"{pid}:{startTicks}:E",
-                "WRONG_FIXTURE", "实例隔离权限仅可用于本次合成块样本。");
-            IsolationPath = _paths["E"];
+            Rejection.Require(_paths.ContainsKey(alias) && File.ReadAllText(grant).Trim() == $"{pid}:{startTicks}:{alias}",
+                "WRONG_FIXTURE", "测试范围与当前进程不符。");
+            return _paths[alias];
         }
+        IsolationPath = Grant("isolate", "E");
+        SharedPath = Grant("shared", "E");
+#if GCADAI_ERASE_TEST
+        ErasePath = Grant("erase", "A");
+#endif
+#if GCADAI_LAB_IO
+        CopyDestination = Grant("export", "G");
+        if (CopyDestination != null) CopySource = _paths["D"];
+#endif
         Check(First);
     }
 

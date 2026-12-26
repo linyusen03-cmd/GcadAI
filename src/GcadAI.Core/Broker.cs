@@ -4,8 +4,19 @@ namespace GcadAI.Core;
 
 // One host lane. Control requests never wait on the CAD thread.
 internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool inspectionOnly = false,
-    bool extended = false, string? isolationPath = null)
+    bool extended = false, FixtureScope? scope = null)
 {
+    private string? ScopedPath(string? method) => method switch
+    {
+        "isolate_block" => scope?.IsolationPath,
+        "update_shared_definition" => scope?.SharedPath,
+        "erase_markers" => scope?.ErasePath,
+        _ => null
+    };
+
+    private static bool Restricted(string? method) =>
+        method is "isolate_block" or "update_shared_definition" or "erase_markers";
+
     private static readonly string[] InspectionActions = ["capabilities", "discover", "documents", "status"];
     private const int MaxRetained = 256;
     private readonly object _gate = new();
@@ -112,8 +123,11 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                     actions = InspectionOnly ? extended ? [.. InspectionActions, "read", "subscribe", "changes"]
                         : InspectionActions : Wire.Actions,
                     methods = !extended ? Array.Empty<string>() : InspectionOnly ? Wire.Reads :
-                        Wire.Reads.Concat(Wire.Writes.Where(x => x != "isolate_block" || isolationPath != null)).ToArray(),
-                    isolationPath,
+                        Wire.Reads.Concat(Wire.Writes.Where(x => !Restricted(x) || ScopedPath(x) != null)).ToArray(),
+                    isolationPath = scope?.IsolationPath,
+                    sharedPath = scope?.SharedPath,
+                    erasePath = scope?.ErasePath,
+                    copyDestination = scope?.CopyDestination,
                     prompts = InspectionOnly ? Array.Empty<string>() : Wire.Prompts,
                     maxCreate = extended && !InspectionOnly ? 50000 : 0,
                     maxUpdate = extended && !InspectionOnly ? 10000 : 0,
@@ -131,8 +145,8 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                 return Reject("STALE_SESSION", "会话已失效。");
             if (r.Retain && _history.Count >= MaxRetained)
                 return Reject("HISTORY_FULL", "本次测试会话已达记录上限，拒绝淘汰旧写记录。");
-            if (r.Method == "isolate_block" && (isolationPath == null || r.Target?.ExpectedPath != isolationPath))
-                return RejectOperation("SCOPE_DENIED", "仅允许已授权的专用块隔离样本。");
+            if (Restricted(r.Method) && (ScopedPath(r.Method) is not { } granted || r.Target?.ExpectedPath != granted))
+                return RejectOperation("SCOPE_DENIED", "超出本次测试明确授权的操作或目标。");
             if (_active is { Completion.IsCompleted: false })
                 return RejectOperation("BUSY", "上一任务尚未完成。本请求未执行，已记录拒绝结果。");
             if (Blocked && (r.Mutates || r.Action == "validate"))

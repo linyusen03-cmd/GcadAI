@@ -60,7 +60,7 @@ public sealed class Extension : IExtensionApplication
                     App.GetSystemVariable("DWGTITLED"), doc.Name, doc.Database.Filename);
             }
             var broker = new Broker(host, inspectionOnly: fixtures == null, extended: inspectionPath == null,
-                isolationPath: fixtures?.IsolationPath);
+                scope: fixtures);
             _dispatcher = new CadDispatcher(broker, root, Log, fixtures, inspectionPath);
             _dispatcher.Attach();
             _server = new PipeServer(broker, Log, wake: CreateWakeup());

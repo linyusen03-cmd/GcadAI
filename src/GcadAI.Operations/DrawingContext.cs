@@ -28,6 +28,25 @@ namespace GcadAI.Operations
         private readonly ObjectId blockTableId;
         private readonly string filename;
         public readonly Dictionary<string, LayerTableRecord> LayerCache = new Dictionary<string, LayerTableRecord>(StringComparer.OrdinalIgnoreCase);
+#if GCADAI_LAB_IO
+        // Read-only model inspection in a standalone database. Never borrow the
+        // active document's owner, symbol tables, cache or transaction.
+        internal DrawingContext(Database side, Transaction tx)
+        {
+            Doc = null;
+            Db = side;
+            Tx = tx;
+            layerTableId = side.LayerTableId;
+            blockTableId = side.BlockTableId;
+            filename = side.Filename;
+            DocId = "side-database";
+            Space = "Model";
+            Owner = Read<BlockTableRecord>(SymbolUtilityServices.GetBlockModelSpaceId(side));
+            Layers = Read<LayerTable>(layerTableId);
+            if (Owner.Database.BlockTableId != blockTableId || Layers.ObjectId != layerTableId)
+                throw new Fault("WRONG_DATABASE", "Side database and transaction differ.");
+        }
+#endif
         internal DrawingContext(DrawingContext parent, BlockTableRecord owner)
         {
             Doc = parent.Doc;

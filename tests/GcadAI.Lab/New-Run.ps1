@@ -5,7 +5,10 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_-]{1,64}$')][string]$Run,
     [Parameter(Mandatory, ParameterSetName='Create')][string]$Package,
     [Parameter(Mandatory, ParameterSetName='Bind')][int]$CadPid,
-    [Parameter(ParameterSetName='Bind')][switch]$EnableBlockIsolation
+    [Parameter(ParameterSetName='Bind')][switch]$EnableBlockIsolation,
+    [Parameter(ParameterSetName='Bind')][switch]$EnableSharedDefinition,
+    [Parameter(ParameterSetName='Bind')][switch]$EnableMarkerErase,
+    [Parameter(ParameterSetName='Bind')][switch]$EnableReopen
 )
 
 . "$PSScriptRoot\..\..\scripts\Environment.ps1"
@@ -33,6 +36,20 @@ if ($PSCmdlet.ParameterSetName -eq 'Bind') {
             F = 'F/同名测试.dwg'
         }
     }
+    if ($EnableReopen) {
+        $dest = Join-Path $base 'G'
+        $exportGrant = Join-Path $lab 'export.local'
+        for ($p = [IO.DirectoryInfo]::new($lab); $null -ne $p; $p = $p.Parent) {
+            if (-not $p.Exists -or $p.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) {
+                throw '试验目录不存在或已重定向。'
+            }
+        }
+        if ([IO.Path]::Exists($cfg) -or [IO.Path]::Exists($exportGrant) -or [IO.Path]::Exists($dest)) {
+            throw 'G 必须在首次绑定时启用，目录、配置和授权标记均不得已存在。'
+        }
+        [void][IO.Directory]::CreateDirectory($dest)
+        $config.drawings['G'] = 'G/同名测试.dwg'
+    }
     $file = [IO.File]::Open($cfg, 'CreateNew', 'Write', 'None')
     try { $file.Write([Text.Encoding]::UTF8.GetBytes(($config | ConvertTo-Json))) }
     finally { $file.Dispose() }
@@ -40,6 +57,20 @@ if ($PSCmdlet.ParameterSetName -eq 'Bind') {
         $grant = [IO.File]::Open((Join-Path $lab 'isolate.local'), 'CreateNew', 'Write', 'None')
         try { $grant.Write([Text.Encoding]::ASCII.GetBytes(('{0}:{1}:E' -f $proc.Id, $config.startTicks))) }
         finally { $grant.Dispose() }
+    }
+    if ($EnableReopen) {
+        $grant = [IO.File]::Open($exportGrant, 'CreateNew', 'Write', 'None')
+        try { $grant.Write([Text.Encoding]::ASCII.GetBytes(('{0}:{1}:G' -f $proc.Id, $config.startTicks))) }
+        finally { $grant.Dispose() }
+    }
+    foreach ($extra in @(
+        @{Enabled=$EnableSharedDefinition; File='shared.local'; Alias='E'},
+        @{Enabled=$EnableMarkerErase; File='erase.local'; Alias='A'}
+    )) {
+        if (-not $extra.Enabled) { continue }
+        $stream = [IO.File]::Open((Join-Path $lab $extra.File), 'CreateNew', 'Write', 'None')
+        try { $stream.Write([Text.Encoding]::ASCII.GetBytes(('{0}:{1}:{2}' -f $proc.Id, $config.startTicks, $extra.Alias))) }
+        finally { $stream.Dispose() }
     }
     return [pscustomobject]@{ Pid = $proc.Id; Path = $first; Lab = $lab }
 }

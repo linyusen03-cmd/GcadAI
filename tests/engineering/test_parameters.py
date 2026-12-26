@@ -17,7 +17,7 @@ PATH = BASE / "D/同名测试.dwg"
 
 
 def sample(frame=Frame(), version=1):
-    group = create_group(frame)
+    group = create_group(frame, dim_scale=50)
     group.update(group_etag=f"digest{version}", schema_version=1, insunits=4, space="Model",
                  version=version, count=4, document_id="new-doc")
     for i, member in enumerate(group["members"]):
@@ -60,7 +60,8 @@ class SimulatedEndpoint:
         assert args["if_revision"] == self.revision and args["document_id"] == "new-doc"
         if action == "read":
             if fields["method"] == "catalog":
-                value = {"text_styles": ["Standard"], "dimension_styles": ["ISO-25"]}
+                value = {"text_styles": ["Standard"], "dimension_styles": ["ISO-25"],
+                         "dimension_details": [dict(name="ISO-25", current=True, text_height=2.5, linear_factor=1)]}
             elif fields["method"] == "read_group":
                 value = deepcopy(self.group)
             else:
@@ -79,7 +80,7 @@ class SimulatedEndpoint:
             assert args["updates"] == update_group(self.group, span=6000)["updates"]
         else:
             assert fields["method"] == "create_group"
-            assert args["members"] == create_group()["members"]
+            assert args["members"] == create_group(dim_scale=50)["members"]
         for row in preview["members"]:
             row["expected"] = row.pop("actual")
         return {"validationId": "single-use", "revision": self.revision, "preview": preview}

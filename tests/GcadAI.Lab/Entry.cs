@@ -22,6 +22,8 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
     private byte[] key = [];
     private readonly Dictionary<string, string> fixtures = new();
     private readonly Dictionary<string, string> hashes = new(Paths);
+    private string? reopenGrant;
+    private string? exportedFrame;
     private readonly int thread = Environment.CurrentManagedThreadId;
     private long nextPoll;
     private int sequence = 1;
@@ -50,13 +52,20 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
             key = Convert.FromHexString(cfg.token);
             Check(key.Length == 32 && key.Distinct().Count() >= 16, "TOKEN");
             Check(cfg.drawings.Count is >= 1 and <= 8, "LIST");
+            if (cfg.drawings.TryGetValue("G", out var destination))
+            {
+                Check(destination == "G/同名测试.dwg" && cfg.drawings.GetValueOrDefault("D") == "D/同名测试.dwg",
+                      "REOPEN_PATH");
+                reopenGrant = FormattableString.Invariant($"{cfg.pid}:{cfg.startTicks}:G");
+                CheckGrant();
+            }
             foreach (var (alias, relative) in cfg.drawings)
             {
                 Check(Regex.IsMatch(alias, @"\A[A-Z]\z") &&
                       Regex.IsMatch(relative, @"\A" + alias + @"/[\p{L}\p{N}_-]{1,64}\.dwg\z"), "PATH");
                 var path = Path.GetFullPath(relative, run.FullName);
                 Plain(Path.GetDirectoryName(path)!);
-                if (alias is "B" or "C" or "E" or "F") RequireAbsent(path);
+                if (alias is "B" or "C" or "E" or "F" or "G") RequireAbsent(path);
                 else
                 {
                     hashes.Add(path, FixtureHash);
@@ -92,8 +101,110 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         return Convert.ToHexString(SHA256.HashData(file));
     }
 
-    private void Verify(string path) =>
+    private void Verify(string path)
+    {
         Check(hashes.TryGetValue(path, out var hash) && Digest(path) == hash, "FIXTURE");
+        if (Paths.Equals(path, fixtures.GetValueOrDefault("G")))
+        {
+            CheckGrant();
+            Check(exportedFrame != null && hash == ExportDigest(path), "REOPEN_MISMATCH");
+        }
+    }
+
+    private void CheckGrant()
+    {
+        string grant = Path.Combine(folder, "export.local");
+        Plain(grant);
+        Check(reopenGrant != null && new FileInfo(grant).Length == reopenGrant.Length &&
+              File.ReadAllText(grant, Encoding.ASCII) == reopenGrant, "REOPEN_GRANT");
+    }
+
+    private static string ExportDigest(string path)
+    {
+        string sidecar = path + ".sha256";
+        Plain(sidecar);
+        Check(new FileInfo(sidecar).Length == 64, "REOPEN_DIGEST");
+        string sha256 = File.ReadAllText(sidecar, Encoding.ASCII);
+        Check(Regex.IsMatch(sha256, @"\A[0-9A-F]{64}\z"), "REOPEN_DIGEST");
+        return sha256;
+    }
+
+    private object RegisterExport(string path)
+    {
+        CheckGrant();
+        Check(exportedFrame == null && !hashes.ContainsKey(path), "ALREADY_REGISTERED");
+        string sha256 = ExportDigest(path);
+        Check(Digest(path) == sha256, "REOPEN_MISMATCH");
+        string baseline;
+        using (var db = new Database(false, true))
+        {
+            db.ReadDwgFile(path, FileOpenMode.OpenForReadAndReadShare, false, "");
+            db.CloseInput(true);
+            baseline = FrameDigest(db);
+        }
+        Check(Digest(path) == sha256 && ExportDigest(path) == sha256, "REOPEN_MISMATCH");
+        hashes.Add(path, sha256);
+        exportedFrame = baseline;
+        return new { path, sha256, count = 4, frameDigest = baseline };
+    }
+
+    // The export is never written here. Compare the four resident handles and their
+    // geometry with the independently read disk baseline before allowing a clean close.
+    private static string FrameDigest(Database db)
+    {
+        Check(db.TransactionManager.NumberOfActiveTransactions == 0 && db.Insunits == UnitsValue.Millimeters,
+              "FRAME_DATABASE");
+        var left = Point3d.Origin;
+        var right = new Point3d(5000, 0, 0);
+        var leftTop = new Point3d(0, 2000, 0);
+        var rightTop = new Point3d(5000, 3000, 0);
+        var expected = new HashSet<(Point3d, Point3d)> { (left, leftTop), (right, rightTop), (leftTop, rightTop) };
+        var records = new SortedDictionary<string, object>(StringComparer.Ordinal);
+        bool dimension = false;
+        using var tx = db.TransactionManager.StartTransaction();
+        var model = (BlockTableRecord)tx.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db), OpenMode.ForRead);
+        foreach (ObjectId id in model)
+        {
+            if (id.IsErased) continue;
+            var item = (Entity)tx.GetObject(id, OpenMode.ForRead);
+            Check(records.Count < 4 && item.Layer == "0" && item.Visible, "FRAME_MEMBER");
+            object shape;
+            if (item is Line line)
+            {
+                Check(expected.Remove((line.StartPoint, line.EndPoint)), "FRAME_LINE");
+                shape = new
+                {
+                    a = line.StartPoint.ToArray(),
+                    b = line.EndPoint.ToArray(),
+                    normal = line.Normal.ToArray(),
+                    line.Thickness
+                };
+            }
+            else if (item is AlignedDimension d)
+            {
+                Check(!dimension && d.XLine1Point.Equals(left) && d.XLine2Point.Equals(right) &&
+                      Math.Abs(d.Measurement - 5000) <= 1e-6 && Math.Abs(d.DimLinePoint.Y + 500) <= 1e-6 &&
+                      Math.Abs(d.DimLinePoint.Z) <= 1e-6 && d.DimensionStyleName == "ISO-25" &&
+                      d.DimensionText is null or "" or "<>", "FRAME_DIMENSION");
+                dimension = true;
+                shape = new
+                {
+                    a = d.XLine1Point.ToArray(),
+                    b = d.XLine2Point.ToArray(),
+                    point = d.DimLinePoint.ToArray(),
+                    d.Measurement,
+                    d.Dimscale,
+                    d.DimensionStyleName,
+                    d.DimensionText
+                };
+            }
+            else throw new InvalidDataException("FRAME_TYPE");
+            records.Add(item.Handle.ToString(), new { item.Layer, item.ColorIndex, item.Linetype, item.LineWeight, shape });
+        }
+        Check(expected.Count == 0 && dimension && records.Count == 4, "FRAME_INCOMPLETE");
+        tx.Commit();
+        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(records)));
+    }
 
     private static void RequireAbsent(string path)
     {
@@ -249,6 +360,10 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         var pathToActOn = fixtures[target];
         switch (action)
         {
+            case "register":
+                Check(target == "G" && active != null && ReferenceEquals(active, opened.GetValueOrDefault("D"))
+                      && !opened.ContainsKey("G"), "REOPEN_TARGET");
+                return RegisterExport(pathToActOn);
             case "audit":
                 Check(target is "E" or "F" && active != null &&
                       ReferenceEquals(active, opened.GetValueOrDefault(target)), "AUDIT_TARGET");
@@ -268,7 +383,9 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
             case "close":
                 Check(target is not ("E" or "F"), "CLOSE_BLOCKED");
                 Check(active != null && ReferenceEquals(active, opened.GetValueOrDefault(target)), "NOT_ACTIVE");
-                Inspect(active!, target);
+                if (target == "G")
+                    Check(Sys("DBMOD") == 0 && FrameDigest(active!.Database) == exportedFrame, "FRAME_CHANGED");
+                else Inspect(active!, target);
                 Verify(pathToActOn);
                 Check(ReferenceEquals(active, docs.MdiActiveDocument) && active!.IsActive &&
                       Paths.Equals(active.Name, pathToActOn) && Paths.Equals(active.Database.Filename, pathToActOn) &&

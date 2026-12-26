@@ -36,9 +36,15 @@ internal sealed partial class CadDispatcher
     }
 
     private static IPreparedWrite Prepare(Document doc, Transaction tx, Request request) =>
-        request.Method is "create_group" or "update_group"
-            ? GroupEngine.Prepare(doc, tx, request.Method, request.Args!.Value)
-            : Engine.Prepare(doc, tx, request.Method!, request.Args!.Value);
+        request.Method switch
+        {
+            "create_group" or "update_group" => GroupEngine.Prepare(doc, tx, request.Method, request.Args!.Value),
+            "update_shared_definition" => SharedBlockBatch.Prepare(doc, tx, request.Args!.Value),
+#if GCADAI_ERASE_TEST
+            "erase_markers" => EraseBatch.Prepare(doc, tx, request.Args!.Value),
+#endif
+            _ => Engine.Prepare(doc, tx, request.Method!, request.Args!.Value)
+        };
 
     private static Rejection OperationError(Fault fault)
     {
@@ -58,9 +64,12 @@ internal sealed partial class CadDispatcher
             {
                 var args = JsonSerializer.SerializeToElement(request.Args!.Value.EnumerateObject()
                     .Where(p => p.Name != "if_revision").ToDictionary(p => p.Name, p => p.Value), Wire.Json);
-                var result = ReadTransaction(doc, tx => request.Method == "read_group"
-                    ? GroupEngine.Read(doc, tx, request.Method, args)
-                    : Engine.Read(doc, tx, request.Method!, args));
+                var result = ReadTransaction(doc, tx => request.Method switch
+                {
+                    "read_group" => GroupEngine.Read(doc, tx, request.Method, args),
+                    "inspect_shared_block" => SharedBlockBatch.Inspect(doc, tx, args),
+                    _ => Engine.Read(doc, tx, request.Method!, args)
+                });
                 CheckStable();
                 return new { state.Revision, result };
             }
@@ -165,7 +174,7 @@ internal sealed partial class CadDispatcher
         if (changed)
         {
             _proof = proof;
-            _undo.RecordExternal(job);
+            _undo.RecordExternal(job, Revision);
         }
         doc.Editor.UpdateScreen();
         return new { verified = true, changed, receipt, revision = Revision };

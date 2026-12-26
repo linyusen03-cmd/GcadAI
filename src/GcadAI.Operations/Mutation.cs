@@ -214,10 +214,10 @@ namespace GcadAI.Operations
                     fields = create ? "boundary_handle boundary_etag holes pattern pattern_scale pattern_angle" : "pattern pattern_scale pattern_angle";
                     break;
                 case "AlignedDimension":
-                    fields = create ? "start end dim_line_point text dim_style" : "text dim_style";
+                    fields = create ? "start end dim_line_point text dim_style dim_scale" : "text dim_style dim_scale";
                     break;
                 case "RotatedDimension":
-                    fields = create ? "start end dim_line_point text rotation dim_style" : "text dim_style";
+                    fields = create ? "start end dim_line_point text rotation dim_style dim_scale" : "text dim_style dim_scale";
                     break;
                 case "RadialDimension":
                     fields = create ? "center chord leader_length text dim_style" : "text dim_style";
@@ -447,6 +447,12 @@ namespace GcadAI.Operations
                 case "RotatedDimension":
                     SetDimension(op, s, old as Dimension);
                     ApplyDimensionStyle(c, op, s);
+                    if (s.Has("dim_scale"))
+                    {
+                        double scale = s.Num("dim_scale", null, 1e-6, 10000);
+                        op.Configure += (_, e) => ((Dimension)e).Dimscale = scale;
+                        op.Expected["dim_scale"] = scale;
+                    }
                     break;
                 case "RadialDimension":
                 case "DiametricDimension":

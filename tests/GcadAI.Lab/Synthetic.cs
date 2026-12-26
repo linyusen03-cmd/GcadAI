@@ -92,9 +92,15 @@ public sealed partial class Entry
         var y = -Vector3d.XAxis;
         var views = (ViewportTable)tr.GetObject(db.ViewportTableId, OpenMode.ForRead);
         var view = (ViewportTableRecord)tr.GetObject(views["*Active"], OpenMode.ForWrite);
-        view.SetUcs(origin, x, y);
+        // Database.set_Ucs is an unimplemented stub in 26.2.0.1226. Persist an explicit
+        // named UCS on both the new side database and its active viewport.
+        var systems = (UcsTable)tr.GetObject(db.UcsTableId, OpenMode.ForWrite);
+        using var ucs = new UcsTableRecord { Name = "M2_GRID_UCS", Origin = origin, XAxis = x, YAxis = y };
+        var ucsId = systems.Add(ucs);
+        tr.AddNewlyCreatedDBObject(ucs, true);
+        view.SetUcs(ucsId);
         view.UcsSavedWithViewport = true;
-        db.Ucs = view.Ucs;
+        db.Ucsname = ucsId;
         for (int j = 0; j < 100; j++)
             for (int i = 0; i < 100; i++)
             {
