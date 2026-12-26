@@ -65,8 +65,9 @@ def read_locations(
     source_unit: str,
     drawing_insunits: int,
     sheets: list[str] | None = None,
+    blank_rows: list[str] | None = None,
 ) -> list[Location]:
-    """Retain rows with a missing support ID. Never silently swap X and Y."""
+    """Keep incomplete IDs and optionally report skipped empty source rows after verification."""
     if type(drawing_insunits) is not int or source_unit not in METERS or drawing_insunits not in UNITS:
         raise ValueError("只接受明确的 m 或 mm，图纸 INSUNITS 必须为 6 或 4")
     if type(first_row) is not int or not 1 <= first_row <= 1048576:
@@ -83,6 +84,7 @@ def read_locations(
     path = Path(path)
     scale = METERS[source_unit] / METERS[UNITS[drawing_insunits]]
     result = []
+    skipped = []
     signature = workbook_digest(path)
     with readonly_xlsx(path) as book:
         names = book.sheetnames if sheets is None else sheets
@@ -100,6 +102,8 @@ def read_locations(
             for i, row in enumerate(rows, start=first_row):
                 values = {key: row[index - 1] for key, index in indices.items()}
                 if all(_blank(v) for v in values.values()):
+                    if blank_rows is not None:
+                        skipped.append(f"{name}!{i}")
                     continue
                 label = values.get("id")
                 if not _blank(label) and (not isinstance(label, str) or label.startswith("=") or label.strip() != label):
@@ -119,6 +123,8 @@ def read_locations(
         raise ValueError('读取期间工作簿发生变化。')
     if not result:
         raise ValueError("没有有效坐标")
+    if blank_rows is not None:
+        blank_rows.extend(skipped)
     return result
 
 

@@ -82,6 +82,8 @@ class Jobs(unittest.TestCase):
         self.assertEqual([first[k] for k in ("x", "y", "z", "slope_deg")], [12875, -2250, 3500, -10])
         self.assertEqual(report["piles"]["duplicate_ids"], {"001": ["桩位!2", "桩位!5"]})
         self.assertEqual(report["piles"]["missing_slopes"], ["桩位!4"])
+        self.assertEqual(report["piles"]["blank_rows"], ["桩位!3"])
+        self.assertEqual([row["row"] for row in report["piles"]["rows"]], [2, 4, 5])
         self.assertEqual(report["regions"]["by_status"], {"match": 1, "review_geometry": 1})
         vertices = list(csv.DictReader(report["vertices_csv"].splitlines()))
         self.assertEqual([v["number"] for v in vertices], list("123456"))

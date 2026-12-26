@@ -14,7 +14,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run")
     parser.add_argument("action", choices=("status", "fixture", "fixtureannotated", "open", "activate", "close", "audit", "register",
-                                         "fixturestandards", "fixturelayout", "auditstandards", "auditlayout",
+                                         "fixturestandards", "fixturelayout", "fixturebounds", "auditstandards", "auditlayout",
                                          "openreadonly", "inspectselection", "pickfirst", "clearfirst", "abort",
                                          "externaladd", "externaledit", "externalundo", "externalredo", "externalstatus"))
     parser.add_argument("alias", nargs="?")
@@ -38,7 +38,7 @@ def main():
         parser.error("Audit is limited to E and F")
     elif args.action == "fixtureannotated" and args.alias != "E":
         parser.error("Annotated fixture is limited to E")
-    elif args.action in ("fixturestandards", "auditstandards") and args.alias != "B":
+    elif args.action in ("fixturestandards", "fixturebounds", "auditstandards") and args.alias != "B":
         parser.error("Standards fixture is limited to B")
     elif args.action in ("fixturelayout", "auditlayout") and args.alias != "C":
         parser.error("Layout fixture is limited to C")

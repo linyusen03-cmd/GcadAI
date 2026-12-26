@@ -257,11 +257,12 @@ class Engineering(Case):
     def create(self, name):
         if name == "piles":
             require(digest(BOOK) == BOOK_SHA, "仅允许配套合成工作簿")
-            raw = read_locations(BOOK, drawing_insunits=4, **MAPPING)
-            report = delivery(raw, drawing_insunits=4)
+            blank_rows = []
+            raw = read_locations(BOOK, drawing_insunits=4, blank_rows=blank_rows, **MAPPING)
+            report = {**delivery(raw, drawing_insunits=4), "blank_rows": blank_rows}
             self.log("workbook", {"sha256": BOOK_SHA, "mapping": MAPPING, "delivery": report})
             require(report["duplicate_ids"] == {"001": ["桩位!2", "桩位!5"]}
-                    and report["missing_slopes"] == ["桩位!4"]
+                    and report["missing_slopes"] == ["桩位!4"] and blank_rows == ["桩位!3"]
                     and [(r.x, r.y, r.z, r.slope_deg) for r in raw] == [
                         (12875, -2250, 3500, -10), (13125, 17000, 3550, None), (13125, 18000, 4000, 10)],
                     "单位、标高、坡度或重复编号不符")

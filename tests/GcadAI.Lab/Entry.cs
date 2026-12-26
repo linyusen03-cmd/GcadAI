@@ -220,10 +220,12 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
     }
 
     // The sole write transaction belongs to a fresh side database, never a document.
-    private object CreateFixture(string alias, string path, Document? source = null, bool alternate = false)
+    private object CreateFixture(string alias, string path, Document? source = null, bool alternate = false,
+        bool emptyGeometry = false)
     {
         Check(alias is "B" or "C" or "E" or "F", "FIXTURE_TARGET");
         Check(!alternate || source != null, "NEED_A");
+        Check(!emptyGeometry || (alternate && alias == "B"), "BOUNDS_TARGET");
         int originalMod = 0;
         string? paperSelection = null;
         if (source != null)
@@ -286,6 +288,26 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 if (source != null)
                 {
                     if (!alternate) AddLeafDimension(db, tr);
+                    else if (emptyGeometry)
+                    {
+                        // A genuine empty definition and an empty label have no visible
+                        // content. Never force an exception on a live business object.
+                        var blocks = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForWrite);
+                        using var empty = new BlockTableRecord { Name = "M2_EMPTY" };
+                        var id = blocks.Add(empty);
+                        tr.AddNewlyCreatedDBObject(empty, true);
+                        using var insert = new BlockReference(new Point3d(500, 500, 0), id);
+                        insert.SetDatabaseDefaults(db);
+                        model.AppendEntity(insert);
+                        tr.AddNewlyCreatedDBObject(insert, true);
+                        using var label = new DBText();
+                        label.SetDatabaseDefaults(db);
+                        label.Position = new Point3d(800, 500, 0);
+                        label.TextString = "";
+                        label.Height = 20;
+                        model.AppendEntity(label);
+                        tr.AddNewlyCreatedDBObject(label, true);
+                    }
                     else if (alias == "B") AddStandards(db, tr, model);
                     else db.Insunits = UnitsValue.Undefined;
                     CheckSource();
@@ -306,6 +328,7 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         using (var f = File.Open(path + ".sha256", FileMode.CreateNew, FileAccess.Write, FileShare.None))
             f.Write(Encoding.ASCII.GetBytes(sha256));
         hashes.Add(path, sha256);
+        if (emptyGeometry) return new { path, sha256, alias, expectedCount = 3 };
         if (alternate)
         {
             specialized.Add(alias);
@@ -447,10 +470,10 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 Check(target == "E" && active != null && ReferenceEquals(active, opened.GetValueOrDefault("A")),
                       "ANNOTATED_TARGET");
                 return CreateFixture(target, pathToActOn, active!);
-            case "fixturestandards" or "fixturelayout":
-                Check(target == (action == "fixturestandards" ? "B" : "C") &&
+            case "fixturestandards" or "fixturelayout" or "fixturebounds":
+                Check(target == (action == "fixturelayout" ? "C" : "B") &&
                       active != null && ReferenceEquals(active, opened.GetValueOrDefault("A")), "NEED_A");
-                return CreateFixture(target, pathToActOn, active!, alternate: true);
+                return CreateFixture(target, pathToActOn, active!, alternate: true, emptyGeometry: action == "fixturebounds");
             case "auditstandards" or "auditlayout":
                 Check(target == (action == "auditstandards" ? "B" : "C") && specialized.Contains(target) &&
                       active != null && ReferenceEquals(active, opened.GetValueOrDefault(target)), "AUDIT_TARGET");
