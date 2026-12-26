@@ -33,5 +33,6 @@ foreach ($prop in $pin.sha256.PSObject.Properties) {
     TestDrawing = $dwg
     Status = '文件核对通过。实际加载版本、行为和权限须另行核验。'
     LabOnly = $meta.labOnly -eq $true
+    SingleFile = $meta.PSObject.Properties['singleFile'] -and $meta.singleFile -eq $true
     ControlledWrite = $meta.PSObject.Properties['controlledWrite'] -and $meta.controlledWrite -eq $true
 } | Format-List

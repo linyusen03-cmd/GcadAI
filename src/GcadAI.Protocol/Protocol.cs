@@ -54,6 +54,7 @@ internal sealed record Response(
 
 internal sealed record Identity(string SessionId, int ProcessId, string[] TestPaths, bool Controlled = false)
 {
+    public string? ClientDirectory { get; init; }
     public bool AllowsTest(string path) => TestPaths.Contains(path, StringComparer.OrdinalIgnoreCase);
     public bool AllowsDrawing(string path) => Controlled
         ? TestPaths.Length == 0 && Path.IsPathFullyQualified(path)

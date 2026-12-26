@@ -36,6 +36,7 @@ def main(*, controlled):
     directory = f"artifacts/{args.package}"
     dll = f"{directory}/GcadAI.Plugin.dll"
     meta = json.loads(read(f"{directory}/manifest.json"))
+    require(not meta.get("singleFile"), "This release is already a portable DLL. Distribute only GcadAI.Plugin.dll.")
     require(meta.get("labOnly") is False and meta.get("controlledWrite", False) is controlled
             and meta.get("autoSave", False) is False
             and meta["protocol"] == 2 and meta["binary"] == "GcadAI.Plugin.dll",

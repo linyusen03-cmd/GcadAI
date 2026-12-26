@@ -34,26 +34,32 @@ public sealed class Extension : IExtensionApplication
             if (_dispatcher != null) return;
             var dll = new FileInfo(typeof(Extension).Assembly.Location);
             var release = dll.Directory!;
+#if GCADAI_CONTROLLED
+            // The distribution is a single DLL. Its location never grants Lab privileges.
+            bool lab = false;
+            string root = "";
+#else
             bool lab = release.Name == "lab" && release.Parent?.Parent?.Name == "m2"
                 && release.Parent.Parent.Parent?.Name == "sandbox";
-#if GCADAI_CONTROLLED
-            if (lab) throw new InvalidOperationException("受控读写版不能用作 Lab 试验构建。");
-#endif
 #if GCADAI_LAB_IO
             if (!lab) throw new InvalidOperationException("此构建仅限已绑定的独立 Lab 进程。");
 #endif
             if (!lab && (release.Parent?.Name != "artifacts" || !release.Name.StartsWith("m2-", StringComparison.Ordinal)))
                 throw new InvalidOperationException("请从项目 artifacts 下的 M2 包加载。");
             string root = (lab ? release.Parent!.Parent!.Parent!.Parent! : release.Parent!.Parent!).FullName;
+#endif
             using var process = Process.GetCurrentProcess();
             string session = Guid.NewGuid().ToString("N");
-            _logFile = Path.Combine(root, "logs", $"{process.Id}-{session}.jsonl");
-            Directory.CreateDirectory(Path.GetDirectoryName(_logFile)!);
             if (FileVersionInfo.GetVersionInfo(Environment.ProcessPath!).FileVersion != "26.2.0.1226"
                 || !string.Equals(Path.GetFileName(Environment.ProcessPath), "gcad.exe", StringComparison.OrdinalIgnoreCase)
                 || !Environment.Is64BitProcess)
                 throw new InvalidOperationException("宿主不是已核对的浩辰 CAD 2026 x64 版本。");
 
+#if GCADAI_CONTROLLED
+            root = PortableRuntime.Prepare(typeof(Extension).Assembly);
+#endif
+            _logFile = Path.Combine(root, "logs", $"{process.Id}-{session}.jsonl");
+            Directory.CreateDirectory(Path.GetDirectoryName(_logFile)!);
             var fixtures = lab ? new FixtureScope(root, release.FullName, process.Id, process.StartTime.ToUniversalTime().Ticks) : null;
             string scopePath = Path.Combine(release.FullName, "inspect.local");
             string? inspectionPath = null;
@@ -71,7 +77,12 @@ public sealed class Extension : IExtensionApplication
 #if GCADAI_CONTROLLED
             controlled = inspectionPath == null;
 #endif
-            var host = new Identity(session, process.Id, fixtures?.Paths ?? [], controlled);
+            var host = new Identity(session, process.Id, fixtures?.Paths ?? [], controlled)
+            {
+#if GCADAI_CONTROLLED
+                ClientDirectory = root
+#endif
+            };
             var broker = new Broker(host, inspectionOnly: fixtures == null && !controlled, extended: inspectionPath == null,
                 scope: fixtures);
             _dispatcher = new CadDispatcher(broker, root, Log, fixtures, inspectionPath);
@@ -83,13 +94,14 @@ public sealed class Extension : IExtensionApplication
                 host.SessionId,
                 host.TestPaths,
                 host.Controlled,
+                host.ClientDirectory,
                 broker.InspectionOnly,
                 version = Version,
                 runtime = Environment.Version.ToString(),
                 thread = Environment.CurrentManagedThreadId
             });
             Tell(inspectionPath != null ? "GcadAI M2 单图只读，切图即失效。"
-                : controlled ? "GcadAI M2 受控读写已就绪，仅对已绑定的当前 DWG 执行预检与提交。不自动保存。GCADAISTOP 可停用服务。"
+                : controlled ? $"GcadAI M2.4.1 单 DLL 受控读写已就绪。不自动保存。GCADAISTOP 可停用服务。\n本机客户端 {Path.Combine(root, "gcadai.exe")}"
                 : broker.InspectionOnly
                     ? "GcadAI M2 已就绪，可切换当前图纸。只读接入，GCADAISTOP 可停用服务。"
                     : "GcadAI M2 隔离试验已就绪，仅允许专用测试副本。GCADAISTOP 可停用服务。");

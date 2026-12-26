@@ -140,6 +140,7 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                     maxBlockReferences = extended && !InspectionOnly ? BlockLimits.References : 0,
                     maxBlockAttributes = extended && !InspectionOnly ? BlockLimits.Attributes : 0,
                     Host.TestPaths,
+                    Host.ClientDirectory,
                     protocol = Wire.Version,
                     operations = InspectionOnly ? Array.Empty<string>() : new[] { "line", "setLine", "dimAligned" },
                     Wire.MaxOperations,

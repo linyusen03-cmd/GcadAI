@@ -15,6 +15,22 @@ internal static class PluginMetadata
         if (pe.PEHeaders.CoffHeader.Machine != Machine.Amd64 || !pe.HasMetadata)
             throw new InvalidDataException("Expected a managed AMD64 assembly");
         var reader = pe.GetMetadataReader();
+#if GCADAI_CONTROLLED
+        var resources = reader.ManifestResources.Select(h => reader.GetManifestResource(h)).ToArray();
+        var names = resources.Select(r => reader.GetString(r.Name)).ToHashSet(StringComparer.Ordinal);
+        var required = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "Portable/gcadai.exe", "Portable/scripts/gcad.py", "Portable/scripts/probe.py",
+            "Portable/adapters/gcadai-mcp/server.py", "Portable/adapters/gcadai-mcp/tools_v2.py",
+            "Portable/schemas/request-v2.schema.json", "Portable/schemas/response-v2.schema.json"
+        };
+        foreach (string module in new[] { "gcadai", "gcad_engineering" })
+            foreach (string f in Directory.EnumerateFiles("src/gcadai-python/" + module, "*.py"))
+                required.Add($"Portable/src/gcadai-python/{module}/{Path.GetFileName(f)}");
+        if (resources.Length != required.Count || !names.SetEquals(required) || resources.Any(r => !r.Implementation.IsNil))
+            throw new InvalidDataException("Invalid embedded client resources.");
+        Console.WriteLine($"Portable runtime: {resources.Length} embedded files, no external resources");
+#endif
         var references = reader.AssemblyReferences
             .Select(h => reader.GetString(reader.GetAssemblyReference(h).Name)).ToHashSet();
         if (!references.Contains("GcCoreMgd") || !references.Contains("GcDbMgd")

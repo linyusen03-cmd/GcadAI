@@ -3,9 +3,42 @@
     <OutputType>Library</OutputType>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <RootNamespace>GcadAI</RootNamespace>
-    <Description>GcadAI sandbox bridge for GstarCAD 2026</Description>
+    <Description>GcadAI local bridge for GstarCAD 2026</Description>
   </PropertyGroup>
   <Import Project="..\Shared.projitems" />
+  <!-- Build the client against Windows .NET Framework at build time only. No
+       compiler, .NET SDK or additional managed dependency is needed at NETLOAD. -->
+  <PropertyGroup Condition="'$(GcadAIControlled)' == 'true'">
+    <PortableClient>$(BaseIntermediateOutputPath)$(Configuration)\portable\gcadai.exe</PortableClient>
+    <WindowsClr>$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319</WindowsClr>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(GcadAIControlled)' == 'true'">
+    <PortableSource Include="..\GcadAI.PortableClient\*.cs" />
+    <PortableReference Include="$(WindowsClr)\mscorlib.dll;$(WindowsClr)\System.dll;$(WindowsClr)\System.Core.dll;$(WindowsClr)\System.Web.Extensions.dll" />
+    <EmbeddedResource Include="$(PortableClient)" LogicalName="Portable/gcadai.exe" />
+    <EmbeddedResource Include="..\gcadai-python\gcadai\*.py">
+      <LogicalName>Portable/src/gcadai-python/gcadai/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\gcadai-python\gcad_engineering\*.py">
+      <LogicalName>Portable/src/gcadai-python/gcad_engineering/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\scripts\gcad.py;..\..\scripts\probe.py">
+      <LogicalName>Portable/scripts/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\adapters\gcadai-mcp\server.py;..\..\adapters\gcadai-mcp\tools_v2.py">
+      <LogicalName>Portable/adapters/gcadai-mcp/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\schemas\request-v2.schema.json;..\..\schemas\response-v2.schema.json" WithCulture="false">
+      <LogicalName>Portable/schemas/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <Target Name="BuildPortableClient" BeforeTargets="PrepareForBuild"
+          Condition="'$(GcadAIControlled)' == 'true'" Inputs="@(PortableSource);$(MSBuildProjectFullPath)" Outputs="$(PortableClient)">
+    <MakeDir Directories="$(BaseIntermediateOutputPath)$(Configuration)\portable" />
+    <Csc Sources="@(PortableSource)" References="@(PortableReference)" NoStandardLib="true" NoConfig="true"
+         OutputAssembly="$(PortableClient)" TargetType="exe" Platform="x64" LangVersion="12.0"
+         Deterministic="true" Optimize="true" TreatWarningsAsErrors="true" UseSharedCompilation="false" />
+  </Target>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
     <Compile Include="..\GcadAI.GstarCAD\*.cs" Link="Host\%(Filename)%(Extension)" />

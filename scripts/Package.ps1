@@ -42,6 +42,8 @@ try {
             protocol = 2
             labOnly = $LabIO.IsPresent
             controlledWrite = $Controlled.IsPresent
+            singleFile = $Controlled.IsPresent
+            embeddedClient = if ($Controlled) { 'Windows .NET Framework x64 CLI, Python SDK, Python CLI, MCP stdio' } else { $null }
             autoSave = $false
             scope = if ($LabIO) { 'Isolated Lab only. Never load in a normal CAD session.' }
                     elseif ($Controlled) { 'Controlled: verified active DWG only, in memory, no save/erase/shared definition edits' }
