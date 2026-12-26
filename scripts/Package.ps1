@@ -12,7 +12,9 @@ try {
     & "$PSScriptRoot\New-Sandbox.ps1"
     $artifact = Get-Item -LiteralPath 'src\GcadAI.Plugin\bin\Release\net8.0-windows\GcadAI.Plugin.dll'
     $hash = (Get-FileHash -LiteralPath $artifact.FullName -Algorithm SHA256).Hash
-    $version = ([xml](Get-Content 'Directory.Build.props' -Raw)).Project.PropertyGroup.Version
+    $versions = ([xml](Get-Content 'Directory.Build.props' -Raw)).SelectNodes('/Project/PropertyGroup/Version')
+    if ($versions.Count -ne 1) { throw '要求单一工程版本。' }
+    $version = $versions[0].InnerText
     $head = git rev-parse HEAD
     if ($LASTEXITCODE -ne 0 -or $artifact.VersionInfo.ProductVersion -ne "$version+$head") {
         throw '程序集标识与当前源码提交不符。'
