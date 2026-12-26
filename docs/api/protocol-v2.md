@@ -18,6 +18,8 @@ Windows 本机双向字节管道 `GcadAI.v2.<登录会话号>.<PID>.<插件会�
 
 原协议 v1、原 Bridge 的参数和回执不能直接混用。v2 角度用度。列式展开、摘要和命令行 `--binding` 属于客户端功能，不在请求顶层传递。
 
+M2.4.0 的 `controlledWrite=true`、`sandboxOnly=false`、`inspectionOnly=false`、`autoSave=false` 表示普通图受控读写。目标须为磁盘上已命名的当前 DWG。`testPaths` 为空，不能用该字段推断权限。`validate` 与 `apply` 必须绑定完整目标。禁止另存、删除和修改共享定义。
+
 ## 动作表
 
 M2.3.6 起，单位由数据库单位与活动图 INSUNITS 共同确定。未知或冲突时拒绝写入，原有撤销凭据失效。文档未获授权或存在未核对的写入时不启动打印。干净副本返回 `PREVIEW_REQUIRES_MODIFIED_COPY`。打印前后核对图层、选择集、布局、视图、单位、UCS、DBMOD 与后台打印设置。环境无法复查时返回 `PREVIEW_STATE_UNKNOWN` 和 `committed=null`，随后禁止写入及预览。普通发布目录不提供 `preview`。

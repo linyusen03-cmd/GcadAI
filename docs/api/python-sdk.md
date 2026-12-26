@@ -2,6 +2,8 @@
 
 M2 整合版 · `gcadai 0.2.0a1` · 协议 v2 · Windows CPython 3.11 及以上。基础客户端仅使用标准库，连接同一 Windows 登录会话已加载的插件。不会启动 CAD、切图或调用 COM。
 
+受控读写版请使用 `Operations(client, dwg)` 明确传入已核对的完整路径。`current` 可读取普通活动图的 `writeEnabled`，需要同时核对 `controlledWrite` 和实际读写状态。见[使用示例](../deployment/controlled.md)。
+
 ## 接入当前图
 
 以下命令在项目根目录执行。用户须事先在获准的测试进程中手动加载对应版本的插件。进程内开图、切图和关图不需要重复加载。

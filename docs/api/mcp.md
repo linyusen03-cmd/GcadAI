@@ -2,6 +2,8 @@
 
 服务入口为 [server.py](../../adapters/gcadai-mcp/server.py)。仅使用标准库和项目 [Python SDK](python-sdk.md)，通过 v2 命名管道工作。无需安装 MCP 包，不依赖 COM 或 pywin32，不启动或切换图纸，不注册插件，不监听网络端口。
 
+受控读写版另可使用 `python -I -S -B -X utf8 adapters/gcadai-mcp/server.py --controlled`。只在明确需要修改时启用。先获取活动图完整 binding，再预演，最后按返回的单次计划提交。与 `--sandbox-pid` 等测试模式参数互斥。旧只读版无法通过此开关获得写权限。[受控版验证](../../reports/07-controlled.md)。
+
 ## 只读启动与测试
 
 在项目根目录运行。MCP 客户端可将第一条命令拆成可执行文件与参数列表，配置时使用本机完整路径。

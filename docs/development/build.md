@@ -36,6 +36,18 @@ $env:GCADAI_RUNTIME = 'C:\Program Files\dotnet\dotnet.exe'
 
 包名取自本次二进制 SHA-256 前 12 位。Git 提交标识嵌入程序集信息版本，因此不同提交构建的哈希可能变化。以本次 `manifest.json`、完整摘要和测试报告为依据。若只做回归，直接运行 `.\scripts\Test.ps1`。
 
+## 构建受控读写版
+
+```powershell
+. .\scripts\Environment.ps1
+$env:GCADAI_RUNTIME = 'C:\Program Files\dotnet\dotnet.exe'
+.\scripts\Package.ps1 -Controlled
+# 使用本次实际生成的摘要目录名，以下是已验收的构建
+& $Python -I -S -B -X utf8 .\scripts\Bundle-Controlled.py m2-b27f1453aa79
+```
+
+`-Controlled` 在编译时启用普通图读写，与 `-LabIO` 互斥。默认不指定构建开关仍为只读。两种便携包脚本按发布清单核对实际模式，不能混用。SDK 与 DLL 版本须匹配。见[部署说明](../deployment/controlled.md)。
+
 ## 打包只读客户端
 
 从 `artifacts` 的普通发行目录名选择确切版本。脚本会核对清单、DLL 摘要和对应 Git 提交的客户端源码，按允许清单生成 ZIP。只读包仅装入已核验的普通 DLL。已经存在不同内容的同名文件时停止。使用工程目录时另行检查已安装浩辰程序的摘要，见 `Check-Package.ps1`。
