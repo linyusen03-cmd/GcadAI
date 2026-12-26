@@ -2,6 +2,26 @@
 
 面向浩辰 CAD 2026 的本地 .NET 绘图与编辑插件。AI 或 Python 通过命名管道读取已打开的图纸、请求用户点选、执行绘图批次并回读结果。支架示例的尺寸与构件关系由 Python 计算，插件负责 CAD 操作。
 
+## M2.1 跨图接入
+
+**首次试用请优先阅读本节。** 本机已在 `26.2.0.1226` x64 独立测试进程完成同名图往返切换、关闭重开、无图恢复、会话重连和防跨图写入试验。详见[现场报告](reports/03-mdi.md)、[SDK 和 CLI](docs/api/python-sdk.md)及[整合大纲](docs/development/m2-integration-plan.md)。
+
+1. 从项目根目录核实 [M2.1.2 插件](artifacts/m2-1879b3fb9dd8/GcadAI.Plugin.dll)和[清单](artifacts/m2-1879b3fb9dd8/manifest.json)。在专用测试进程中 NETLOAD 一次，不要在已加载旧版本的进程中热替换。
+2. 选择普通发布目录的 DLL，默认只读。这个目录不需要 `inspect.local`。首次接入后，后续切图、开图、重新打开 DWG 或重新连接客户端，无需再次加载。重启浩辰或升级 DLL 后需要重新加载。
+3. 在项目根目录运行以下命令。`current` 读取并核对活动图及图层。出现多个候选时，用 `discover` 核对进程后指定 PID 和会话。同一次任务始终锁定一个文档实例及激活序号。
+
+```powershell
+.\scripts\Check-Package.ps1 -Package .\artifacts\m2-1879b3fb9dd8
+& 'D:\Python\python.exe' -I -S -B -X utf8 .\scripts\gcad.py current
+& 'D:\Python\python.exe' -I -S -B -X utf8 .\scripts\gcad.py discover
+```
+
+测试写入和普通只读部署分开。`tests/GcadAI.Lab` 只供受控的跨图回归，不属于插件交付件。M2.1 首版不提供生产图写入。M2 客户端改用协议 v2，与下面的 v1 候选包不能混用。
+
+## M1 历史版本与验证记录
+
+下文环境及示例按 M1 交付时的协议 v1 留存。历史客户端及构建步骤以提交 `933b7a7` 为准，当前源码请使用上面的 v2 入口。
+
 **版本 `0.1.0-m1.6`　|　协议 v1　|　M1.5 隔离试画与 M1.6 单图只读接入已实测**
 
 ### M1.6 单图只读接入
