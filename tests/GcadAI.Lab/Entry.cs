@@ -220,20 +220,23 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
     }
 
     // The sole write transaction belongs to a fresh side database, never a document.
-    private object CreateFixture(string alias, string path, Document? annotatedSource = null)
+    private object CreateFixture(string alias, string path, Document? source = null, bool alternate = false)
     {
         Check(alias is "B" or "C" or "E" or "F", "FIXTURE_TARGET");
+        Check(!alternate || source != null, "NEED_A");
         int originalMod = 0;
-        if (annotatedSource != null)
+        string? paperSelection = null;
+        if (source != null)
         {
-            Check(alias == "E", "ANNOTATED_TARGET");
-            RequireA(annotatedSource, annotatedSource.Database);
+            Check(alternate ? alias is "B" or "C" : alias == "E", "FIXTURE_TARGET");
+            RequireA(source, source.Database);
             originalMod = Sys("DBMOD");
+            if (alternate) RequireBlankSource(source);
         }
         void CheckSource()
         {
-            if (annotatedSource == null) return;
-            RequireA(annotatedSource, annotatedSource.Database);
+            if (source == null) return;
+            RequireA(source, source.Database);
             Check(Sys("DBMOD") == originalMod, "SOURCE_CHANGED");
         }
         RequireAbsent(path);
@@ -250,13 +253,16 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         {
             db.ReadDwgFile(template, FileOpenMode.OpenForReadAndAllShare, false, "");
             db.CloseInput(true);
-            if (annotatedSource != null)
+            if (source != null)
             {
                 CheckSource();
-                var live = annotatedSource.Database;
+                var live = source.Database;
                 Check(db.BlockTableId != live.BlockTableId && db.LayerTableId != live.LayerTableId &&
                       db.DimStyleTableId != live.DimStyleTableId && db.Insunits == UnitsValue.Millimeters,
                       "UNSAFE_SIDE_DATABASE");
+                if (alternate)
+                    Check(db.TextStyleTableId != live.TextStyleTableId && db.LayoutDictionaryId != live.LayoutDictionaryId
+                          && db.TileMode, "UNSAFE_SIDE_DATABASE");
             }
             using (var tr = db.TransactionManager.StartTransaction())
             {
@@ -277,18 +283,22 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                     model.AppendEntity(line);
                     tr.AddNewlyCreatedDBObject(line, true);
                 }
-                if (annotatedSource != null)
+                if (source != null)
                 {
-                    AddLeafDimension(db, tr);
+                    if (!alternate) AddLeafDimension(db, tr);
+                    else if (alias == "B") AddStandards(db, tr, model);
+                    else db.Insunits = UnitsValue.Undefined;
                     CheckSource();
                 }
                 tr.Commit();
             }
+            if (alternate && alias == "C") paperSelection = SelectExistingPaper(db);
             CheckSource();
             RequireAbsent(temp);
             db.SaveAs(temp, DwgVersion.AC1032);
         }
         CheckSource();
+        if (alternate) RequireBlankSource(source!);
         var sha256 = Digest(temp);
         RequireAbsent(path);
         File.Move(temp, path, overwrite: false);
@@ -296,7 +306,20 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         using (var f = File.Open(path + ".sha256", FileMode.CreateNew, FileAccess.Write, FileShare.None))
             f.Write(Encoding.ASCII.GetBytes(sha256));
         hashes.Add(path, sha256);
-        if (annotatedSource != null)
+        if (alternate)
+        {
+            specialized.Add(alias);
+            return new
+            {
+                path,
+                sha256,
+                alias,
+                expectedCount = alias == "B" ? 7 : 1,
+                expectedInsunits = alias == "B" ? 4 : 0,
+                paperSelection
+            };
+        }
+        if (source != null)
         {
             annotatedE = true;
             return new { path, sha256, alias, expectedCount = 1002, expectedMembers = 3 };
@@ -424,6 +447,14 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 Check(target == "E" && active != null && ReferenceEquals(active, opened.GetValueOrDefault("A")),
                       "ANNOTATED_TARGET");
                 return CreateFixture(target, pathToActOn, active!);
+            case "fixturestandards" or "fixturelayout":
+                Check(target == (action == "fixturestandards" ? "B" : "C") &&
+                      active != null && ReferenceEquals(active, opened.GetValueOrDefault("A")), "NEED_A");
+                return CreateFixture(target, pathToActOn, active!, alternate: true);
+            case "auditstandards" or "auditlayout":
+                Check(target == (action == "auditstandards" ? "B" : "C") && specialized.Contains(target) &&
+                      active != null && ReferenceEquals(active, opened.GetValueOrDefault(target)), "AUDIT_TARGET");
+                return AuditStandards(active!);
             case "fixture":
                 Check(active != null && ReferenceEquals(active, opened.GetValueOrDefault("A")), "NEED_A");
                 return CreateFixture(target, pathToActOn);

@@ -114,3 +114,33 @@ A 活动时逐条执行 fixture E、fixture F，再按需执行 open E、status�
 | 顶层 (1000,1000) 的 WCS | (990,994) | (990,984) | (986,989) | 10 |
 
 两个实例共享的原生标注测量值均为 10，WCS 端点间距随插入比例变化。tests/host/block_cases.py 的 inspect 自动识别原始两成员或新增三成员版本，日志中的 leaf_baseline 应分别为 2 或 3。仅在已有独立授权时使用 isolate。该用例仍只改指定路径的 Text，核对克隆标注除新句柄和指纹外的字段及 WCS 均未变化，并核对另一实例、原定义和一次 U 恢复后的状态。若宿主出现关联数据或克隆约束，保留失败证据，不绕过保护。`ext06` 已在 26.2.0.1226 通过 inspect 与 isolate。表内为构造点，浩辰将尺寸线点沿同一条尺寸线投影至第二界线，现场读回值依次为 (11,−4)、(452,1042)、(986,984)。验收核对垂直偏移、实际回读点的完整坐标变换、测量值和界线点。
+
+## 可选 B 图标准样本与 C 图布局样本
+
+本节为待现场验收的基准。原 fixture B、fixture C 继续生成单条标记线。新变种共用原有目标路径，每个别名只能选择一种生成方法。要求新轮次中已绑定的空白 A 在前台，模型空间无图元、DBMOD 全值为 0。两图可在打开其他图之前分别生成。仅对新建独立旁库写入，目标 DWG 及 .sha256 均须尚不存在，拒绝覆盖和切换工作数据库。
+
+    python tests/GcadAI.Lab/lab.py case01 fixturestandards B
+    python tests/GcadAI.Lab/lab.py case01 fixturelayout C
+
+主流程确认相应图已打开并处于活动状态后，每次仅对该图运行对应的只读检查。
+
+    python tests/GcadAI.Lab/lab.py case01 auditstandards B
+    python tests/GcadAI.Lab/lab.py case01 auditlayout C
+
+### B 图预期
+
+毫米模型空间共 7 个图元，保留 M2_B 标记线。新增三层，M2_LOCKED 锁定、M2_FROZEN 冻结、M2_OFF 关闭。各有一条普通直线，X 从 0 到 1000，Y 依次为 1000、2000、3000，Z 为 0。按原生图层状态读取，冻结或关闭的线不要求在图面上可见。
+
+- M2_TX_01、M2_TX_02 从旁库自身文字样式复制，固定高度为 0。M2_DIM_01、M2_DIM_02 从同一旁库 ISO-25 复制，使用同后缀文字样式。文字高度、整体比例分别为 (2.5, 50)、(3.5, 25)，线性比例均为 1。
+- 0 层新增非关联原生对齐标注。两界线点为 (0,0,0)、(5000,0,0)，尺寸线点为 (2500,-500,0)，样式为 M2_DIM_01。原始覆盖文字“复核 <> mm”保留测量占位符，实际量测值 5000，模型文字高度预期 125。
+- 0 层 DBText 位置 (2400,1800,0)，高度 125，内容“%%c20 %%p2”。MText 位置 (2400,1400,0)，高度 125、宽度 1800，原始内容为“第一行\P第二行”。分开核对原生文本、格式字符串和实际显示。建议原生预览 WCS 窗口 [-500,-1000,5500,3500]。Lab 不发起预览。
+
+### C 图预期
+
+模型空间保留 M2_C 线。旁库单位设为 Undefined（INSUNITS=0）。仅当模板已有纸空间为空或只含原生视口时，尝试在该旁库设 TileMode=false，不切换宿主工作数据库、布局或应用设置。生成回执的 paperSelection 可能为 PAPER_REQUESTED、NO_CLEAN_PAPER、TILEMODE_UNSUPPORTED 或 PAPER_UNCONFIRMED。PAPER_REQUESTED 只说明保存前旁库已选中纸空间。打开后仍须核对 tileMode=false、layout 与 paperLayout 一致、cvport=1 以及 insunits=0。若布局未持久化，记录现场缺口，不修改宿主设置。
+
+### 证据字段
+
+- 生成时返回 path、sha256、alias、expectedCount、expectedInsunits、paperSelection。只读审计返回 path、dbmod、readOnly、insunits、unit、tileMode、layout、cvport、currentLayer 和 paperLayout、paperCount、paperClean。paperCount 包含模板已有视口，count 和 entities 始终对应模型空间。
+- entities 每项给出 handle、type、layer、feature。Line 提供 start、end。DBText 提供 text、position、style、height。MText 另有 contents、width。AlignedDimension 提供 start、end、dimLinePoint、text、measurement、style、scale、factor 和 textHeight。
+- layers 列出句柄、名称、locked、frozen、off、current、hidden、dependent、plottable、colorIndex。textStyles 列出文字样式及字体文件、固定高度等，dimStyles 包含 textStyle、textHeight、scale、factor、current 等字段。关闭入口保持原单标记保护，不对多图元或已修改样本放宽条件。

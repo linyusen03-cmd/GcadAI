@@ -39,11 +39,16 @@ class InputFrame(Case):
         ops = Operations(self.cad, path)
         rows = ops.read("query_entities")["result"]["entities"]
         self.log("initial", rows)
-        if case in ("entity", "selection"):
+        if case in ("entity", "selection", "cancel_selection"):
             require(len(rows) == 2 and all(r["type"] in ("Polyline", "Line") and r["layer"] == "0"
                                            for r in rows), "Need synthetic pair")
             require(not ops.read("get_selection")["result"]["count"], "Clear the Lab selection first")
-            if case == "entity":
+            if case == "cancel_selection":
+                answer = self.ask("selection", "取消本次选择", min=2, max=2)
+                require(answer["code"] == "CANCELLED", "Expected cancellation")
+                require(not Operations(self.cad, path).read("get_selection")["result"]["count"],
+                        "Residual selection after cancellation")
+            elif case == "entity":
                 require(self.value("entity", "单选第一条线") == rows[0]["handle"], "Unexpected selection")
             else:
                 selected = self.value("selection", "选择两条线", min=2, max=2)
@@ -111,7 +116,7 @@ if __name__ == "__main__":
     ap.add_argument("--run", required=True)
     ap.add_argument("--pid", required=True, type=int)
     ap.add_argument("--session", required=True)
-    ap.add_argument("case", choices=["frame", "range", "entity", "selection"])
+    ap.add_argument("case", choices=["frame", "range", "entity", "selection", "cancel_selection"])
     args = ap.parse_args()
     require(re.fullmatch("[a-zA-Z0-9_-]{1,64}", args.run), "Invalid run")
     file = ROOT / "reports/runs" / f"input-{args.run}-{args.case}-{uuid4().hex}.jsonl"

@@ -9,6 +9,11 @@ import sys
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
+if sys.flags.no_site:
+    sys.path.insert(0, str(ROOT / "tests/engineering"))
+    from run_isolated import EngineeringLibraries, verify_client
+    verify_client()
+    sys.meta_path.append(EngineeringLibraries)
 sys.path[:0] = [str(ROOT / "tests/host"), str(ROOT / "src/gcadai-python")]
 from mdi import Case, require
 from gcadai import make_request
@@ -19,6 +24,9 @@ from gcad_engineering.ledger import read_ledger, reconcile
 from gcad_engineering.piles import delivery, preview_piles, read_locations, reject_duplicates
 from gcad_engineering.regions import Outline, RegionIndex
 from gcad_engineering.workbooks import digest
+
+if sys.flags.no_site:
+    verify_client()
 
 
 BOOK = ROOT / "examples/engineering/demo.xlsx"

@@ -10,6 +10,13 @@ internal sealed record DrawingState(
 
 internal static class Binding
 {
+    public static string DrawingUnit(int databaseUnits, int activeUnits) => (databaseUnits, activeUnits) switch
+    {
+        (4, 4) => "mm",
+        (6, 6) => "m",
+        _ => "unknown"
+    };
+
     public static bool MatchesNamedDrawing(object? titled, string? document, string? database, string expected) =>
         (titled is true || (titled is short or int or long or byte or ushort && Convert.ToInt64(titled) == 1))
         && Path.IsPathFullyQualified(expected)
@@ -37,6 +44,7 @@ internal static class Binding
             Rejection.Require(state.Unit == request.Coordinates.Unit, "UNIT_MISMATCH", "单位未定义或与实际图纸不符。");
         if (request.Mutates || request.Action == "validate")
         {
+            Rejection.Require(state.Unit is "mm" or "m", "UNIT_MISMATCH", "单位未知或来源不一致，暂停写入和撤销。");
             Rejection.Require(!state.IsReadOnly, "READ_ONLY", "测试图只读。");
             Rejection.Require((state.UndoCtl & 1) != 0 && (state.UndoCtl & 10) == 0,
                 "UNDO_UNAVAILABLE", "撤销已关闭、仅限一步或已有活动撤销组。");

@@ -27,7 +27,7 @@ EDIT = ("title", "notes", "profile", "aligned", "rotated")
 
 def sheet(edited=False):
     x = 7000 if edited else 6000
-    title = (dict(text="节点详图  B", position=[10400, 5600, 0], height=260, alignment="MiddleRight")
+    title = (dict(text="节点详图  B", position=[10400, 5600, 0], height=260, alignment="MiddleRight", rotation=3)
              if edited else dict(text="节点详图  A", position=[480, 5480, 0], height=300))
     notes = ("安装孔 Φ800 ±1\\P单位 mm" if edited else "安装孔 Φ800 ±2\\P单位 mm")
     dimension = dict(dim_style="ISO-25", dim_scale=55)
@@ -56,7 +56,7 @@ def sheet(edited=False):
 def modifications():
     source = sheet(True)
     return {
-        "title": {k: source["title"][k] for k in ("text", "height", "position", "alignment")},
+        "title": {k: source["title"][k] for k in ("text", "height", "position", "alignment", "rotation")},
         "notes": {"contents": source["notes"]["contents"]},
         "profile": {"vertices": source["profile"]["vertices"]},
         "aligned": {k: source["aligned"][k] for k in ("start", "end", "dim_line_point")},
@@ -187,7 +187,7 @@ class Sheet(Case):
         return {k: rows[h] for k, h in self.roles.items()}
 
 
-    def write(self, edited):
+    def write(self, edited, *, preview_edited=False):
         if edited:
             method = "update_entities_batch"
             updates = [{"handle": self.roles[key], "etag": self.before[self.roles[key]]["etag"], "set": changes}
@@ -238,6 +238,11 @@ class Sheet(Case):
         state = self.state(True)
         require(state["active"]["dbmod"] & 1 and state["undoableRequestId"] == ref, "修改标识或撤销资格异常")
         if not edited:
+            return
+        if preview_edited:
+            self.before = self.snapshot()
+            verify_sheet(self.named(self.before), True)
+            self.preview()
             return
         command = make_request("undo", target=self.target, referenceId=ref)
         self.log("undo_request", command)
@@ -317,7 +322,8 @@ def main():
     parser.add_argument("--pid", type=int, required=True)
     parser.add_argument("--session", required=True)
     parser.add_argument("--baseline", help="同一激活中成功的 create 日志文件名，不含路径")
-    parser.add_argument("case", choices=("create", "edit", "preview", "export"))
+    parser.add_argument("case", choices=("create", "edit", "preview", "export", "edit-preview"),
+                        help="edit 一次撤销，edit-preview 单独确认后改图并保留内存结果出图")
     args = parser.parse_args()
     require(args.pid > 0 and re.fullmatch("[A-Za-z0-9_-]{1,64}", args.run)
             and re.fullmatch("[0-9a-f]{32}", args.session), "Lab 进程或会话参数无效")
@@ -329,8 +335,8 @@ def main():
         with case.cad:
             try:
                 case.begin(args)
-                if args.case in ("create", "edit"):
-                    case.write(args.case == "edit")
+                if args.case in ("create", "edit", "edit-preview"):
+                    case.write(args.case != "create", preview_edited=args.case == "edit-preview")
                 elif args.case == "preview":
                     case.preview()
                 else:

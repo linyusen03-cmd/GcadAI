@@ -219,12 +219,13 @@ internal sealed partial class CadDispatcher
     {
         var entry = _documents.Observe(doc, doc.Name);
         var db = doc.Database;
+        string unit = Binding.DrawingUnit((int)db.Insunits, Sys("INSUNITS"));
+        _undo.ObserveUnit(unit);
         return new DrawingState(broker.Host.SessionId, entry.Id, doc.Name, IsTarget(doc, doc.Name),
             doc.IsActive && _documents.IsActive(doc) && ReferenceEquals(App.DocumentManager.MdiActiveDocument, doc),
             doc.IsReadOnly, db.TileMode && db.CurrentSpaceId == SymbolUtilityServices.GetBlockModelSpaceId(db),
             App.DocumentManager.Count, Sys("CMDACTIVE"), doc.CommandInProgress ?? "", Sys("UNDOCTL"),
-            db.Insunits switch { UnitsValue.Millimeters => "mm", UnitsValue.Meters => "m", _ => "unknown" },
-            entry.Revision, entry.Activation);
+            unit, entry.Revision, entry.Activation);
     }
 
     private object Status(bool withLayers)
@@ -297,6 +298,7 @@ internal sealed partial class CadDispatcher
                 backgroundPlot = App.GetSystemVariable("BACKGROUNDPLOT"),
                 writeEnabled = idle && !_eventFailure && !broker.Blocked && broker.PendingWriteId == null
                     && !_slot.IsStalled && state.IsNamed && !state.IsReadOnly && state.IsModelSpace && recording
+                    && state.Unit is "mm" or "m"
                     && (state.UndoCtl & 11) == 1 && broker.Host.AllowsTest(state.FullName)
                     && _fixtures != null && all.All(d => broker.Host.AllowsTest(d.Name))
             };

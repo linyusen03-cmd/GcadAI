@@ -374,6 +374,12 @@ internal static class Program
             Check(!Binding.MatchesNamedDrawing(1, "rack-demo.dwg", path, path));
         });
         Test("binding/sole target", () => Binding.Check(Host, Write, State));
+        Test("binding/active and native drawing units must agree", () =>
+        {
+            Check(Binding.DrawingUnit(4, 4) == "mm" && Binding.DrawingUnit(6, 6) == "m");
+            Check(Binding.DrawingUnit(4, 6) == "unknown" && Binding.DrawingUnit(6, 4) == "unknown");
+            Check(Binding.DrawingUnit(0, 0) == "unknown" && Binding.DrawingUnit(1, 1) == "unknown");
+        });
         Test("binding/multiple documents with explicit active target", () =>
             Binding.Check(Host, Write, State with { DocumentCount = 3 }));
         foreach (var (name, state, code) in new[]
@@ -564,6 +570,16 @@ internal static class Program
             return (gate, d, before);
         }
         var request = new Request(2, "u", "undo", Target, ReferenceId: Write.RequestId);
+        Test("undo/unknown or switched units cannot restore a prior undo lease", () =>
+        {
+            Expect("UNIT_MISMATCH", () => Binding.Check(Host, request, State with { Unit = "unknown" }));
+            var (gate, drawing, _) = Setup();
+            gate.ObserveUnit("mm");
+            gate.Check(request, drawing.Revision);
+            gate.ObserveUnit("m");
+            gate.ObserveUnit("mm");
+            Expect("STALE_UNDO", () => gate.Check(request, drawing.Revision));
+        });
         Test("undo/one-shot and repeat rejection", () =>
         {
             var (gate, d, before) = Setup();

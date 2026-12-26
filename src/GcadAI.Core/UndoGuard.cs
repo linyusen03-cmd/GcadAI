@@ -12,6 +12,11 @@ internal sealed class UndoGuard
     public string? Candidate(long revision) =>
         _revision == revision ? _entry?.Owner.Request.RequestId : null;
 
+    public void ObserveUnit(string unit)
+    {
+        if (_entry != null && _entry.Owner.Request.Coordinates?.Unit != unit) Clear();
+    }
+
     public void Clear()
     {
         _entry = null;
