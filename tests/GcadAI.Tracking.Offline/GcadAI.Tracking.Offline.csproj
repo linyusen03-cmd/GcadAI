@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseAppHost>false</UseAppHost>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\GcadAI.Tracking\ChangeJournal.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CheckHost)' == 'true'">
+    <Compile Include="..\..\src\GcadAI.Tracking\CadChanges.cs" />
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+    <Reference Include="GcCoreMgd;GcDbMgd">
+      <HintPath>$(GcadHome)\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

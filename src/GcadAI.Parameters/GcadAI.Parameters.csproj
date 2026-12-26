@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="..\GcadAI.Operations\*.cs" Link="Operations\%(Filename)%(Extension)" />
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+    <Reference Include="GcCoreMgd;GcDbMgd">
+      <HintPath>$(GcadHome)\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>
