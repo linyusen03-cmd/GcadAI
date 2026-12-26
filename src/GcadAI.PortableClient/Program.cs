@@ -104,7 +104,8 @@ internal static class Program
               "Original plan missing or unreadable.", "STALE_PLAN");
         Obj plan = Parse(File.ReadAllText(file.FullName, Utf8));
         var args = (Obj)plan["args"];
-        Check(plan.Count == 7 && Equals(plan["version"], 2) && Id((string)plan["requestId"]) &&
+        var keys = new[] { "version", "requestId", "action", "target", "coordinates", "method", "args", "validationId" };
+        Check(plan.Count == keys.Length && keys.All(plan.ContainsKey) && Equals(plan["version"], 2) && Id((string)plan["requestId"]) &&
               Equals(plan["action"], "apply") && Equals(plan["validationId"], id) &&
               Methods.Contains((string)plan["method"]) && SameTarget(target, (Obj)plan["target"]) &&
               Equals(args["if_revision"], active["revision"]) && Equals(args["expected_insunits"], active["insunits"]) &&
