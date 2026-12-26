@@ -13,8 +13,11 @@ classifiers = [
   "Programming Language :: Python :: Implementation :: CPython",
 ]
 
+[project.optional-dependencies]
+engineering = ["openpyxl>=3.1,<4", "shapely>=2,<3"]
+
 [project.scripts]
 gcadai = "gcadai.cli:main"
 
 [tool.setuptools]
-packages = ["gcadai"]
+packages = ["gcadai", "gcad_engineering"]

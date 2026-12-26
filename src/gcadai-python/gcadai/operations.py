@@ -1,0 +1,121 @@
+"""GcadAI v2 方法适配。一个 Operations 对应同一文档、激活序号和内容版本。"""
+
+import json
+import threading
+import time
+
+from .client import make_request
+from .presentation import MODES, encode, expand_rows, present
+from .transport import MAX_FRAME
+
+
+READ_METHODS = ("get_layers", "get_selection", "query_entities", "verify_entities", "catalog", "read_block")
+WRITE_METHODS = ("create_entities_batch", "update_entities_batch", "create_layers_batch", "isolate_block")
+_RESERVED = {
+    "pid", "document_id", "space", "if_revision", "expected_insunits", "target", "coordinates",
+    "session_id", "activation_id", "dry_run", "plan_id", "reuse_plan", "validationId", "output",
+}
+
+
+class Operations:
+    """读取和预检基于首次核实的状态。内容变化后应新建实例，不能改写原计划。"""
+
+    def __init__(self, client, expected_path=None):
+        self._client = client
+        self._endpoint = client.endpoint
+        self._lock = threading.RLock()
+        self._plan = None
+        self.last_read = None
+        capabilities = client.call("capabilities")
+        self._methods = frozenset(capabilities.get("methods", ()))
+        active = client.current(expected_path)["active"]
+        self._target = active["target"].copy()
+        self._revision = active.get("revision")
+        self._units = active.get("insunits"), active.get("unit")
+        if self._target["space"] != "model":
+            raise ValueError("当前方法仅支持模型空间。")
+        self._check_revision(active)
+
+    def _check_revision(self, data):
+        value = data.get("revision")
+        if type(value) is not int or value < 0 or value != self._revision:
+            raise ValueError("变化序号缺失或已改变，停止使用旧分页和计划。")
+
+    def _check_write(self):
+        if self._client.endpoint != self._endpoint:
+            raise ValueError("原进程或会话已改变。")
+        active = self._client.current(self._target["expectedPath"])["active"]
+        self._check_revision(active)
+        if (active["target"] != self._target or active.get("writeEnabled") is not True
+                or active.get("isReadOnly") is not False or active.get("cmdActive") != 0):
+            raise ValueError("图纸身份已变化，或当前图未获准写入。")
+        if (self._units not in ((4, "mm"), (6, "m"))
+                or (active.get("insunits"), active.get("unit")) != self._units):
+            raise ValueError("图纸单位未知、不支持或已改变，禁止自动换算。")
+
+    def _fields(self, method, args, *, write):
+        if method not in (WRITE_METHODS if write else READ_METHODS) or method not in self._methods:
+            raise ValueError("方法与操作类型不符，或宿主未声明支持该方法。")
+        if not isinstance(args, dict) or not all(isinstance(key, str) for key in args):
+            raise ValueError("args 必须为 JSON 对象。")
+        if _RESERVED.intersection(args):
+            raise ValueError("禁止传入绑定、计划、坐标约定或输出控制字段。")
+        params = {**expand_rows(method, args), "document_id": self._target["documentId"],
+                  "space": "Model", "if_revision": self._revision}
+        fields = {"method": method, "args": params, "target": self._target.copy()}
+        if write:
+            params["expected_insunits"] = self._units[0]
+            fields["coordinates"] = {"frame": "WCS", "unit": self._units[1], "angleUnit": "deg"}
+        return fields
+
+    def read(self, method, args=None, *, output="full"):
+        """返回 data，按需投影 result。分页参数由调用方指定，每页使用同一 if_revision。"""
+        with self._lock:
+            if output not in MODES:
+                raise ValueError("output 仅允许 full、compact 或 summary。")
+            if self._client.endpoint != self._endpoint:
+                raise ValueError("原进程或会话已改变。")
+            fields = self._fields(method, {} if args is None else args, write=False)
+            data = self._client.call("read", **fields)
+            self._check_revision(data)
+            if not isinstance(data.get("result"), dict):
+                raise ValueError("读取响应缺少 result 对象。")
+            self.last_read = data
+            return {**data, "result": present(data["result"], output)}
+
+    def validate(self, method, args):
+        """新预检替换旧计划。只保留准确序列化的参数，不缓存活动选择集。"""
+        with self._lock:
+            self._plan = None
+            payload = encode(self._fields(method, args, write=True))
+            if len(payload) > MAX_FRAME:
+                raise ValueError("预检数据超过单帧上限，未发送或拆分。")
+            self._check_write()
+            deadline = time.monotonic() + 120
+            data = self._client.call("validate", **json.loads(payload))
+            self._check_revision(data)
+            key = data.get("validationId")
+            if not isinstance(key, str) or not key or not isinstance(data.get("preview"), dict):
+                raise ValueError("预检结果缺少有效编号或预演明细。")
+            self._plan = key, payload, deadline
+            return data
+
+    def apply(self, validation_id, *, request_id=None, verify=None):
+        """提交同一实例的冻结批次。无论提交结果如何，票据均不再次使用。"""
+        with self._lock:
+            if self._plan is None or self._plan[0] != validation_id:
+                raise ValueError("未找到对应的单次预检计划，请核对原请求的状态。")
+            key, payload, deadline = self._plan
+            self._plan = None
+            self._check_write()
+            if time.monotonic() >= deadline:
+                raise ValueError("计划已过期，请重新核对目标和范围。")
+            request = make_request("apply", request_id=request_id, validationId=key, **json.loads(payload))
+
+            def check(reply):
+                if not isinstance(reply["data"].get("receipt"), dict):
+                    raise ValueError("已提交结果缺少业务回执。")
+                if verify is not None:
+                    verify(reply)
+
+            return self._client.send(request, verify=check)
