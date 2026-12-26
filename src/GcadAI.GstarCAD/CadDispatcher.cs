@@ -400,6 +400,8 @@ internal sealed partial class CadDispatcher
                 _plans.Check(job.Request, state.Revision);
             if (job.Request.Action == "undo")
                 _undo.Check(job.Request, state.Revision);
+            if (job.Request.Action == "preview")
+                Binding.RequirePlotCopy(doc.IsReadOnly, Sys("DBMOD"));
             // Fixed command plus a generated dispatch ticket only. No user input.
             _slot.Schedule(job, command, name => doc.SendStringToExecute(name + " ", false, false, false));
         }

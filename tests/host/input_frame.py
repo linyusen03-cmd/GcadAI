@@ -40,8 +40,12 @@ class InputFrame(Case):
         rows = ops.read("query_entities")["result"]["entities"]
         self.log("initial", rows)
         if case in ("entity", "selection", "cancel_selection"):
-            require(len(rows) == 2 and all(r["type"] in ("Polyline", "Line") and r["layer"] == "0"
-                                           for r in rows), "Need synthetic pair")
+            if case == "cancel_selection":
+                require(2 <= len(rows) <= 128 and sum(r["type"] == "Polyline" for r in rows) >= 2,
+                        "Need multiple polylines in this isolated A fixture")
+            else:
+                require(len(rows) == 2 and all(r["type"] in ("Polyline", "Line") and r["layer"] == "0"
+                                               for r in rows), "Need synthetic pair")
             require(not ops.read("get_selection")["result"]["count"], "Clear the Lab selection first")
             if case == "cancel_selection":
                 answer = self.ask("selection", "取消本次选择", min=2, max=2)

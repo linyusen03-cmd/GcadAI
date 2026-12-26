@@ -5,6 +5,7 @@ using Gssoft.Gscad.ApplicationServices;
 using Gssoft.Gscad.DatabaseServices;
 using Gssoft.Gscad.Geometry;
 using Gssoft.Gscad.PlottingServices;
+using App = Gssoft.Gscad.ApplicationServices.Core.Application;
 
 namespace GcadAI.GstarCAD;
 
@@ -14,8 +15,92 @@ internal static class PlotPreview
 
     public static object Export(Document doc, Job job, string root)
     {
+        Binding.RequirePlotCopy(doc.IsReadOnly, Convert.ToInt32(App.GetSystemVariable("DBMOD")));
         Rejection.Require(PlotFactory.ProcessPlotState == ProcessPlotState.NotPlotting,
             "PLOT_BUSY", "已有打印任务。");
+        var before = EnvironmentDigest(doc);
+        try { return Plot(doc, job, root); }
+        finally
+        {
+            try
+            {
+                if (EnvironmentDigest(doc) != before)
+                    throw new InvalidDataException("Document or view state changed during plot.");
+            }
+            catch (Exception e) { throw new PreviewStateException(e); }
+        }
+    }
+
+    // Never clear DBMOD, reset the view or replace a user's selection to make the
+    // check pass. Keep the actual state available for independent investigation.
+    private static string EnvironmentDigest(Document doc)
+    {
+        var db = doc.Database;
+        Rejection.Require(ReferenceEquals(App.DocumentManager.MdiActiveDocument, doc) && doc.IsActive &&
+            db.TileMode && db.TransactionManager.NumberOfActiveTransactions == 0,
+            "PREVIEW_ENVIRONMENT", "无法核对原图模型空间或事务状态。");
+        using var view = doc.Editor.GetCurrentView();
+        var selection = doc.Editor.SelectImplied();
+        using var set = selection.Value;
+        Rejection.Require(selection.Status switch
+        {
+            Gssoft.Gscad.EditorInput.PromptStatus.OK => set != null,
+            Gssoft.Gscad.EditorInput.PromptStatus.None or Gssoft.Gscad.EditorInput.PromptStatus.Error => set == null,
+            _ => false
+        }, "PREVIEW_ENVIRONMENT", "无法核对原图预选集。");
+        using var tx = db.TransactionManager.StartTransaction();
+        var model = (BlockTableRecord)tx.GetObject(db.CurrentSpaceId, OpenMode.ForRead);
+        var layout = (Layout)tx.GetObject(model.LayoutId, OpenMode.ForRead);
+        var layers = (LayerTable)tx.GetObject(db.LayerTableId, OpenMode.ForRead);
+        var entries = new List<object>();
+        foreach (ObjectId id in layers)
+        {
+            if (id.IsErased) continue;
+            var layer = (LayerTableRecord)tx.GetObject(id, OpenMode.ForRead);
+            entries.Add(new
+            {
+                handle = layer.Handle.Value,
+                layer.Name,
+                layer.IsLocked,
+                layer.IsFrozen,
+                layer.IsOff,
+                layer.IsHidden,
+                layer.IsPlottable,
+                lineType = layer.LinetypeObjectId.Handle.Value,
+                layer.LineWeight,
+                color = layer.Color.ColorIndex
+            });
+        }
+        string digest = Wire.Digest(new
+        {
+            doc.Name,
+            db.Filename,
+            doc.IsReadOnly,
+            db.Insunits,
+            current = db.Clayer.Handle.Value,
+            dbmod = App.GetSystemVariable("DBMOD"),
+            layout.LayoutName,
+            layout.PlotConfigurationName,
+            layout.CanonicalMediaName,
+            layout.PlotType,
+            entries,
+            view.Width,
+            view.Height,
+            view.ViewTwist,
+            view.PerspectiveEnabled,
+            center = view.CenterPoint.ToArray(),
+            direction = view.ViewDirection.ToArray(),
+            target = view.Target.ToArray(),
+            ucs = doc.Editor.CurrentUserCoordinateSystem.ToArray(),
+            selected = set?.GetObjectIds().Select(id => id.Handle.Value).Order().ToArray() ?? [],
+            background = App.GetSystemVariable("BACKGROUNDPLOT")
+        });
+        tx.Commit();
+        return digest;
+    }
+
+    private static object Plot(Document doc, Job job, string root)
+    {
         var folder = Directory.CreateDirectory(Path.Combine(root, "sandbox", "previews"));
         Rejection.Require(!folder.Attributes.HasFlag(FileAttributes.ReparsePoint),
             "BAD_OUTPUT", "预览目录不能为重定向目录。");

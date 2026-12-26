@@ -17,6 +17,13 @@ internal static class Binding
         _ => "unknown"
     };
 
+    public static void RequirePlotCopy(bool readOnly, int dbmod)
+    {
+        Rejection.Require(!readOnly, "READ_ONLY", "只读图不启动原生打印。");
+        Rejection.Require((dbmod & 1) != 0, "PREVIEW_REQUIRES_MODIFIED_COPY",
+            "浩辰 2026 首次原生打印可能改变未修改图纸的 DBMOD。本次未打印，限已有图元修改的专用副本。");
+    }
+
     public static bool MatchesNamedDrawing(object? titled, string? document, string? database, string expected) =>
         (titled is true || (titled is short or int or long or byte or ushort && Convert.ToInt64(titled) == 1))
         && Path.IsPathFullyQualified(expected)

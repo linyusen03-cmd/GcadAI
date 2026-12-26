@@ -516,6 +516,24 @@ internal static class Program
                 Check(Run(d, broker: b) is { Code: "ROLLBACK_UNKNOWN", Committed: null });
                 Check(b.Blocked && Run(d, Write with { RequestId = "new" }, b).Code == "WRITE_BLOCKED");
             });
+        Test("preview/pristine or read-only documents cannot enter the native plot engine", () =>
+        {
+            Expect("READ_ONLY", () => Binding.RequirePlotCopy(true, 1));
+            Expect("PREVIEW_REQUIRES_MODIFIED_COPY", () => Binding.RequirePlotCopy(false, 0));
+            Expect("PREVIEW_REQUIRES_MODIFIED_COPY", () => Binding.RequirePlotCopy(false, 16));
+            Binding.RequirePlotCopy(false, 17);
+        });
+        Test("preview/unconfirmed environment blocks further plot and writes, permits status", () =>
+        {
+            var b = new Broker(Host);
+            var p = new Request(2, "plot1", "preview", Target, Write.Coordinates, Window: [0, 0, 1, 1]);
+            var reply = b.Submit(p);
+            b.Pending!.Run(j => { j.BeginExport(); throw new PreviewStateException(new InvalidDataException()); }, _ => { });
+            Check(reply.Result is { Ok: false, Committed: null, Code: "PREVIEW_STATE_UNKNOWN" });
+            Check(b.Blocked && b.Submit(Write).Result.Code == "WRITE_BLOCKED");
+            Check(b.Submit(p with { RequestId = "plot2" }).Result.Code == "WRITE_BLOCKED");
+            Check(b.Submit(new(2, "caps", "capabilities")).Result.Ok);
+        });
         Test("batch/export cancellation boundary", () =>
         {
             var job = new Job(Host, new(2, "p", "preview"));

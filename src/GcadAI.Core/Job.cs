@@ -2,6 +2,9 @@ using GcadAI.Protocol;
 
 namespace GcadAI.Core;
 
+internal sealed class PreviewStateException(Exception reason)
+    : Exception("原生预览后无法确认图纸环境未变化，停止后续写入和预览。", reason);
+
 internal sealed class Job(Identity host, Request request)
 {
     private readonly object _gate = new();
@@ -113,8 +116,10 @@ internal sealed class Job(Identity host, Request request)
                 return;
             }
             if (error is TransactionCleanupException && _committed == false) _committed = null;
+            if (error is PreviewStateException) _committed = null;
             (code, message) = _committed switch
             {
+                null when error is PreviewStateException => ("PREVIEW_STATE_UNKNOWN", error.Message),
                 true => ("VERIFY_FAILED", "已提交、复核失败。停止写入，保留现场。"),
                 null when error is TransactionCleanupException =>
                     ("ROLLBACK_UNKNOWN", "事务清理失败，无法确认是否回滚，停止写入。"),

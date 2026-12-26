@@ -154,9 +154,9 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                 return RejectOperation("SCOPE_DENIED", "没有针对本组 D、G 测试副本的独立另存授权。");
             if (_active is { Completion.IsCompleted: false })
                 return RejectOperation("BUSY", "上一任务尚未完成。本请求未执行，已记录拒绝结果。");
-            if (Blocked && (r.Mutates || r.Action is "validate" or "export_copy"))
+            if (Blocked && (r.Mutates || r.Action is "validate" or "export_copy" or "preview"))
                 return RejectOperation("WRITE_BLOCKED", "提交或复核异常，本会话停止写入。");
-            if (PendingWriteId is { } prior && (r.Mutates || r.Action is "validate" or "export_copy"))
+            if (PendingWriteId is { } prior && (r.Mutates || r.Action is "validate" or "export_copy" or "preview"))
                 return RejectOperation("RECEIPT_PENDING", $"请核对原编号 {prior} 并在原图完成复核。");
 
             var next = new Job(Host, r);
