@@ -127,6 +127,16 @@ internal sealed partial class CadDispatcher
         }
         if (problem != null)
         {
+            log("batch_failed", new
+            {
+                request.RequestId,
+                request.Method,
+                started,
+                commitEntered,
+                type = problem.GetType().Name,
+                problem.Message,
+                problem.StackTrace
+            });
             if (started && !commitEntered)
             {
                 try

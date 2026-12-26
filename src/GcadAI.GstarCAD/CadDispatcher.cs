@@ -527,6 +527,7 @@ internal sealed partial class CadDispatcher
         e.Message,
         e.StackTrace,
         cause = e.GetBaseException().GetType().Name,
-        causeMessage = e.GetBaseException().Message
+        causeMessage = e.GetBaseException().Message,
+        causeStack = e.GetBaseException().StackTrace
     });
 }

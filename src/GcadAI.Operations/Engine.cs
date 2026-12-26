@@ -87,7 +87,7 @@ internal sealed class PreparedBatch : IPreparedWrite
 
     private DrawingContext Bind(Document doc, Transaction tx)
     {
-        if (!ReferenceEquals(original.Doc, doc) || !ReferenceEquals(original.Db, doc.Database))
+        if (!original.Matches(doc))
             throw new Fault("WRONG_DOCUMENT", "Use the original document and database.");
         return new DrawingContext(doc, tx, binding);
     }
@@ -105,6 +105,7 @@ internal sealed class PreparedBatch : IPreparedWrite
     public void Apply()
     {
         if (started || original.Tx.IsDisposed) throw Fault.Invalid("Batch is spent or the preparation transaction ended.");
+        if (!original.Matches(original.Doc)) throw new Fault("WRONG_DOCUMENT", "Database changed before mutation.");
         started = true;
         batch.Apply(original);
         applied = true;

@@ -24,11 +24,17 @@ namespace GcadAI.Operations
         public readonly BlockTableRecord Owner;
         public readonly LayerTable Layers;
         public readonly string DocId;
+        private readonly ObjectId layerTableId;
+        private readonly ObjectId blockTableId;
+        private readonly string filename;
         public readonly Dictionary<string, LayerTableRecord> LayerCache = new Dictionary<string, LayerTableRecord>(StringComparer.OrdinalIgnoreCase);
         internal DrawingContext(DrawingContext parent, BlockTableRecord owner)
         {
             Doc = parent.Doc;
             Db = parent.Db;
+            layerTableId = parent.layerTableId;
+            blockTableId = parent.blockTableId;
+            filename = parent.filename;
             Tx = parent.Tx;
             Space = parent.Space;
             DocId = parent.DocId;
@@ -39,6 +45,9 @@ namespace GcadAI.Operations
         {
             Doc = doc;
             Db = doc.Database;
+            layerTableId = Db.LayerTableId;
+            blockTableId = Db.BlockTableId;
+            filename = Db.Filename;
             Tx = tx;
             DocId = p.Str("document_id");
             string space = p.Str("space");
@@ -60,6 +69,16 @@ namespace GcadAI.Operations
             Owner = Read<BlockTableRecord>(id);
             Layers = Read<LayerTable>(Db.LayerTableId);
         }
+        // GstarCAD 2026 can materialize a different managed Database for the same
+        // native database. Use two native symbol-table identities within this command.
+        public bool Matches(Document doc)
+        {
+            if (!ReferenceEquals(Doc, doc)) return false;
+            var db = doc.Database;
+            return db.LayerTableId == layerTableId && db.BlockTableId == blockTableId
+                && string.Equals(filename, db.Filename, StringComparison.OrdinalIgnoreCase);
+        }
+
         public T Read<T>(ObjectId id) where T : DBObject =>
             Tx.GetObject(id, OpenMode.ForRead) as T ?? throw new Fault("UNEXPECTED_TYPE", "Unexpected database object type.");
         public Obj Envelope() => new Obj { ["document_id"] = DocId, ["space"] = Space };

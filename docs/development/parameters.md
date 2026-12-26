@@ -55,3 +55,41 @@ SDK 8.0.424、浩辰 26.2.0.1226、net8.0-windows x64 独立编译 0 警告、0 
 [frame.py](../../tests/GcadAI.Parameters.Offline/frame.py) 生成两组完整的 create 和 update 参数示例。首组基点 [0,0,0]，第二组 [34500000,1200000,12]。两柱 p1、p2 分别高 2000 和 3000 mm，斜梁 b1 两端与柱顶重合，原生对齐标注 d1 量取柱脚距离。初始柱距 5000 mm，更新为 6000 mm。使用“支架”和“尺寸”图层及“测试标注”样式。样例中的离线文档标识、变化序号和 group_etag 仅是测试输入，不可直接用于现场。
 
 现场须在获准专用副本上先核对图层、样式、单位和权限。预演不新增图元，提交后独立回读四个对象。经另行授权保存、关闭、重开并重新绑定，确认组标识可找回实际几何。更新柱距后复核柱脚、柱顶、斜梁、尺寸、参数版本和未选支架，再验证一次 U 恢复图元和两类记录。另测复制冲突、手改、成员缺失、中途失败回滚与断线恢复。未通过前不得按已验收能力开放。
+
+## Python 支架示例与现场程序
+
+[业务示例](../../examples/python/parametric_frame.py) 中的 Frame 使用 WCS 毫米制，参数包含插入点、两柱高度、柱距和标注偏距。默认使用组 rack-01、图层 0 和 ISO-25 标注样式，适配专用 D 图。直接运行仅输出 create_group 的业务参数，不连接任何进程。read_group 读取本次绑定的实际记录，update_group 要求参数、角色、关联关系、单位和实际几何一致，再按新的柱距或柱高重算四个对象。文档、变化序号和单位绑定由 Operations SDK 提供。
+
+普通支架识别可将 query_entities 得到的完整实体列表交给 candidates。仅匹配同一 WCS XY 平面内的两根竖直柱、连接柱顶的直梁、下方量取柱脚距离的自动对齐标注。校验端点、图层、实体颜色与线型等样式、标注测量值及标注样式名，允许交换直线端点。结果含四个句柄、插入点、柱距、两柱高度和样式名。只依据几何列候选，不能据此认定对象未附加元数据。unique_candidate 对零个或多个匹配均报错。识别不会自动写入、重建或接管任何构件。
+
+### 离线运行
+
+```powershell
+. .\scripts\Environment.ps1
+& $Python -I -B -S -X utf8 .\examples\python\parametric_frame.py
+& $Python -I -B -S -X utf8 .\tests\engineering\test_parameters.py -v
+```
+
+[离线测试](../../tests/engineering/test_parameters.py) 通过 9 个用例，覆盖反向端点、大坐标和非零标高、重复候选、样式不一致、手工修改、柱高与柱距联动、端点限制、空图与重开路径、独立回读失败后停止。使用真实 Operations SDK 和模拟端点，未接入 CAD。以下为现场程序用法，不是现场实测记录。
+
+### 现场调用条件和顺序
+
+[现场程序](../../tests/host/parameters.py) 要求指定本轮已确认的 run、进程 PID 和会话标识。只接受 sandbox/m2 下本轮 Lab 的同名测试.dwg，ready.json 进程与运行端点一致，且测试白名单精确为 A～F 或 A～G。目标必须已在前台，数据库路径一致，毫米制模型空间，写入时还须具备当前写权限和撤销记录。程序不打开、切换、关闭、保存或另存图纸。以下变量由本轮现场信息赋值，禁止用旧会话替代。
+
+```powershell
+. .\scripts\Environment.ps1
+$common = @('-I','-B','-S','-X','utf8','tests/host/parameters.py','--run',$run,'--pid',$cadProcessId,'--session',$sessionId)
+& $Python @common --alias D preview
+```
+
+| 模式 | 图纸 | 行为和结束状态 |
+|---|---|---|
+| inspect | D 或 G | 只读，列出普通几何候选和唯一性。最多读取 1000 个顶层模型图元，数据不完整时拒绝推断 |
+| preview | D | 要求模型为空，校验 4 个拟建对象及标注样式，比较预演前后的图元、DBMOD 和变化序号，无提交 |
+| create | D | 空模型预检并建组，独立读取组合记录和全部模型图元，停留在 5000 mm，供另行获准的保存步骤使用 |
+| roundtrip | D | 空模型建组、独立回读、预演更新、联动至 6000 mm、独立回读、一次 U、再验 5000 mm。保留新建组，不撤销创建 |
+| reopened | D 或 G | 要求当前图已有 5000 mm 的完整测试组且仅包含该组四个顶层模型图元，重新绑定读取后验证 6000 mm 并一次 U 恢复原始记录与原生图元。程序本身不能证明此前已关闭重开 |
+
+获准后可执行 `& $Python @common --alias D roundtrip`。如实际流程需先保存创建结果，改用 `& $Python @common --alias D create`。两种模式只选一种，均不覆盖非空图。经单独授权完成保存、关闭重开并核实前台图后，用新的实际绑定信息执行 `& $Python @common --alias G reopened` 或指定 D。G 必须在该会话的测试白名单内。
+
+每次调用在 reports/runs 下独占创建带 UUID 的 JSONL 记录，首行打印文件路径。参数组预演 dry_run 与原生图面预览不同，此程序不出图。提交与撤销均先记录请求编号，回执确认前另发 read_group 和 query_entities，比较对象句柄、指纹、坐标、图层、ISO-25、尺寸线偏距和测量值。撤销要求宿主当前可撤销编号精确匹配刚才的更新请求。异常时停止并保留现场，按原编号查询结果，不重发或追加撤销。

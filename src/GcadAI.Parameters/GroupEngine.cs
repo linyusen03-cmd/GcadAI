@@ -180,6 +180,7 @@ internal sealed class GroupBatch : IPreparedWrite
     public void Apply()
     {
         if (started || original.Tx.IsDisposed) throw Fault.Invalid("Expired group batch.");
+        if (!original.Matches(original.Doc)) throw new Fault("WRONG_DOCUMENT", "Database changed before group edit.");
         started = true;
         var c = original;
         if (before == null) c.Tx.GetObject(c.Owner.ObjectId, OpenMode.ForWrite);
@@ -206,7 +207,7 @@ internal sealed class GroupBatch : IPreparedWrite
 
     private DrawingContext Bind(Document doc, Transaction tx)
     {
-        if (!ReferenceEquals(original.Doc, doc) || !ReferenceEquals(original.Db, doc.Database))
+        if (!original.Matches(doc))
             throw new Fault("WRONG_DOCUMENT", "Group document changed.");
         return new DrawingContext(doc, tx, binding);
     }
