@@ -48,7 +48,7 @@ internal static class PluginMetadata
         {
             var method = reader.GetMethodDefinition(h);
             if ((method.Attributes & MethodAttributes.PinvokeImpl) != 0
-                && reader.GetString(method.GetImport().Name) != "GetNamedPipeClientSessionId")
+                && reader.GetString(method.GetImport().Name) is not ("GetNamedPipeClientSessionId" or "PostMessageW"))
                 throw new InvalidDataException("Unreviewed native call");
             foreach (var item in method.GetCustomAttributes())
             {
@@ -59,12 +59,12 @@ internal static class PluginMetadata
                 string command = blob.ReadSerializedString() ?? "";
                 var flags = blob.ReadInt32();
                 // GstarCAD CommandFlags: NoUndoMarker = 1 << 24, NoInternalLock = 1 << 17.
-                if (((flags & (1 << 24)) == 0) != (command == "GCADAIM1APPLY")
+                if (((flags & (1 << 24)) == 0) != (command == "GCADAIM2APPLY")
                     || (flags & ((1 << 17) | 1)) != 0 || !commands.Add(command))
                     throw new InvalidDataException($"Unsafe command flags or duplicate {command}");
             }
         }
-        if (!commands.SetEquals(["GCADAIM1APPLY", "GCADAIM1INPUT", "GCADAIM1PREVIEW", "GCADAIM1UNDO", "GCADAISTOP"]))
+        if (!commands.SetEquals(["GCADAIM2APPLY", "GCADAIM2INPUT", "GCADAIM2PREVIEW", "GCADAIM2UNDO", "GCADAISTOP"]))
             throw new InvalidDataException("Unexpected command set");
     }
 }

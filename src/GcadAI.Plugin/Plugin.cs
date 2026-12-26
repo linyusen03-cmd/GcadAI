@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using GcadAI.Core;
 using GcadAI.GstarCAD;
@@ -29,19 +30,23 @@ public sealed class Extension : IExtensionApplication
             if (_dispatcher != null) return;
             var dll = new FileInfo(typeof(Extension).Assembly.Location);
             var release = dll.Directory!;
-            if (release.Parent?.Name != "artifacts" || !release.Name.StartsWith("m1-", StringComparison.Ordinal))
-                throw new InvalidOperationException("请从项目 artifacts 下的 M1 测试包加载。");
-            string root = release.Parent.Parent!.FullName;
-            string path = Path.Combine(root, "sandbox", "rack-demo.dwg");
-            var host = new Identity(Guid.NewGuid().ToString("N"), Environment.ProcessId, path);
-            _logFile = Path.Combine(root, "logs", $"{host.ProcessId}-{host.SessionId}.jsonl");
+            bool lab = release.Name == "lab" && release.Parent?.Parent?.Name == "m2"
+                && release.Parent.Parent.Parent?.Name == "sandbox";
+            if (!lab && (release.Parent?.Name != "artifacts" || !release.Name.StartsWith("m2-", StringComparison.Ordinal)))
+                throw new InvalidOperationException("请从项目 artifacts 下的 M2 包加载。");
+            string root = (lab ? release.Parent!.Parent!.Parent!.Parent! : release.Parent!.Parent!).FullName;
+            using var process = Process.GetCurrentProcess();
+            string session = Guid.NewGuid().ToString("N");
+            _logFile = Path.Combine(root, "logs", $"{process.Id}-{session}.jsonl");
             Directory.CreateDirectory(Path.GetDirectoryName(_logFile)!);
             if (FileVersionInfo.GetVersionInfo(Environment.ProcessPath!).FileVersion != "26.2.0.1226"
                 || !string.Equals(Path.GetFileName(Environment.ProcessPath), "gcad.exe", StringComparison.OrdinalIgnoreCase)
                 || !Environment.Is64BitProcess)
                 throw new InvalidOperationException("宿主不是已核对的浩辰 CAD 2026 x64 版本。");
 
-            // Read once at NETLOAD. A failed inspection binding must never fall back to sandbox mode.
+            // Normal releases only inspect. Fixture permissions exist only in a separate test process.
+            var fixtures = lab ? new FixtureScope(root, release.FullName, process.Id, process.StartTime.ToUniversalTime().Ticks) : null;
+            var host = new Identity(session, process.Id, fixtures?.Paths ?? []);
             string scopePath = Path.Combine(release.FullName, "inspect.local");
             string? inspectionPath = null;
             if (File.Exists(scopePath))
@@ -50,27 +55,28 @@ public sealed class Extension : IExtensionApplication
                     ?? throw new InvalidDataException("缺少本次只读接入范围。");
                 var doc = App.DocumentManager.MdiActiveDocument
                     ?? throw new InvalidOperationException("没有活动文档。");
-                using var process = Process.GetCurrentProcess();
+                if (lab) throw new InvalidDataException("拒绝混用只读绑定和测试配置。");
                 inspectionPath = scope.Bind(process.Id, process.StartTime.ToUniversalTime().Ticks,
                     App.GetSystemVariable("DWGTITLED"), doc.Name, doc.Database.Filename);
             }
-            var broker = new Broker(host, inspectionOnly: inspectionPath != null);
-            _dispatcher = new CadDispatcher(broker, root, Log, inspectionPath);
+            var broker = new Broker(host, inspectionOnly: fixtures == null);
+            _dispatcher = new CadDispatcher(broker, root, Log, fixtures, inspectionPath);
             _dispatcher.Attach();
-            _server = new PipeServer(broker, Log);
+            _server = new PipeServer(broker, Log, wake: CreateWakeup());
             Log("initialized", new
             {
                 host.ProcessId,
                 host.SessionId,
-                host.SandboxPath,
+                host.TestPaths,
                 broker.InspectionOnly,
                 version = Version,
                 runtime = Environment.Version.ToString(),
                 thread = Environment.CurrentManagedThreadId
             });
-            Tell(broker.InspectionOnly
-                ? "GcadAI 已只读接入当前 DWG，切图即失效。使用 GCADAISTOP 可停用本次服务。"
-                : "GcadAI M1 已初始化，仅限专用测试图。使用 GCADAISTOP 可停用本次服务。");
+            Tell(inspectionPath != null ? "GcadAI M2 单图只读，切图即失效。"
+                : broker.InspectionOnly
+                    ? "GcadAI M2 已就绪，可切换当前图纸。只读接入，GCADAISTOP 可停用服务。"
+                    : "GcadAI M2 隔离试验已就绪，仅允许专用测试副本。GCADAISTOP 可停用服务。");
         }
         catch (Exception error)
         {
@@ -81,6 +87,20 @@ public sealed class Extension : IExtensionApplication
     }
 
     public void Terminate() => Stop();
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    // Capture the native handle on the UI thread. WM_NULL wakes the event loop without sending input.
+    private static Action? CreateWakeup()
+    {
+        try
+        {
+            var handle = App.MainWindow.Handle;
+            return handle == IntPtr.Zero ? null : () => PostMessageW(handle, 0, IntPtr.Zero, IntPtr.Zero);
+        }
+        catch (Exception e) { Log("wake_disabled", new { e.Message }); return null; }
+    }
 
     internal static void Stop()
     {

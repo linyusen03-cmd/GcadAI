@@ -54,7 +54,7 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
         {
             if (_stopped) return Reject("STOPPED", "服务已停止。");
             if (InspectionOnly && !InspectionActions.Contains(r.Action))
-                return Reject("INSPECTION_ONLY", "本次接入仅允许读取绑定文档的状态与图层摘要。");
+                return Reject("INSPECTION_ONLY", "本次接入仅允许读取文档状态与图层摘要。");
             if (_history.TryGetValue(r.RequestId, out var old))
             {
                 if (old.Digest != r.Fingerprint()) return Reject("ID_CONFLICT", "该编号已用于不同内容。");
@@ -90,6 +90,8 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                 return Task.FromResult(Host.Reply(r, new
                 {
                     actions = InspectionOnly ? InspectionActions : Wire.Actions,
+                    Host.TestPaths,
+                    protocol = Wire.Version,
                     operations = InspectionOnly ? Array.Empty<string>() : new[] { "line", "setLine", "dimAligned" },
                     Wire.MaxOperations,
                     Wire.MaxBytes,

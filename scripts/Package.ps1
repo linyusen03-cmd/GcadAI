@@ -13,7 +13,7 @@ try {
     $artifact = Get-Item -LiteralPath 'src\GcadAI.Plugin\bin\Release\net8.0-windows\GcadAI.Plugin.dll'
     $hash = (Get-FileHash -LiteralPath $artifact.FullName -Algorithm SHA256).Hash
     $version = ([xml](Get-Content 'Directory.Build.props' -Raw)).Project.PropertyGroup.Version
-    $package = Join-Path $Work ('m1-' + $hash.Substring(0, 12).ToLowerInvariant())
+    $package = Join-Path $Work ('m2-' + $hash.Substring(0, 12).ToLowerInvariant())
     [void][IO.Directory]::CreateDirectory($package)
     $dll = Join-Path $package $artifact.Name
     if (-not (Test-Path -LiteralPath $dll)) { [IO.File]::Copy($artifact.FullName, $dll, $false) }
@@ -31,7 +31,8 @@ try {
             fixture = 'sandbox/rack-demo.dwg'
             fixtureSha256 = Get-SandboxDigest (Join-Path $ProjectRoot 'sandbox\rack-demo.dwg')
             offlineReport = "reports/runs/offline-$stamp.txt"
-            scope = 'M1 isolated manual load only'
+            protocol = 2
+            scope = 'M2.1 read-only; write tests require a separate process-bound project fixture'
         } | ConvertTo-Json | Set-Content -LiteralPath $manifest -Encoding utf8NoBOM
     }
     & "$PSScriptRoot\Check-Package.ps1" -Package $package

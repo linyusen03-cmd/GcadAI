@@ -1,0 +1,319 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Gssoft.Gscad.ApplicationServices;
+using Gssoft.Gscad.DatabaseServices;
+using Gssoft.Gscad.Geometry;
+using App = Gssoft.Gscad.ApplicationServices.Core.Application;
+
+[assembly: Gssoft.Gscad.Runtime.ExtensionApplication(typeof(GcadAI.Lab.Entry))]
+
+namespace GcadAI.Lab;
+
+public sealed class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
+{
+    private const string FixtureHash = "7B84A7298D7798465015FD8AEDC5214A056B885D93C7FA2F748FBDAA5706FF54";
+    private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
+    private record Settings(int pid, long startTicks, string token, Dictionary<string, string> drawings);
+    private string folder = "";
+    private byte[] key = [];
+    private readonly Dictionary<string, string> fixtures = new();
+    private readonly Dictionary<string, string> hashes = new(Paths);
+    private readonly int thread = Environment.CurrentManagedThreadId;
+    private long nextPoll;
+    private int sequence = 1;
+    private bool running;
+
+    public void Initialize()
+    {
+        try
+        {
+            var assembly = typeof(Entry).Assembly;
+            var root = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "ProjectRoot").Value!;
+            var run = new FileInfo(assembly.Location).Directory!.Parent!;
+            folder = Path.Combine(root, "sandbox", "m2", run.Name, "lab");
+            Check(Regex.IsMatch(run.Name, @"\A[a-zA-Z0-9_-]{1,64}\z") &&
+                  Paths.Equals(assembly.Location, Path.Combine(folder, "GcadAI.Lab.dll")), "LOCATION");
+            Plain(assembly.Location);
+            string config = Path.Combine(folder, "lab.json");
+            Plain(config);
+            Check(new FileInfo(config).Length <= 4096, "CONFIG_SIZE");
+            var options = new JsonSerializerOptions { UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow };
+            var cfg = JsonSerializer.Deserialize<Settings>(File.ReadAllText(config), options)!;
+            using var proc = Process.GetCurrentProcess();
+            Check(cfg.pid == proc.Id && cfg.startTicks == proc.StartTime.ToUniversalTime().Ticks, "PROCESS");
+            Check(Paths.Equals(Environment.ProcessPath, @"C:\浩辰CAD\浩辰CAD 2026\gcad.exe") &&
+                  FileVersionInfo.GetVersionInfo(Environment.ProcessPath!).FileVersion == "26.2.0.1226", "HOST");
+            key = Convert.FromHexString(cfg.token);
+            Check(key.Length == 32 && key.Distinct().Count() >= 16, "TOKEN");
+            Check(cfg.drawings.Count is >= 1 and <= 8, "LIST");
+            foreach (var (alias, relative) in cfg.drawings)
+            {
+                Check(Regex.IsMatch(alias, @"\A[A-Z]\z") &&
+                      Regex.IsMatch(relative, @"\A" + alias + @"/[\p{L}\p{N}_-]{1,64}\.dwg\z"), "PATH");
+                var path = Path.GetFullPath(relative, run.FullName);
+                Plain(Path.GetDirectoryName(path)!);
+                if (alias is "B" or "C") RequireAbsent(path);
+                else
+                {
+                    hashes.Add(path, FixtureHash);
+                    Verify(path);
+                }
+                fixtures.Add(alias, path);
+            }
+            Check(fixtures.ContainsKey("A"), "NO_A");
+            WriteNew("ready.json", new { cfg.pid, cfg.startTicks });
+            App.Idle += Idle;
+        }
+        catch (Exception) { /* Fail closed, no external diagnostics or CAD commands. */ }
+    }
+
+    public void Terminate() => App.Idle -= Idle;
+
+    private static void Check(bool valid, string reason)
+    {
+        if (!valid) throw new InvalidDataException(reason);
+    }
+
+    private static void Plain(string path)
+    {
+        for (string? p = path; p != null; p = Path.GetDirectoryName(p))
+            Check(!File.GetAttributes(p).HasFlag(FileAttributes.ReparsePoint), "REPARSE");
+    }
+
+    private static string Digest(string path)
+    {
+        Plain(path);
+        using var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        Check(file.Length is > 6 and < 4194304, "FIXTURE_SIZE");
+        return Convert.ToHexString(SHA256.HashData(file));
+    }
+
+    private void Verify(string path) =>
+        Check(hashes.TryGetValue(path, out var hash) && Digest(path) == hash, "FIXTURE");
+
+    private static void RequireAbsent(string path)
+    {
+        Plain(Path.GetDirectoryName(path)!);
+        Check(!Path.Exists(path) && !Path.Exists(path + ".sha256"), "EXISTS");
+    }
+
+    private static (string layer, Point3d start, Point3d end) Marker(string alias)
+    {
+        Check(alias is "B" or "C", "FIXTURE_TARGET");
+        int x = alias == "B" ? 2000 : 3000;
+        return ("M2_" + alias, new Point3d(x, 0, 0), new Point3d(x, 500, 0));
+    }
+
+    // The sole write transaction belongs to a fresh side database, never a document.
+    private object CreateFixture(string alias, string path)
+    {
+        var (name, start, end) = Marker(alias);
+        RequireAbsent(path);
+        Check(!hashes.ContainsKey(path), "ALREADY_CREATED");
+        var template = fixtures["A"];
+        Verify(template);
+        Plain(folder);
+        var staging = Path.Combine(folder, Guid.NewGuid().ToString("N"));
+        Check(!Path.Exists(staging), "STAGING");
+        Directory.CreateDirectory(staging);
+        Plain(staging);
+        string temp = Path.Combine(staging, "marker.dwg");
+        using (var db = new Database(false, true))
+        {
+            db.ReadDwgFile(template, FileOpenMode.OpenForReadAndAllShare, false, "");
+            db.CloseInput(true);
+            using (var tr = db.TransactionManager.StartTransaction())
+            {
+                var layers = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForWrite);
+                using var layer = new LayerTableRecord { Name = name };
+                var layerId = layers.Add(layer);
+                tr.AddNewlyCreatedDBObject(layer, true);
+                var model = (BlockTableRecord)tr.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db), OpenMode.ForWrite);
+                foreach (ObjectId id in model) Check(id.IsErased, "TEMPLATE_NOT_EMPTY");
+                using var line = new Line(start, end);
+                line.SetDatabaseDefaults(db);
+                line.LayerId = layerId;
+                model.AppendEntity(line);
+                tr.AddNewlyCreatedDBObject(line, true);
+                tr.Commit();
+            }
+            RequireAbsent(temp);
+            db.SaveAs(temp, DwgVersion.AC1032);
+        }
+        var sha256 = Digest(temp);
+        RequireAbsent(path);
+        File.Move(temp, path, overwrite: false);
+        Check(Digest(path) == sha256, "CHANGED");
+        using (var f = File.Open(path + ".sha256", FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            f.Write(Encoding.ASCII.GetBytes(sha256));
+        hashes.Add(path, sha256);
+        return new { path, sha256, layer = name, start = start.ToArray(), end = end.ToArray() };
+    }
+
+    private void WriteNew(string name, object value)
+    {
+        Plain(folder);
+        using var file = File.Open(Path.Combine(folder, name), FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        JsonSerializer.Serialize(file, value);
+    }
+
+    private void Idle(object? sender, EventArgs args)
+    {
+        if (running || thread != Environment.CurrentManagedThreadId || Environment.TickCount64 < nextPoll) return;
+        running = true;
+        nextPoll = Environment.TickCount64 + 150;
+        try
+        {
+            string request = Path.Combine(folder, $"{sequence}.req");
+            if (!File.Exists(request)) return;
+            Plain(request);
+            int id = sequence++;
+            object reply;
+            try
+            {
+                Check(new FileInfo(request).Length <= 256, "SIZE");
+                var fields = File.ReadAllText(request).Split(' ');
+                Check(fields.Length == 5 && fields[0] == id.ToString(), "FORMAT");
+                byte[] body = Encoding.ASCII.GetBytes(string.Join(' ', fields[..4]));
+                Check(CryptographicOperations.FixedTimeEquals(HMACSHA256.HashData(key, body),
+                      Convert.FromHexString(fields[4])), "AUTH");
+                long age = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - long.Parse(fields[1]);
+                Check(age is >= 0 and <= 5000, "EXPIRED");
+                var result = Execute(fields[2], fields[3]);
+                reply = new { id, ok = true, result };
+            }
+            catch (Exception e)
+            {
+                reply = new { id, ok = false, error = e is InvalidDataException ? e.Message : e.GetType().Name };
+            }
+            WriteNew($"{id}.json", reply);
+        }
+        catch (Exception) { App.Idle -= Idle; }
+        finally { running = false; }
+    }
+
+    private static int Sys(string name) => App.GetSystemVariable(name) switch
+    {
+        short s => s,
+        int n => n,
+        _ => throw new InvalidDataException(name)
+    };
+
+    private object Execute(string action, string target)
+    {
+        var docs = App.DocumentManager;
+        Check(docs.IsApplicationContext, "CONTEXT");
+        var active = docs.MdiActiveDocument;
+        var opened = new Dictionary<string, Document>();
+        foreach (Document doc in docs)
+        {
+            string path = doc.Name;
+            var alias = fixtures.SingleOrDefault(pair => Paths.Equals(pair.Value, path)).Key;
+            Check(alias != null && Paths.Equals(path, doc.Database.Filename), "OTHER_DOCUMENT");
+            Verify(path);
+            opened.Add(alias!, doc);
+        }
+        Check(opened.Count == docs.Count &&
+            (active == null ? opened.Count == 0 : active.IsActive && opened.Values.Any(d => ReferenceEquals(d, active))),
+            "TRANSITION");
+        if (active != null)
+            Check(App.IsQuiescent && active.Editor.IsQuiescent && Sys("CMDACTIVE") == 0 &&
+                  string.IsNullOrEmpty(active.CommandInProgress) && App.GetSystemVariable("CMDNAMES") is "",
+                  "BUSY");
+
+        if (action == "status" && target == "-")
+            return new
+            {
+                active = active?.Name,
+                opened = opened.ToDictionary(p => p.Key, p => p.Value.Name),
+                model = active == null ? null : Inspect(active, null)
+            };
+
+        Check(fixtures.ContainsKey(target), "TARGET");
+        var pathToActOn = fixtures[target];
+        switch (action)
+        {
+            case "fixture":
+                Check(active != null && ReferenceEquals(active, opened.GetValueOrDefault("A")), "NEED_A");
+                return CreateFixture(target, pathToActOn);
+            case "open":
+                Check(!opened.ContainsKey(target), "ALREADY_OPEN");
+                Verify(pathToActOn);
+                docs.AppContextOpenDocument(pathToActOn);
+                break;
+            case "activate":
+                Check(opened.ContainsKey(target) && !ReferenceEquals(active, opened[target]), "NOT_INACTIVE");
+                docs.MdiActiveDocument = opened[target];
+                break;
+            case "close":
+                Check(active != null && ReferenceEquals(active, opened.GetValueOrDefault(target)), "NOT_ACTIVE");
+                Inspect(active!, target);
+                Verify(pathToActOn);
+                Check(ReferenceEquals(active, docs.MdiActiveDocument) && active!.IsActive &&
+                      Paths.Equals(active.Name, pathToActOn) && Paths.Equals(active.Database.Filename, pathToActOn) &&
+                      Sys("CMDACTIVE") == 0 && Sys("DBMOD") == 0, "CLOSE_BLOCKED");
+                active!.CloseAndDiscard();
+                break;
+            default: throw new InvalidDataException("ACTION");
+        }
+        return new { action, target, requested = true };
+    }
+
+    private static object Inspect(Document doc, string? closingAlias)
+    {
+        bool closing = closingAlias != null;
+        bool marked = closingAlias is "B" or "C";
+        int dbmod = Sys("DBMOD");
+        Check(!closing || dbmod == 0, "MODIFIED");
+        var db = doc.Database;
+        Check(db.TransactionManager.NumberOfActiveTransactions == 0, "TRANSACTION");
+        var entities = new List<object>();
+        string currentLayer;
+        using (var tr = db.TransactionManager.StartTransaction())
+        {
+            currentLayer = ((LayerTableRecord)tr.GetObject(db.Clayer, OpenMode.ForRead)).Name;
+            var model = (BlockTableRecord)tr.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db), OpenMode.ForRead);
+            foreach (ObjectId id in model)
+            {
+                if (id.IsErased) continue;
+                Check(entities.Count < 128, "LIMIT");
+                var entity = (Entity)tr.GetObject(id, OpenMode.ForRead);
+                if (closing)
+                {
+                    Check(marked && entities.Count == 0, "UNEXPECTED_MODEL");
+                    var (layer, start, end) = Marker(closingAlias!);
+                    Check(entity is Line marker && marker.Layer == layer &&
+                          marker.StartPoint.Equals(start) && marker.EndPoint.Equals(end), "MARKER");
+                }
+                object? feature = entity switch
+                {
+                    Line l => new { start = l.StartPoint.ToArray(), end = l.EndPoint.ToArray() },
+                    Circle c => new { center = c.Center.ToArray(), radius = c.Radius },
+                    AlignedDimension d => new
+                    {
+                        a = d.XLine1Point.ToArray(),
+                        b = d.XLine2Point.ToArray(),
+                        point = d.DimLinePoint.ToArray(),
+                        value = d.Measurement
+                    },
+                    _ => null
+                };
+                entities.Add(new
+                {
+                    handle = entity.Handle.ToString(),
+                    type = entity.GetType().Name,
+                    layer = entity.Layer,
+                    feature
+                });
+            }
+            Check(!marked || entities.Count == 1, "MISSING_MARKER");
+            tr.Commit();
+        }
+        Check(Sys("DBMOD") == dbmod && ReferenceEquals(doc, App.DocumentManager.MdiActiveDocument), "CHANGED");
+        return new { path = db.Filename, readOnly = doc.IsReadOnly, dbmod, currentLayer, count = entities.Count, entities };
+    }
+}

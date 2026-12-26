@@ -14,7 +14,7 @@ internal sealed class Rejection(string code, string message) : Exception(message
     }
 }
 
-internal sealed record Target(string SessionId, string DocumentId, string ExpectedPath, string Space);
+internal sealed record Target(string SessionId, string DocumentId, string ExpectedPath, string Space, long ActivationId);
 internal sealed record Coordinates(string Frame, string Unit, string AngleUnit);
 internal sealed record Operation(
     string Id, string Op, string Layer,
@@ -39,23 +39,32 @@ internal sealed record Response(
     string RequestId, string SessionId, int ProcessId, string? DocumentId, string? ExpectedPath,
     string Action, bool Ok, string Code, string Message, bool? Committed, object? Data = null)
 {
-    public int Version => 1;
+    public long? ActivationId { get; init; }
+    public string? Space { get; init; }
+    public int Version => Wire.Version;
     public string Channel => "dotnet";
     public bool Saved => false;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Receipt { get; init; }
 }
 
-internal sealed record Identity(string SessionId, int ProcessId, string SandboxPath)
+internal sealed record Identity(string SessionId, int ProcessId, string[] TestPaths)
 {
+    public bool AllowsTest(string path) => TestPaths.Contains(path, StringComparer.OrdinalIgnoreCase);
+
     public Response Reply(Request request, object? data = null, bool? committed = false,
         string code = "OK", string message = "") =>
         new(request.RequestId, SessionId, ProcessId, request.Target?.DocumentId,
-            request.Target?.ExpectedPath, request.Action, code == "OK", code, message, committed, data);
+            request.Target?.ExpectedPath, request.Action, code == "OK", code, message, committed, data)
+        {
+            ActivationId = request.Target?.ActivationId,
+            Space = request.Target?.Space
+        };
 }
 
 internal static class Wire
 {
+    public const int Version = 2;
     public const int MaxBytes = 131072;
     public const int MaxOperations = 32;
     public static readonly string[] Actions = ["discover", "status", "documents", "capabilities",
@@ -88,7 +97,7 @@ internal static class Wire
         RejectAmbiguous(root);
         var request = root.Deserialize<Request>(Json)
             ?? throw new Rejection("BAD_REQUEST", "需要请求对象。");
-        Rejection.Require(request.Version == 1, "BAD_VERSION", "仅支持协议 v1。");
+        Rejection.Require(request.Version == Version, "BAD_VERSION", "请使用匹配的 v2 客户端。");
         Rejection.Require(IsId(request.RequestId), "BAD_REQUEST", "无效请求编号。");
         Rejection.Require(Actions.Contains(request.Action), "UNSUPPORTED", "未开放此操作。");
 
@@ -113,8 +122,9 @@ internal static class Wire
         {
             var t = request.Target;
             Rejection.Require(t is not null && IsId(t.SessionId) && IsId(t.DocumentId)
-                && t.ExpectedPath is { Length: > 0 and <= 512 } && t.Space == "model",
-                "BAD_TARGET", "缺少完整的模型空间目标。");
+                && t.ExpectedPath is { Length: > 0 and <= 512 } && Path.IsPathFullyQualified(t.ExpectedPath)
+                && t.ActivationId is > 0 and <= 9007199254740991 && t.Space is "model" or "layout",
+                "BAD_TARGET", "缺少有效的文档标识、激活序号、空间或完整路径。");
         }
         if (fields.Contains("coordinates"))
         {

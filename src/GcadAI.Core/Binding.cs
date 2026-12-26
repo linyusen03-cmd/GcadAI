@@ -6,7 +6,7 @@ namespace GcadAI.Core;
 internal sealed record DrawingState(
     string SessionId, string DocumentId, string FullName, bool IsNamed, bool IsActive,
     bool IsReadOnly, bool IsModelSpace, int DocumentCount, int CmdActive, string Command,
-    int UndoCtl, string Unit, long Revision);
+    int UndoCtl, string Unit, long Revision, long ActivationId);
 
 internal static class Binding
 {
@@ -20,10 +20,12 @@ internal static class Binding
     {
         var t = request.Target!;
         Rejection.Require(t.SessionId == host.SessionId && state.SessionId == host.SessionId
-            && t.DocumentId == state.DocumentId && state.IsNamed && state.IsActive && state.DocumentCount == 1
-            && string.Equals(host.SandboxPath, t.ExpectedPath, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(host.SandboxPath, state.FullName, StringComparison.OrdinalIgnoreCase),
-            "WRONG_DOCUMENT", "仅允许当前进程中唯一的专用测试图，切图后须重新绑定。");
+            && t.DocumentId == state.DocumentId && state.IsNamed && state.IsActive && state.DocumentCount > 0
+            && string.Equals(t.ExpectedPath, state.FullName, StringComparison.OrdinalIgnoreCase),
+            "WRONG_DOCUMENT", "会话、活动文档或完整路径不符，拒绝转移请求。");
+        Rejection.Require(state.ActivationId > 0 && t.ActivationId == state.ActivationId,
+            "STALE_ACTIVATION", "图纸曾失活或改名，请重新读取目标。");
+        Rejection.Require(host.AllowsTest(state.FullName), "INSPECTION_ONLY", "该文档不在专用测试范围内。");
         Rejection.Require(state.IsModelSpace && t.Space == "model", "WRONG_SPACE", "M1 仅支持模型空间。");
         bool idle = state.CmdActive == 0 && string.IsNullOrEmpty(state.Command);
         bool executing = ownCommand.Length > 0 && state.CmdActive is 0 or 1
@@ -45,6 +47,8 @@ internal sealed class Plans(TimeProvider clock)
 {
     private sealed record Ticket(string Id, string Digest, string RequestId, long Revision, long Created);
     private Ticket? _current;
+
+    public void Clear() => _current = null;
 
     public string Issue(Request request, long revision)
     {

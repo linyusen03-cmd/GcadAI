@@ -49,13 +49,13 @@ class Endpoint:
         if not isinstance(self.pid, int) or self.pid <= 0 or not re.fullmatch(r"[0-9a-f]{32}", self.session_id):
             raise ValueError("无效的管道标识。")
         prefix = "GcadAITest" if self.test else "GcadAI"
-        return f"{_PIPE_ROOT}{prefix}.v1.{_session(os.getpid())}.{self.pid}.{self.session_id}"
+        return f"{_PIPE_ROOT}{prefix}.v2.{_session(os.getpid())}.{self.pid}.{self.session_id}"
 
 
 def endpoints(*, test=False):
     """List matching pipe names for this Windows session. No CAD process enumeration."""
     prefix = "GcadAITest" if test else "GcadAI"
-    pattern = re.compile(rf"{prefix}\.v1\.{_session(os.getpid())}\.([1-9][0-9]*)\.([0-9a-f]{{32}})")
+    pattern = re.compile(rf"{prefix}\.v2\.{_session(os.getpid())}\.([1-9][0-9]*)\.([0-9a-f]{{32}})")
     return [
         Endpoint(int(m[1]), m[2], test)
         for name in sorted(os.listdir(_PIPE_ROOT))

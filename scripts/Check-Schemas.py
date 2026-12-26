@@ -13,8 +13,8 @@ def load(path):
 
 
 def main():
-    request = load(ROOT / "schemas" / "request-v1.schema.json")
-    response = load(ROOT / "schemas" / "response-v1.schema.json")
+    request = load(ROOT / "schemas" / "request-v2.schema.json")
+    response = load(ROOT / "schemas" / "response-v2.schema.json")
     Draft202012Validator.check_schema(request)
     Draft202012Validator.check_schema(response)
     validator = Draft202012Validator(request)
@@ -22,9 +22,9 @@ def main():
         validator.validate(load(example))
         print("PASS", example.name)
     for body in (
-        {"version": 1, "requestId": "bad", "action": "save"},
-        {"version": 1, "requestId": "bad", "action": "status", "operations": []},
-        {"version": 1, "requestId": "bad", "action": "apply"},
+        {"version": 2, "requestId": "bad", "action": "save"},
+        {"version": 2, "requestId": "bad", "action": "status", "operations": []},
+        {"version": 2, "requestId": "bad", "action": "apply"},
     ):
         if validator.is_valid(body):
             raise AssertionError(body)

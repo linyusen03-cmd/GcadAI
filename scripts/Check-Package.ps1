@@ -4,15 +4,16 @@ param([Parameter(Mandatory)][string]$Package)
 . "$PSScriptRoot\Environment.ps1"
 
 $dir = Get-Item -LiteralPath $Package
-if ($dir.Parent.FullName -ne $Work -or $dir.Name -notmatch '^m1-[a-f0-9]{12}$') {
-    throw '请选择本项目 artifacts 目录中的 M1 测试包。'
+if ($dir.Parent.FullName -ne $Work -or $dir.Name -notmatch '^m[12]-[a-f0-9]{12}$') {
+    throw '请选择本项目 artifacts 目录中的 M1 或 M2 测试包。'
 }
 $meta = Get-Content -LiteralPath (Join-Path $dir.FullName 'manifest.json') -Raw | ConvertFrom-Json
 $binary = Join-Path $dir.FullName 'GcadAI.Plugin.dll'
 $dwg = Join-Path $ProjectRoot 'sandbox\rack-demo.dwg'
 $hash = (Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash
 $fixture = Get-SandboxDigest $dwg
-if ($hash -ne $meta.sha256 -or $dir.Name -ne ('m1-' + $hash.Substring(0, 12)) -or
+$prefix = if ($meta.protocol -eq 2) { 'm2-' } else { 'm1-' }
+if ($hash -ne $meta.sha256 -or $dir.Name -ne ($prefix + $hash.Substring(0, 12)) -or
     (Get-Item -LiteralPath $binary).VersionInfo.ProductVersion -ne $meta.informationalVersion -or
     $meta.binary -ne 'GcadAI.Plugin.dll' -or $fixture -ne $meta.fixtureSha256 -or
     @(Get-ChildItem -LiteralPath $dir.FullName -File -Filter '*.dll').Count -ne 1) {
@@ -30,5 +31,5 @@ foreach ($prop in $pin.sha256.PSObject.Properties) {
     Plugin = $binary
     SHA256 = $hash
     TestDrawing = $dwg
-    Status = '文件核对通过。仍须用户手动加载和实测。'
+    Status = '文件核对通过。实际加载版本、行为和权限须另行核验。'
 } | Format-List

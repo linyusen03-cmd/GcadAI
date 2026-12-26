@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using GcadAI.Core;
 using GcadAI.Protocol;
 using Gssoft.Gscad.ApplicationServices;
@@ -9,73 +8,131 @@ using App = Gssoft.Gscad.ApplicationServices.Core.Application;
 
 namespace GcadAI.GstarCAD;
 
-/// <summary>Only these callbacks, all on the host thread, touch the active drawing.</summary>
-internal sealed class CadDispatcher(Broker broker, string root, Action<string, object> log, string? inspectionPath = null)
+/// <summary>Only host-thread callbacks touch the application, documents and databases.</summary>
+internal sealed partial class CadDispatcher
 {
-    public const string ApplyCommand = "GCADAIM1APPLY";
-    public const string UndoCommand = "GCADAIM1UNDO";
-    public const string InputCommand = "GCADAIM1INPUT";
-    public const string PreviewCommand = "GCADAIM1PREVIEW";
-    private const string TemplateHash = "7B84A7298D7798465015FD8AEDC5214A056B885D93C7FA2F748FBDAA5706FF54";
+    public const string ApplyCommand = "GCADAIM2APPLY";
+    public const string UndoCommand = "GCADAIM2UNDO";
+    public const string InputCommand = "GCADAIM2INPUT";
+    public const string PreviewCommand = "GCADAIM2PREVIEW";
     private readonly int _thread = Environment.CurrentManagedThreadId;
     private readonly Plans _plans = new(TimeProvider.System);
     private readonly UndoGuard _undo = new();
-    private Document? _watched;
-    private string _documentId = "";
-    private long _revision;
-    private bool _inside;
     private readonly CommandSlot _slot = new();
+    private readonly DocumentRegistry<Document> _documents;
+    private readonly Broker broker;
+    private readonly string root;
+    private readonly Action<string, object> log;
+    private readonly FixtureScope? _fixtures;
+    private readonly string? _justOne;
+    private Document? _bound;
+    private Document? _watched;
+    private DocumentRegistry<Document>.Entry? _watchState;
+    private bool _inside;
+    private bool _eventFailure;
+    private long Revision => _watchState?.Revision ?? 0;
+
+    public CadDispatcher(Broker broker, string root, Action<string, object> log, FixtureScope? fixtures, string? scope)
+    {
+        this.broker = broker;
+        this.root = root;
+        this.log = log;
+        _fixtures = fixtures;
+        _justOne = scope;
+        _documents = new DocumentRegistry<Document>(Invalidate);
+    }
 
     public void Attach()
     {
-        if (broker.InspectionOnly)
+        var docs = App.DocumentManager;
+        if (_justOne != null)
         {
-            var doc = App.DocumentManager.MdiActiveDocument;
-            Rejection.Require(doc != null && inspectionPath != null && IsTarget(doc, inspectionPath),
-                "WRONG_DOCUMENT", "只读绑定期间活动图纸发生变化。");
-            _watched = doc;
-            _documentId = Guid.NewGuid().ToString("N");
+            _bound = docs.MdiActiveDocument;
+            Rejection.Require(_bound != null && IsTarget(_bound, _justOne), "WRONG_DOCUMENT", "单图绑定失败。");
+            _documents.Observe(_bound!, _justOne);
         }
-        App.DocumentManager.DocumentToBeDeactivated += Invalidate;
-        App.DocumentManager.DocumentToBeDestroyed += Invalidate;
+        if (_fixtures != null)
+        {
+            var doc = docs.MdiActiveDocument;
+            Rejection.Require(doc != null && docs.Count == 1 && IsTarget(doc, _fixtures.First),
+                "WRONG_FIXTURE", "测试会话必须由唯一指定的 A 图启动。");
+        }
+        docs.DocumentCreated += OnCreated;
+        docs.DocumentToBeDeactivated += OnLeaving;
+        docs.DocumentActivated += OnActivated;
+        docs.DocumentBecameCurrent += OnActivated;
+        docs.DocumentToBeDestroyed += OnClosing;
         App.Idle += OnIdle;
     }
 
     public void Detach()
     {
         App.Idle -= OnIdle;
-        App.DocumentManager.DocumentToBeDeactivated -= Invalidate;
-        App.DocumentManager.DocumentToBeDestroyed -= Invalidate;
-        Unwatch();
+        var docs = App.DocumentManager;
+        docs.DocumentCreated -= OnCreated;
+        docs.DocumentToBeDeactivated -= OnLeaving;
+        docs.DocumentActivated -= OnActivated;
+        docs.DocumentBecameCurrent -= OnActivated;
+        docs.DocumentToBeDestroyed -= OnClosing;
+        Invalidate();
     }
 
-    private void Invalidate(object sender, DocumentCollectionEventArgs e)
+    private void Transition(DocumentCollectionEventArgs args, Action<Document> change)
     {
-        if (!ReferenceEquals(e.Document, _watched)) return;
+        try
+        {
+            if (args.Document != null) change(args.Document);
+        }
+        catch (Exception e)
+        {
+            // Never let event errors escape the plugin or allow uncertain state to authorize a write.
+            _eventFailure = true;
+            Invalidate();
+            LogError(e);
+        }
+    }
+
+    private void OnCreated(object sender, DocumentCollectionEventArgs e) =>
+        Transition(e, d => _documents.Open(d));
+    private void OnActivated(object sender, DocumentCollectionEventArgs e) =>
+        Transition(e, _documents.Activate);
+    private void OnLeaving(object sender, DocumentCollectionEventArgs e) =>
+        Transition(e, _documents.Leave);
+    private void OnClosing(object sender, DocumentCollectionEventArgs e) =>
+        Transition(e, _documents.Close);
+
+    private void Invalidate()
+    {
+        _bound = null;
         _slot.Invalidate();
-        try { Unwatch(); }
-        catch (Exception error) { LogError(error); }
-    }
-
-    private void Unwatch()
-    {
+        _plans.Clear();
         _undo.Clear();
-        var old = _watched;
+        var prior = _watched;
         _watched = null;
-        _documentId = "";
-        if (old == null || broker.InspectionOnly) return;
-        old.CommandWillStart -= CommandStarting;
-        var db = old.Database;
-        db.ObjectAppended -= Changed;
-        db.ObjectModified -= Changed;
-        db.ObjectErased -= Erased;
-        db.ObjectReappended -= Changed;
-        db.ObjectUnappended -= Changed;
+        _watchState = null;
+        if (prior == null) return;
+        try
+        {
+            prior.CommandWillStart -= CommandStarting;
+            var db = prior.Database;
+            db.ObjectAppended -= Changed;
+            db.ObjectModified -= Changed;
+            db.ObjectErased -= Erased;
+            db.ObjectReappended -= Changed;
+            db.ObjectUnappended -= Changed;
+        }
+        catch (Exception e) { _eventFailure = true; LogError(e); }
     }
 
-    // Conservative invalidation counter only. No event payload is represented as a committed delta.
-    private void Changed(object sender, ObjectEventArgs e) => _revision++;
-    private void Erased(object sender, ObjectErasedEventArgs e) => _revision++;
+    private void Changed(object sender, ObjectEventArgs e)
+    {
+        if (_watchState != null) _watchState.Revision++;
+    }
+
+    private void Erased(object sender, ObjectErasedEventArgs e)
+    {
+        if (_watchState != null) _watchState.Revision++;
+    }
 
     private void CommandStarting(object sender, CommandEventArgs e)
     {
@@ -88,20 +145,27 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
         catch (Exception error) { _undo.Clear(); LogError(error); }
     }
 
-    private void Watch(Document doc)
+    private void Watch(Document doc, DocumentRegistry<Document>.Entry entry)
     {
         if (ReferenceEquals(_watched, doc)) return;
-        Unwatch();
         var db = doc.Database;
         _watched = doc;
-        doc.CommandWillStart += CommandStarting;
-        db.ObjectAppended += Changed;
-        db.ObjectModified += Changed;
-        db.ObjectErased += Erased;
-        db.ObjectReappended += Changed;
-        db.ObjectUnappended += Changed;
-        _documentId = Guid.NewGuid().ToString("N");
-        _revision = 0;
+        _watchState = entry;
+        try
+        {
+            doc.CommandWillStart += CommandStarting;
+            db.ObjectAppended += Changed;
+            db.ObjectModified += Changed;
+            db.ObjectErased += Erased;
+            db.ObjectReappended += Changed;
+            db.ObjectUnappended += Changed;
+        }
+        catch
+        {
+            _eventFailure = true;
+            Invalidate();
+            throw;
+        }
     }
 
     private static int Sys(string name)
@@ -112,86 +176,71 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
         return Convert.ToInt32(value);
     }
 
-    // GstarCAD 26.2.0.1226 exposes Document.IsNamedDrawing but throws NotImplementedException.
-    // Check the active drawing's native variable and two independent full paths instead.
+    // Document.IsNamedDrawing throws in 26.2.0.1226.
     private static bool IsTarget(Document doc, string path) =>
         Binding.MatchesNamedDrawing(App.GetSystemVariable("DWGTITLED"), doc.Name, doc.Database.Filename, path);
 
     private DrawingState State(Document doc)
     {
+        var entry = _documents.Observe(doc, doc.Name);
         var db = doc.Database;
-        return new DrawingState(broker.Host.SessionId, _documentId, doc.Name, IsTarget(doc, broker.Host.SandboxPath),
-            doc.IsActive && ReferenceEquals(_watched, doc) && ReferenceEquals(App.DocumentManager.MdiActiveDocument, doc),
+        return new DrawingState(broker.Host.SessionId, entry.Id, doc.Name, IsTarget(doc, doc.Name),
+            doc.IsActive && _documents.IsActive(doc) && ReferenceEquals(App.DocumentManager.MdiActiveDocument, doc),
             doc.IsReadOnly, db.TileMode && db.CurrentSpaceId == SymbolUtilityServices.GetBlockModelSpaceId(db),
             App.DocumentManager.Count, Sys("CMDACTIVE"), doc.CommandInProgress ?? "", Sys("UNDOCTL"),
             db.Insunits switch { UnitsValue.Millimeters => "mm", UnitsValue.Meters => "m", _ => "unknown" },
-            _revision);
+            entry.Revision, entry.Activation);
     }
 
-    private object InspectStatus(bool includeLayers)
-    {
-        var docs = App.DocumentManager;
-        var doc = docs.MdiActiveDocument ?? throw new Rejection("NO_DOCUMENT", "没有活动文档。");
-        void CheckDocument() => Rejection.Require(ReferenceEquals(_watched, doc)
-            && ReferenceEquals(docs.MdiActiveDocument, doc) && doc.IsActive
-            && inspectionPath != null && IsTarget(doc, inspectionPath),
-            "WRONG_DOCUMENT", "原只读接入已失效，禁止自动切换目标。");
-        CheckDocument();
-        int cmdActive = Sys("CMDACTIVE");
-        int dbmod = Sys("DBMOD");
-        string command = doc.CommandInProgress ?? "";
-        object? summary = null;
-        if (includeLayers)
-        {
-            Rejection.Require(cmdActive == 0 && command.Length == 0 && App.IsQuiescent
-                && doc.Editor.IsQuiescent && App.GetSystemVariable("CMDNAMES") is string { Length: 0 },
-                "CAD_BUSY", "请等待 CAD 空闲后再读取图层。");
-            summary = Drawing.LayerSummary(doc.Database);
-            CheckDocument();
-            Rejection.Require(Sys("DBMOD") == dbmod && Sys("CMDACTIVE") == 0,
-                "STALE_DOCUMENT", "读取期间图纸状态发生变化，请重新核对。");
-        }
-        int insunits = Sys("INSUNITS");
-        return new
-        {
-            inspectionOnly = true,
-            documents = new[] { new { path = doc.Name, active = true, readOnly = doc.IsReadOnly } },
-            activeDatabasePath = doc.Database.Filename,
-            active = new
-            {
-                target = new Target(broker.Host.SessionId, _documentId, doc.Name, doc.Database.TileMode ? "model" : "layout"),
-                isActive = true,
-                documentCount = docs.Count,
-                isReadOnly = doc.IsReadOnly,
-                cmdActive,
-                command,
-                dbmod,
-                insunits,
-                unit = insunits switch { 4 => "mm", 6 => "m", _ => "unknown" },
-                layout = App.GetSystemVariable("CTAB")
-            },
-            summary,
-            hostVersion = "26.2.0.1226",
-            pluginVersion = Plugin.Extension.Version
-        };
-    }
-
-    private object Status()
+    private object Status(bool withLayers)
     {
         var docs = App.DocumentManager;
         var doc = docs.MdiActiveDocument;
-        var documents = new List<object>();
-        foreach (Document item in docs)
-            documents.Add(new { path = item.Name, active = ReferenceEquals(item, doc), readOnly = item.IsReadOnly });
-        object? active = null;
-        if (doc != null && IsTarget(doc, broker.Host.SandboxPath))
+        var all = new List<Document>();
+        foreach (Document item in docs) all.Add(item);
+        _documents.Reconcile(all, doc);
+        if (_justOne != null)
         {
-            Watch(doc);
+            Rejection.Require(doc != null && ReferenceEquals(_bound, doc) && IsTarget(doc, _justOne),
+                "WRONG_DOCUMENT", "单图只读授权已失效。");
+            all.RemoveAll(item => !ReferenceEquals(item, doc));
+        }
+        var documents = all.Select(item => new
+        {
+            path = item.Name,
+            documentId = _documents.Open(item).Id,
+            active = ReferenceEquals(item, doc),
+            named = Path.IsPathFullyQualified(item.Name) && string.Equals(item.Name, item.Database.Filename, StringComparison.OrdinalIgnoreCase),
+            readOnly = item.IsReadOnly
+        }).ToArray();
+        object? active = null, summary = null;
+        if (doc != null)
+        {
+            Rejection.Require(all.Count(item => ReferenceEquals(item, doc)) == 1,
+                "STALE_DOCUMENT", "活动图与文档清单不一致。");
             var state = State(doc);
+            var dbmod = Sys("DBMOD");
+            bool quiescent = App.IsQuiescent;
+            bool editorQuiescent = doc.Editor.IsQuiescent;
+            object cmdNames = App.GetSystemVariable("CMDNAMES");
+            bool idle = state.IsActive && state.CmdActive == 0 && state.Command == "" && quiescent
+                && editorQuiescent && cmdNames is string { Length: 0 };
+            if (withLayers && idle && state.IsNamed)
+            {
+                if (_fixtures != null && broker.Host.AllowsTest(state.FullName))
+                    Watch(doc, _documents.Open(doc));
+                summary = Drawing.LayerSummary(doc.Database);
+                Rejection.Require(ReferenceEquals(docs.MdiActiveDocument, doc) && _documents.IsActive(doc)
+                    && _documents.Open(doc).Activation == state.ActivationId && IsTarget(doc, state.FullName)
+                    && Sys("DBMOD") == dbmod && Sys("CMDACTIVE") == 0 && _documents.Open(doc).Revision == state.Revision,
+                    "STALE_DOCUMENT", "读取期间目标或图纸状态发生变化。");
+            }
+            bool recording = doc.Database.UndoRecording;
             active = new
             {
                 target = new Target(state.SessionId, state.DocumentId, state.FullName,
-                    state.IsModelSpace ? "model" : "layout"),
+                    state.IsModelSpace ? "model" : "layout", state.ActivationId),
+                named = state.IsNamed,
                 state.Revision,
                 state.IsReadOnly,
                 state.CmdActive,
@@ -200,15 +249,19 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
                 state.Unit,
                 state.DocumentCount,
                 state.IsActive,
-                dbmod = Sys("DBMOD"),
+                dbmod,
                 insunits = Sys("INSUNITS"),
                 layout = App.GetSystemVariable("CTAB"),
                 ucs = doc.Editor.CurrentUserCoordinateSystem.ToArray(),
-                quiescent = App.IsQuiescent,
-                editorQuiescent = doc.Editor.IsQuiescent,
-                undoRecording = doc.Database.UndoRecording,
-                cmdNames = App.GetSystemVariable("CMDNAMES"),
-                backgroundPlot = App.GetSystemVariable("BACKGROUNDPLOT")
+                quiescent,
+                editorQuiescent,
+                undoRecording = recording,
+                cmdNames,
+                backgroundPlot = App.GetSystemVariable("BACKGROUNDPLOT"),
+                writeEnabled = idle && !_eventFailure && !broker.Blocked && broker.PendingWriteId == null
+                    && !_slot.IsStalled && state.IsNamed && !state.IsReadOnly && state.IsModelSpace && recording
+                    && (state.UndoCtl & 11) == 1 && broker.Host.AllowsTest(state.FullName)
+                    && _fixtures != null && all.All(d => broker.Host.AllowsTest(d.Name))
             };
         }
         return new
@@ -217,25 +270,17 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
             active,
             activeDatabasePath = doc?.Database.Filename,
             dwgTitled = doc == null ? null : App.GetSystemVariable("DWGTITLED"),
-            broker.Host.SandboxPath,
-            broker.Blocked,
+            summary,
+            broker.InspectionOnly,
+            sandboxOnly = _fixtures != null,
+            documentSequence = _documents.Sequence,
+            blocked = broker.Blocked || _eventFailure,
             broker.PendingWriteId,
-            undoableRequestId = _undo.Candidate(_revision),
+            undoableRequestId = _undo.Candidate(Revision),
             dispatchStalled = _slot.IsStalled,
             hostVersion = "26.2.0.1226",
             pluginVersion = Plugin.Extension.Version
         };
-    }
-
-    private static void CheckFixture(string path)
-    {
-        var file = new FileInfo(path);
-        Rejection.Require(file.Exists && file.Length == 41161 && !file.Attributes.HasFlag(FileAttributes.ReparsePoint)
-            && !file.Directory!.Attributes.HasFlag(FileAttributes.ReparsePoint), "WRONG_FIXTURE",
-            "测试图缺失或不再是原始公制模板副本。");
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        Rejection.Require(Convert.ToHexString(SHA256.HashData(stream)) == TemplateHash,
-            "WRONG_FIXTURE", "测试图磁盘内容与初始副本不同。");
     }
 
     private (Document Document, DrawingState State) Check(Job job, string command = "")
@@ -243,7 +288,11 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
         Rejection.Require(Environment.CurrentManagedThreadId == _thread, "WRONG_THREAD", "拒绝在非宿主线程运行。");
         var doc = App.DocumentManager.MdiActiveDocument
             ?? throw new Rejection("NO_DOCUMENT", "没有活动图。");
-        Rejection.Require(ReferenceEquals(_watched, doc), "WRONG_DOCUMENT", "活动图已变化，请重新绑定。");
+        Rejection.Require(!_eventFailure, "WRITE_BLOCKED", "文档事件状态异常。");
+        Rejection.Require(_fixtures != null && ReferenceEquals(_watched, doc)
+            && _documents.IsActive(doc), "WRONG_DOCUMENT", "活动图已变化，请重新绑定。");
+        foreach (Document item in App.DocumentManager)
+            Rejection.Require(broker.Host.AllowsTest(item.Name), "WRONG_FIXTURE", "测试进程包含未授权文档。");
         var state = State(doc);
         if (command.Length > 0)
             log("context", new
@@ -265,14 +314,14 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
             Rejection.Require(!App.DocumentManager.IsApplicationContext && doc.LockMode(true) is
                 DocumentLockMode.Write or DocumentLockMode.ExclusiveWrite or DocumentLockMode.AutoWrite
                 or DocumentLockMode.ProtectedAutoWrite, "NO_LOCK", "当前命令无已确认的文档写锁。");
-        if (job.Request.Action is not ("query" or "verify")) CheckFixture(state.FullName);
+        _fixtures!.Check(state.FullName);
         return (doc, state);
     }
 
     private void OnIdle(object? sender, EventArgs e)
     {
         if (_inside) return;
-        _undo.OnIdle(_revision);
+        _undo.OnIdle(Revision);
         if (broker.Pending is not { } job) return;
         if (_slot.IsWaiting(job)) return;
         _inside = true;
@@ -280,11 +329,6 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
         {
             if (Environment.CurrentManagedThreadId != _thread)
                 throw new Rejection("WRONG_THREAD", "Idle 与 NETLOAD 不在同一线程。");
-            if (broker.InspectionOnly)
-            {
-                job.Run(j => InspectStatus(j.Request.Action == "status"), LogError);
-                return;
-            }
             string? command = job.Request.Action switch
             {
                 "apply" => ApplyCommand,
@@ -318,15 +362,15 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
 
     private object Read(Job job)
     {
-        if (job.Request.Action is "status" or "discover" or "documents") return Status();
+        if (job.Request.Action is "status" or "discover" or "documents") return Status(job.Request.Action == "status");
         var (doc, state) = Check(job);
         if (job.Request.Action == "validate")
         {
             int count = Drawing.Validate(doc.Database, job.Request);
             return new
             {
-                validationId = _plans.Issue(job.Request, _revision),
-                revision = _revision,
+                validationId = _plans.Issue(job.Request, Revision),
+                revision = Revision,
                 modelCount = count,
                 operationCount = job.Request.Operations!.Length
             };
@@ -356,7 +400,7 @@ internal sealed class CadDispatcher(Broker broker, string root, Action<string, o
                     Rejection.Require(doc.Database.TransactionManager.NumberOfActiveTransactions == 0,
                         "OUTER_TRANSACTION", "禁止在活动事务内执行 U。");
                     var drawing = new Drawing(doc.Database);
-                    return _undo.Execute(j, () => _revision, drawing.Read, () => Check(j, name), () =>
+                    return _undo.Execute(j, () => Revision, drawing.Read, () => Check(j, name), () =>
                     {
                         doc.Editor.Command("_.U");
                         Rejection.Require(ReferenceEquals(_watched, doc)

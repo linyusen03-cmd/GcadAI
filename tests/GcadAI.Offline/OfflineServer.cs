@@ -9,13 +9,13 @@ internal static class OfflineServer
     public static async Task RunAsync()
     {
         string path = Path.GetFullPath("sandbox/rack-demo.dwg");
-        var host = new Identity(Guid.NewGuid().ToString("N"), Environment.ProcessId, path);
+        var host = new Identity(Guid.NewGuid().ToString("N"), Environment.ProcessId, [path]);
         var broker = new Broker(host);
         var plans = new Plans(TimeProvider.System);
         var drawing = new MemoryDrawing();
         var undo = new UndoGuard();
         Snapshot? baseline = null;
-        var target = new Target(host.SessionId, "offline-doc", path, "model");
+        var target = new Target(host.SessionId, "offline-doc", path, "model", 1);
         var server = new PipeServer(broker, (name, data) =>
         {
             if (name == "pipe_error") Console.Error.WriteLine(data);
@@ -34,11 +34,29 @@ internal static class OfflineServer
                         return new
                         {
                             fixture = "fake",
+                            documents = new[] { new { path, active = true, readOnly = false, documentId = target.DocumentId, named = true } },
+                            activeDatabasePath = path,
+                            sandboxOnly = true,
+                            inspectionOnly = false,
+                            dwgTitled = 1,
+                            summary = new { currentLayer = "0", currentLocked = false, layerCount = 1, sample = new[] { "0" } },
+                            broker.Blocked,
+                            broker.PendingWriteId,
+                            undoableRequestId = undo.Candidate(drawing.Revision),
+                            dispatchStalled = false,
                             active = new
                             {
                                 target,
                                 documentCount = 1,
                                 isActive = true,
+                                named = true,
+                                writeEnabled = true,
+                                command = "",
+                                layout = "Model",
+                                quiescent = true,
+                                editorQuiescent = true,
+                                cmdNames = "",
+                                insunits = 4,
                                 cmdActive = 0,
                                 isReadOnly = false,
                                 unit = "mm",
@@ -48,7 +66,7 @@ internal static class OfflineServer
                             commits = drawing.Commits
                         };
                     Binding.Check(host, r, new(host.SessionId, target.DocumentId, path, true, true,
-                        false, true, 1, 0, "", 5, "mm", drawing.Revision));
+                        false, true, 1, 0, "", 5, "mm", drawing.Revision, target.ActivationId));
                     switch (r.Action)
                     {
                         case "query":

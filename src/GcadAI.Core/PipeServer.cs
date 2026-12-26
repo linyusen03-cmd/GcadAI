@@ -23,14 +23,16 @@ internal sealed class PipeServer
     public string Name { get; }
     public Task Completion => Task.WhenAll(_workers);
 
-    public PipeServer(Broker broker, Action<string, object> log, bool test = false)
+    private readonly Action? _wake;
+    public PipeServer(Broker broker, Action<string, object> log, bool test = false, Action? wake = null)
     {
         _broker = broker;
         _log = log;
+        _wake = wake;
         using var process = Process.GetCurrentProcess();
         _windowsSession = process.SessionId;
         string prefix = test ? "GcadAITest" : "GcadAI";
-        Name = $"{prefix}.v1.{_windowsSession}.{process.Id}.{broker.Host.SessionId}";
+        Name = $"{prefix}.v{Wire.Version}.{_windowsSession}.{process.Id}.{broker.Host.SessionId}";
         _workers = Enumerable.Range(0, Instances).Select(_ => Task.Run(ListenAsync)).ToArray();
     }
 
@@ -105,7 +107,7 @@ internal sealed class PipeServer
 
     private async Task<byte[]> DispatchAsync(byte[] body, CancellationToken stop)
     {
-        var request = new Request(1, "", "");
+        var request = new Request(Wire.Version, "", "");
         Response reply;
         try
         {
@@ -115,7 +117,7 @@ internal sealed class PipeServer
                 && root.TryGetProperty("requestId", out var id) && id.ValueKind == JsonValueKind.String
                 && Wire.IsId(id.GetString()) && root.TryGetProperty("action", out var action)
                 && action.ValueKind == JsonValueKind.String && Wire.IsId(action.GetString()))
-                request = new(1, id.GetString()!, action.GetString()!);
+                request = new(Wire.Version, id.GetString()!, action.GetString()!);
             request = Wire.Parse(root);
         }
         catch (Exception error) when (error is Rejection or JsonException or InvalidOperationException)
@@ -127,7 +129,17 @@ internal sealed class PipeServer
         }
         var elapsed = Stopwatch.StartNew();
         if (request.Retain) _log("received", new { request.RequestId, request.Action, request.Target });
-        reply = await _broker.Submit(request).WaitAsync(stop).ConfigureAwait(false);
+        var pending = _broker.Submit(request);
+        // A single bounded wake-up path for queued work. No host objects or command input.
+        if (_wake != null)
+        {
+            for (int n = 0; n < 125 && !pending.IsCompleted && _broker.Pending != null && !stop.IsCancellationRequested; n++)
+            {
+                _wake();
+                await Task.WhenAny(pending, Task.Delay(40, stop)).ConfigureAwait(false);
+            }
+        }
+        reply = await pending.WaitAsync(stop).ConfigureAwait(false);
         _log("response", new
         {
             reply.RequestId,

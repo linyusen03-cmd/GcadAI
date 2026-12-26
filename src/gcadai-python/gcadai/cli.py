@@ -18,15 +18,23 @@ def _unique(pairs):
     return result
 
 
+def current_result(client, path=None):
+    data = client.current(path)
+    return {"ok": True, "verified": True, "version": 2, "channel": "dotnet",
+            "processId": client.endpoint.pid, "sessionId": client.endpoint.session_id, "data": data}
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    p = argparse.ArgumentParser(prog="gcadai", description="浩辰 CAD 2026 本机测试客户端")
-    p.add_argument("--pid", type=int, help="目标测试进程 PID")
+    p = argparse.ArgumentParser(prog="gcadai", description="浩辰 CAD 2026 本机协议 v2 客户端")
+    p.add_argument("--pid", type=int, help="目标进程 PID")
     p.add_argument("--session", help="目标插件会话标识")
     p.add_argument("--timeout", type=float, default=12, help="单次超时秒数")
     subs = p.add_subparsers(dest="action", required=True)
     for name in ("discover", "capabilities", "status", "documents"):
         subs.add_parser(name)
+    current = subs.add_parser("current", help="只读核实当前图及图层")
+    current.add_argument("--path", help="预期的完整 DWG 路径")
     subs.add_parser("send").add_argument("file", type=Path)
     for name in ("request_status", "cancel"):
         subs.add_parser(name).add_argument("reference_id")
@@ -42,13 +50,19 @@ def main():
     args = p.parse_args()
     try:
         if args.action == "discover":
-            found = discover(args.timeout)
-            output = {"ok": bool(found) and all(r["ok"] for r in found), "instances": found}
+            found = discover(args.timeout, pid=args.pid, session_id=args.session)
+            output = {"ok": any(r["ok"] for r in found), "instances": found,
+                      "failed": sum(not r["ok"] for r in found)}
+            if not found:
+                output.update(code="NO_ENDPOINT", message="未发现匹配的 v2 端点，请核对插件版本和加载状态。")
         else:
             with Client.connect(pid=args.pid, session_id=args.session, timeout=args.timeout) as client:
                 extra = {}
-                if args.action == "send":
+                if args.action == "current":
+                    output = current_result(client, args.path)
+                elif args.action == "send":
                     req = json.loads(args.file.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique)
+                    output = client.send(req)
                 else:
                     if args.action in ("cancel", "request_status"):
                         if not args.session:
@@ -63,7 +77,7 @@ def main():
                         if args.action == "undo":
                             extra["referenceId"] = args.source
                     req = make_request(args.action, **extra)
-                output = client.send(req)
+                    output = client.send(req)
     except GcadError as exc:
         output = exc.response
     except TransportError as exc:

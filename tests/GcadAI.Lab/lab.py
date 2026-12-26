@@ -1,0 +1,68 @@
+"""One local M2.1 Lab operation. No CAD launch, plugins, COM or nonstandard modules."""
+import argparse
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import time
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run")
+    parser.add_argument("action", choices=("status", "fixture", "open", "activate", "close"))
+    parser.add_argument("alias", nargs="?")
+    args = parser.parse_args()
+    if os.name != "nt" or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", args.run):
+        parser.error("Expected a Windows sandbox/m2 run name")
+    root = Path(__file__).resolve().parents[2] / "sandbox" / "m2" / args.run
+    lab = root / "lab"
+    if lab.resolve(strict=True) != lab:
+        parser.error("Unexpected directory")
+    config = json.loads((lab / "lab.json").read_text(encoding="utf-8-sig"))
+    ready = json.loads((lab / "ready.json").read_text(encoding="utf-8"))
+    if ready != {k: config[k] for k in ("pid", "startTicks")}:
+        parser.error("Unexpected process")
+    if args.action == "status":
+        if args.alias:
+            parser.error("status takes no target")
+    elif args.alias not in config["drawings"]:
+        parser.error("Expected a configured drawing alias")
+    for relative in config["drawings"].values():
+        drawing = root / relative
+        if drawing.exists() and drawing.stat().st_nlink != 1:
+            parser.error("Hard-linked drawing")
+
+    seq = 1
+    while (lab / f"{seq}.req").exists():
+        if not (lab / f"{seq}.json").is_file():
+            parser.error(f"Unresolved request {seq}. Inspect it before continuing")
+        seq += 1
+    response = lab / f"{seq}.json"
+    if response.exists():
+        parser.error("Unexpected previous receipt")
+    body = f"{seq} {time.time_ns() // 1_000_000} {args.action} {args.alias or '-'}".encode("ascii")
+    signature = hmac.new(bytes.fromhex(config["token"]), body, hashlib.sha256).hexdigest()
+    temp = lab / (secrets.token_hex(16) + ".pending")
+    with temp.open("xb") as stream:
+        stream.write(body + b" " + signature.encode("ascii"))
+    temp.rename(lab / f"{seq}.req")  # On Windows rename refuses an existing destination.
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        try:
+            reply = json.loads(response.read_text(encoding="utf-8"))
+        except (FileNotFoundError, PermissionError):
+            time.sleep(0.1)
+            continue
+        if reply.get("id") != seq:
+            parser.error("Wrong receipt")
+        print(json.dumps(reply, ensure_ascii=False))
+        return 0 if reply.get("ok") else 1
+    parser.error(f"Request {seq}: outcome unknown. Inspect {response} before proceeding")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

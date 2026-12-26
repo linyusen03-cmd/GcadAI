@@ -1,4 +1,4 @@
-"""GcadAI v1 synchronous Windows client."""
+"""GcadAI v2 synchronous Windows client."""
 
 from .client import Client, GcadError, discover, make_request
 from .transport import Endpoint, TransportError, endpoints

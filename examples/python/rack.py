@@ -1,4 +1,4 @@
-"""M1 demonstration. The rack formula belongs to the caller, not to the CAD plug-in."""
+"""M2.1 协议 v2 专用测试图示例。支架计算由调用端负责。"""
 
 import argparse
 import json
@@ -77,7 +77,9 @@ def read_record(directory, ref, target):
     if not ref or not re.fullmatch("[a-f0-9]{32}", ref):
         raise ValueError("--source 需要给出同一会话中的成功写入编号。")
     records = [json.loads(line) for line in (directory / f"{ref}.jsonl").read_text(encoding="utf-8").splitlines()]
-    if len(records) != 2 or records[0]["request"]["target"] != target or records[1].get("state") != "verified":
+    if (len(records) != 2 or records[0]["request"]["version"] != 2
+            or records[0]["request"]["requestId"] != ref
+            or records[0]["request"]["target"] != target or records[1].get("state") != "verified"):
         raise ValueError("记录不完整、目标已变化或写入未通过回读。")
     return records
 
@@ -90,7 +92,8 @@ def append(record, fields):
 def execute(client, stage, *, origin=None, height=3600, source=None, apply=False, pick=False,
             directory=RUNS):
     active = client.bind(DWG)
-    if active["unit"] != "mm" or active["isReadOnly"] or active["cmdActive"] != 0:
+    if (active.get("writeEnabled") is not True or active["target"]["space"] != "model"
+            or active["unit"] != "mm" or active["isReadOnly"] or active["cmdActive"] != 0):
         raise ValueError("支架样例需要空闲、可写的毫米制模型空间。")
     target = active["target"]
     query = client.call("query", target=target)
@@ -174,7 +177,7 @@ def execute(client, stage, *, origin=None, height=3600, source=None, apply=False
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    p = argparse.ArgumentParser(description="GcadAI M1 支架试画与回读")
+    p = argparse.ArgumentParser(description="GcadAI v2 支架试画与回读，仅限获准的 rack-demo.dwg")
     p.add_argument("stage", choices=["smoke", "draw", "raise", "check", "preview", "after-undo"])
     p.add_argument("--pid", required=True, type=int)
     p.add_argument("--session", required=True)

@@ -7,10 +7,10 @@ namespace GcadAI.Tests;
 
 internal static class Program
 {
-    private static readonly Identity Host = new("session", 123, @"C:\测试\rack-demo.dwg");
-    private static readonly Target Target = new(Host.SessionId, "doc1", Host.SandboxPath, "model");
-    private static readonly DrawingState State = new(Host.SessionId, "doc1", Host.SandboxPath,
-        true, true, false, true, 1, 0, "", 5, "mm", 0);
+    private static readonly Identity Host = new("session", 123, [@"C:\测试\rack-demo.dwg"]);
+    private static readonly Target Target = new(Host.SessionId, "doc1", Host.TestPaths[0], "model", 1);
+    private static readonly DrawingState State = new(Host.SessionId, "doc1", Host.TestPaths[0],
+        true, true, false, true, 1, 0, "", 5, "mm", 0, 1);
     private static readonly Operation[] Rack = [
         new("p1", "line", "0", [0,0,0], [0,2000,0]),
         new("p2", "line", "0", [5000,0,0], [5000,3000,0]),
@@ -18,7 +18,7 @@ internal static class Program
         new("d1", "dimAligned", "0", A: [0,0,0], B: [5000,0,0], LinePoint: [2500,-500,0],
             Style: "ISO-25", Scale: 50)
     ];
-    private static readonly Request Write = new(1, "w1", "apply", Target, new("WCS", "mm", "deg"), Rack, "v1");
+    private static readonly Request Write = new(2, "w1", "apply", Target, new("WCS", "mm", "deg"), Rack, "v1");
     private static int _passed;
     private static int _failed;
 
@@ -65,6 +65,7 @@ internal static class Program
         });
         ProtocolTests();
         HostTests();
+        CrossDocumentTests();
         BatchTests();
         UndoTests();
         BrokerTests();
@@ -75,7 +76,7 @@ internal static class Program
     private static void ProtocolTests()
     {
         static Request Parse(string s) => Wire.Parse(Encoding.UTF8.GetBytes(s));
-        static Request Body(string op) => Parse("""{"version":1,"action":"validate","requestId":"r","target":{"sessionId":"s","documentId":"d","expectedPath":"a","space":"model"},"coordinates":{"unit":"mm","frame":"WCS","angleUnit":"deg"},"operations":[""" + op + "]}");
+        static Request Body(string op) => Parse("""{"version":2,"action":"validate","requestId":"r","target":{"sessionId":"s","documentId":"d","expectedPath":"C:\\a.dwg","space":"model","activationId":1},"coordinates":{"unit":"mm","frame":"WCS","angleUnit":"deg"},"operations":[""" + op + "]}");
         const string line = """{"id":"x","op":"line","layer":"0","start":[1,2,0],"end":[4,7,0]}""";
         Test("protocol/valid line", () => Check(Body(line).Operations!.Single().End![0] == 4));
         Test("protocol/unknown op", () => Expect("UNSUPPORTED", () => Body(line.Replace("line", "delete"))));
@@ -87,7 +88,7 @@ internal static class Program
         Test("protocol/reject overflow", () => Expect("BAD_GEOMETRY", () => Body(line.Replace("4,7", "1e500,7"))));
         Test("protocol/limit", () => Expect("BATCH_LIMIT", () => Body(string.Join(',', Enumerable.Repeat(line, 33)))));
         Test("protocol/no command injection", () => Expect("UNSUPPORTED", () =>
-            Parse("""{"version":1,"requestId":"r","action":"command"}""")));
+            Parse("""{"version":2,"requestId":"r","action":"command"}""")));
         Test("protocol/no irrelevant op fields", () => Expect("BAD_GEOMETRY",
             () => Body(line.Replace("}", ""","handle":"10"}"""))));
         Test("protocol/no invalid versions", () => Expect("BAD_VERSION", () =>
@@ -107,6 +108,104 @@ internal static class Program
         });
     }
 
+    private static void CrossDocumentTests()
+    {
+        Test("v2/reject v1 and unpinned requests", () =>
+        {
+            static Request Parse(string v) => Wire.Parse(Encoding.UTF8.GetBytes(v));
+            Expect("BAD_VERSION", () => Parse("""{"version":1,"requestId":"old","action":"status"}"""));
+            const string read = """{"version":2,"requestId":"id","action":"query","target":{"sessionId":"s","documentId":"d","expectedPath":"C:\\test.dwg","space":"model"}}""";
+            Expect("BAD_TARGET", () => Parse(read));
+            Expect("BAD_TARGET", () => Parse(read.Replace("\"space\"", "\"activationId\":0,\"space\"")));
+            Check(Parse(read.Replace("\"space\"", "\"activationId\":2,\"space\"")).Target!.ActivationId == 2);
+        });
+        Test("mdi/listing and duplicate activation do not rotate a lease", () =>
+        {
+            var a = new object();
+            var b = new object();
+            int reset = 0;
+            var map = new DocumentRegistry<object>(() => reset++);
+            var entry = map.Observe(a, @"C:\A\same.dwg");
+            long activation = entry.Activation;
+            entry.Revision = 7;
+            map.Reconcile([a, b], a);
+            map.Activate(a);
+            map.Leave(b);
+            Check(map.Open(b).Id != entry.Id && map.Open(b).Activation == 0 && map.Open(a).Revision == 7);
+            Check(map.IsActive(a) && activation == entry.Activation && reset == 0);
+        });
+        Test("mdi/A-B-A first submission rejects fresh even without geometry changes", () =>
+        {
+            var a = new object();
+            var b = new object();
+            var plans = new Plans(TimeProvider.System);
+            var registry = new DocumentRegistry<object>(plans.Clear);
+            var entry = registry.Observe(a, Host.TestPaths[0]);
+            var first = Target with { DocumentId = entry.Id, ActivationId = entry.Activation };
+            var write = Write with { Target = first };
+            string id = plans.Issue(write with { RequestId = "prior" }, 0);
+            registry.Leave(a);
+            registry.Activate(b);
+            var current = registry.Observe(a, first.ExpectedPath);
+            var state = State with { DocumentId = current.Id, ActivationId = current.Activation, DocumentCount = 2 };
+            Check(current.Id == first.DocumentId && first.ActivationId < state.ActivationId);
+            Expect("STALE_ACTIVATION", () => Binding.Check(Host, write, state));
+            Expect("STALE_PLAN", () => plans.Consume(write with
+            {
+                Target = first with { ActivationId = state.ActivationId },
+                ValidationId = id
+            }, current.Revision));
+        });
+        Test("mdi/renamed, closed, empty and reopened invalidate identities", () =>
+        {
+            var doc = new object();
+            int reset = 0;
+            var map = new DocumentRegistry<object>(() => reset++);
+            var open = map.Observe(doc, @"C:\A\same.dwg");
+            var oldActivation = open.Activation;
+            map.Observe(doc, @"C:\B\same.dwg");
+            Check(reset == 1 && oldActivation != open.Activation);
+            map.Reconcile([], null);
+            Check(!map.IsActive(doc) && reset == 2 && open.Activation == 0);
+            var after = map.Observe(doc, @"C:\B\same.dwg");
+            Check(after.Id != open.Id && after.Activation > oldActivation);
+        });
+        Test("mdi/queue cancelled by switch, late callback cannot target B", () =>
+        {
+            var slot = new CommandSlot();
+            var map = new DocumentRegistry<object>(slot.Invalidate);
+            var a = new object();
+            map.Activate(a);
+            var job = new Job(Host, Write);
+            slot.Schedule(job, "FIXED", _ => { });
+            map.Activate(new object());
+            Check(job.Completion.Result is { Code: "WRONG_DOCUMENT", Committed: false });
+            Expect("DISPATCH_PENDING", () => slot.Schedule(new Job(Host, Write), "FIXED", _ => { }));
+            Check(slot.Take("FIXED") == null);
+        });
+        Test("mdi/committed reply remains owned by A after B becomes current", () =>
+        {
+            var b = new Broker(Host);
+            var d = new MemoryDrawing();
+            var receipt = Run(d, broker: b);
+            Check(receipt.Committed == true && receipt.Receipt != null);
+            var other = Write with { RequestId = "other", Target = Target with { DocumentId = "B", ActivationId = 3 } };
+            Check(b.Submit(other).Result.Code == "RECEIPT_PENDING");
+            var wrong = new Request(2, "ack", "acknowledge", SessionId: Host.SessionId,
+                ReferenceId: other.RequestId, Receipt: receipt.Receipt);
+            Check(b.Submit(wrong).Result.Code == "UNKNOWN_REQUEST");
+            Check(b.Submit(Write).Result is { DocumentId: "doc1", ActivationId: 1, Committed: true });
+            Check(b.PendingWriteId == Write.RequestId && d.Commits == 1);
+            Check(b.Submit(wrong with { ReferenceId = Write.RequestId }).Result.Ok && b.PendingWriteId == null);
+        });
+        Test("mdi/host rejects unlisted path even with current matching target", () =>
+        {
+            const string path = @"C:\not-allowed\rack-demo.dwg";
+            Expect("INSPECTION_ONLY", () => Binding.Check(Host,
+                Write with { Target = Target with { ExpectedPath = path } }, State with { FullName = path }));
+        });
+    }
+
     private static void HostTests()
     {
         Test("inspection/process lifetime and exact document", () =>
@@ -120,7 +219,7 @@ internal static class Program
             Expect("STALE_SESSION", () => scope.Bind(123, ticks + 1, 1, file, file));
             Expect("WRONG_DOCUMENT", () => scope.Bind(123, ticks, 0, file, file));
             Expect("WRONG_DOCUMENT", () => scope.Bind(123, ticks, 1, file, @"C:\测试\模板 - 副本.dwg"));
-            Expect("WRONG_DOCUMENT", () => scope.Bind(123, ticks, 1, Host.SandboxPath, Host.SandboxPath));
+            Expect("WRONG_DOCUMENT", () => scope.Bind(123, ticks, 1, Host.TestPaths[0], Host.TestPaths[0]));
         });
         Test("inspection/no writes, prompts, previews or generic queries enter host queue", () =>
         {
@@ -132,19 +231,19 @@ internal static class Program
                     && rejected.Result is { Code: "INSPECTION_ONLY", Committed: false });
                 Check(b.Pending == null && b.PendingWriteId == null);
             }
-            var caps = b.Submit(new Request(1, "c", "capabilities")).Result;
+            var caps = b.Submit(new Request(2, "c", "capabilities")).Result;
             var fields = JsonSerializer.SerializeToElement(caps.Data, Wire.Json);
             Check(fields.GetProperty("inspectionOnly").GetBoolean()
                 && !fields.GetProperty("sandboxOnly").GetBoolean()
                 && fields.GetProperty("operations").GetArrayLength() == 0
                 && fields.GetProperty("actions").GetArrayLength() == 4);
-            var status = b.Submit(new Request(1, "s", "status"));
+            var status = b.Submit(new Request(2, "s", "status"));
             b.Pending!.Run(_ => "read", _ => { });
             Check(status.Result is { Ok: true, Committed: false });
         });
         Test("binding/DWGTITLED and both full paths", () =>
         {
-            string path = Host.SandboxPath;
+            string path = Host.TestPaths[0];
             Check(Binding.MatchesNamedDrawing((short)1, path, path, path));
             Check(Binding.MatchesNamedDrawing(true, path, path, path));
             Check(!Binding.MatchesNamedDrawing(0, path, path, path));
@@ -153,6 +252,8 @@ internal static class Program
             Check(!Binding.MatchesNamedDrawing(1, "rack-demo.dwg", path, path));
         });
         Test("binding/sole target", () => Binding.Check(Host, Write, State));
+        Test("binding/multiple documents with explicit active target", () =>
+            Binding.Check(Host, Write, State with { DocumentCount = 3 }));
         foreach (var (name, state, code) in new[]
         {
             ("wrong path", State with { FullName = @"D:\测试\rack-demo.dwg" }, "WRONG_DOCUMENT"),
@@ -160,7 +261,8 @@ internal static class Program
             ("reopened", State with { DocumentId = "doc2" }, "WRONG_DOCUMENT"),
             ("inactive", State with { IsActive = false }, "WRONG_DOCUMENT"),
             ("unnamed", State with { IsNamed = false }, "WRONG_DOCUMENT"),
-            ("another document", State with { DocumentCount = 2 }, "WRONG_DOCUMENT"),
+            ("no documents", State with { DocumentCount = 0 }, "WRONG_DOCUMENT"),
+            ("returned to original", State with { ActivationId = 3 }, "STALE_ACTIVATION"),
             ("layout", State with { IsModelSpace = false }, "WRONG_SPACE"),
             ("read-only", State with { IsReadOnly = true }, "READ_ONLY"),
             ("command active", State with { CmdActive = 1 }, "CAD_BUSY"),
@@ -285,7 +387,7 @@ internal static class Program
             });
         Test("batch/export cancellation boundary", () =>
         {
-            var job = new Job(Host, new(1, "p", "preview"));
+            var job = new Job(Host, new(2, "p", "preview"));
             job.Run(j => { j.BeginExport(); Check(!j.Cancel()); return "done"; }, _ => { });
             Check(job.Completion.Result.Ok && job.Completion.Result.Committed == false);
         });
@@ -336,7 +438,7 @@ internal static class Program
             gate.OnIdle(d.Revision);
             return (gate, d, before);
         }
-        var request = new Request(1, "u", "undo", Target, ReferenceId: Write.RequestId);
+        var request = new Request(2, "u", "undo", Target, ReferenceId: Write.RequestId);
         Test("undo/one-shot and repeat rejection", () =>
         {
             var (gate, d, before) = Setup();
@@ -400,7 +502,7 @@ internal static class Program
             var b = new Broker(Host);
             var original = b.Submit(Write);
             Check(b.Submit(Write with { RequestId = "w2" }).Result.Code == "BUSY");
-            Check(b.Submit(new(1, "cc", "cancel", SessionId: Host.SessionId, ReferenceId: "w1")).Result.Ok);
+            Check(b.Submit(new(2, "cc", "cancel", SessionId: Host.SessionId, ReferenceId: "w1")).Result.Ok);
             Check(original.Result.Code == "CANCELLED" && b.Pending == null);
         });
         Test("broker/idle expiry", () =>

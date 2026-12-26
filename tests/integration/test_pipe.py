@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from uuid import uuid4
 
@@ -70,13 +71,18 @@ class Loopback(unittest.TestCase):
         self.assertEqual(self.client.call("capabilities")["maxOperations"], 32)
 
     def test_probe_limits_its_action_set(self):
-        result = probe.probe(self.client, ROOT / "sandbox/rack-demo.dwg")
-        self.assertEqual([r["action"] for r in result["calls"]], ["capabilities", "status", "query", "status"])
-        self.assertTrue(all(r["committed"] is False for r in result["calls"]))
-        with self.assertRaises(ValueError):
+        with patch.object(self.client, "send", wraps=self.client.send) as sent:
+            result = probe.probe(self.client, ROOT / "sandbox/rack-demo.dwg")
+        self.assertEqual([c.args[0]["action"] for c in sent.call_args_list], ["status", "status"])
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["data"]["active"]["target"], self.target)
+        with self.assertRaises(GcadError):
             probe.probe(self.client, ROOT / "elsewhere/rack-demo.dwg")
 
     def test_bad_fields_and_wrong_session(self):
+        # 越过 SDK 的本地保护，直接验证离线服务也独立拒绝无效请求。
+        pipe = Pipe(self.endpoint)
+        self.addCleanup(pipe.close)
         for code, request in [
             ("BAD_REQUEST", make_request("status", command="MOVE")),
             ("UNSUPPORTED", make_request("save")),
@@ -86,7 +92,7 @@ class Loopback(unittest.TestCase):
                 "operations": [{**line(), "end": [0, 0, 0]}]})),
         ]:
             with self.subTest(code=code):
-                response = self.client.send(request)
+                response = json.loads(pipe.exchange(json.dumps(request).encode(), 3))
                 self.assertEqual(response["requestId"], request["requestId"])
                 self.assertEqual(response["code"], code)
                 self.assertIs(response["committed"], False)
@@ -144,7 +150,7 @@ class Loopback(unittest.TestCase):
         pipe = Pipe(self.endpoint)
         self.addCleanup(pipe.close)
         for body in [b"\xff\x00", b"{", b"[]", b"null",
-                     b'{"requestId":"dup","requestId":"dup","action":"status","version":1}']:
+                     b'{"requestId":"dup","requestId":"dup","action":"status","version":2}']:
             self.assertFalse(json.loads(pipe.exchange(body, 2))["ok"])
         valid = json.dumps(make_request("status")).encode()
         self.assertTrue(json.loads(pipe.exchange(valid, 2))["ok"])
