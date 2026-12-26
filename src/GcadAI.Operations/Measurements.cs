@@ -79,7 +79,9 @@ namespace GcadAI.Operations
                 throw new Fault("STATS_OVERFLOW", "Narrow the selection. The sum cannot be represented.");
             var result = new Obj
             {
-                ["field"] = Field, ["valid"] = valid, ["missing"] = missing,
+                ["field"] = Field,
+                ["valid"] = valid,
+                ["missing"] = missing,
                 ["min"] = valid == 0 ? null : (object)minimum,
                 ["max"] = valid == 0 ? null : (object)maximum,
                 ["sum"] = valid == 0 ? null : (object)sum,

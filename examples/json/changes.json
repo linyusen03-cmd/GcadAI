@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "requestId": "demo-changes",
+  "action": "changes",
+  "target": {
+    "sessionId": "from-status",
+    "documentId": "from-status",
+    "expectedPath": "C:\\CAD-Test\\rack-demo.dwg",
+    "space": "model",
+    "activationId": 1
+  },
+  "since": 0
+}

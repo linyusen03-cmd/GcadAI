@@ -38,8 +38,11 @@ internal static class BlockReader
             transform *= block.BlockTransform;
             steps.Add(new Obj
             {
-                ["reference"] = Hex(block.Handle), ["definition"] = Hex(current.Handle), ["name"] = current.Name,
-                ["to_parent"] = block.BlockTransform.ToArray(), ["to_wcs"] = transform.ToArray(),
+                ["reference"] = Hex(block.Handle),
+                ["definition"] = Hex(current.Handle),
+                ["name"] = current.Name,
+                ["to_parent"] = block.BlockTransform.ToArray(),
+                ["to_wcs"] = transform.ToArray(),
                 ["etag"] = Snapshot.EntityData(c, block)["etag"]
             });
         }
@@ -59,13 +62,16 @@ internal static class BlockReader
             if (local.Get("vertices") is double[][] points) wcs["vertices"] = points.Select(ConvertPoint).ToArray();
             if (local.Get("attributes") is List<Obj> attrs)
                 wcs["attributes"] = attrs.Select(a => new Obj
-                    { ["handle"] = a["handle"], ["position"] = ConvertPoint((double[])a["position"]) }).ToArray();
+                { ["handle"] = a["handle"], ["position"] = ConvertPoint((double[])a["position"]) }).ToArray();
             rows.Add(new Obj { ["local"] = local, ["wcs_points"] = wcs });
         }
         var result = new Obj
         {
-            ["path"] = steps, ["definition"] = Hex(owner.Handle), ["count"] = count,
-            ["offset"] = offset, ["next_offset"] = count > offset + rows.Count ? (object)(offset + rows.Count) : null!,
+            ["path"] = steps,
+            ["definition"] = Hex(owner.Handle),
+            ["count"] = count,
+            ["offset"] = offset,
+            ["next_offset"] = count > offset + rows.Count ? (object)(offset + rows.Count) : null!,
             ["members"] = rows
         };
         if (p.Bool("include_impact"))

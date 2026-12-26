@@ -27,12 +27,14 @@ internal sealed record Request(
     int Version, string RequestId, string Action,
     Target? Target = null, Coordinates? Coordinates = null, Operation[]? Operations = null,
     string? ValidationId = null, string[]? Handles = null, double[]? Window = null,
-    string? Kind = null, string? SessionId = null, string? ReferenceId = null, string? Receipt = null)
+    string? Kind = null, string? SessionId = null, string? ReferenceId = null, string? Receipt = null,
+    string? Method = null, JsonElement? Args = null, long? Since = null, JsonElement? Options = null)
 {
     public bool Mutates => Action is "apply" or "undo";
     public bool Retain => Mutates || Action is "prompt" or "preview";
     public string Fingerprint() => Wire.Digest(this);
-    public string PlanDigest() => Wire.Digest(new { Target, Coordinates, Operations });
+    public bool BoundRead => Action is "read" or "subscribe" or "changes";
+    public string PlanDigest() => Wire.Digest(new { Target, Coordinates, Operations, Method, Args });
 }
 
 internal sealed record Response(
@@ -67,16 +69,23 @@ internal sealed record Identity(string SessionId, int ProcessId, string[] TestPa
 internal static class Wire
 {
     public const int Version = 2;
-    public const int MaxBytes = 131072;
+    public const int MaxBytes = 16 * 1024 * 1024;
     public const int MaxOperations = 32;
+    public static readonly string[] Reads = ["get_layers", "get_selection", "query_entities", "verify_entities",
+        "read_block", "catalog", "read_group"];
+    public static readonly string[] Writes = ["create_entities_batch", "update_entities_batch",
+        "create_layers_batch", "create_group", "update_group", "isolate_block"];
+    public static readonly string[] Prompts = ["point", "twoPoints", "two_points", "angle", "distance",
+        "integer", "real", "string", "keyword", "entity", "selection"];
     public static readonly string[] Actions = ["discover", "status", "documents", "capabilities",
+        "read", "subscribe", "changes",
         "query", "verify", "prompt", "validate", "apply", "undo", "preview", "request_status", "cancel", "acknowledge", "verification_failed"];
 
     public static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        MaxDepth = 16
+        MaxDepth = 32
     };
 
     public static string Digest<T>(T value) =>
@@ -90,7 +99,7 @@ internal static class Wire
 
     public static Request Parse(ReadOnlyMemory<byte> bytes)
     {
-        using var doc = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 16 });
+        using var doc = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = Json.MaxDepth });
         return Parse(doc.RootElement);
     }
 
@@ -106,10 +115,13 @@ internal static class Wire
         string[] fields = request.Action switch
         {
             "query" or "verify" => ["target", "handles"],
-            "validate" => ["target", "coordinates", "operations"],
-            "apply" => ["target", "coordinates", "operations", "validationId"],
+            "read" => ["target", "method", "args"],
+            "subscribe" => ["target"],
+            "changes" => ["target", "since"],
+            "validate" => ["target", "coordinates", "operations", "method", "args"],
+            "apply" => ["target", "coordinates", "operations", "method", "args", "validationId"],
             "undo" => ["target", "referenceId"],
-            "prompt" => ["target", "kind"],
+            "prompt" => ["target", "kind", "options"],
             "preview" => ["target", "coordinates", "window"],
             "request_status" or "cancel" => ["sessionId", "referenceId"],
             "acknowledge" or "verification_failed" => ["sessionId", "referenceId", "receipt"],
@@ -139,7 +151,10 @@ internal static class Wire
                 && request.ReferenceId != request.RequestId, "BAD_REQUEST", "需指定原会话和原请求编号。");
         }
         if (request.Action == "prompt")
-            Rejection.Require(request.Kind is "point" or "twoPoints", "UNSUPPORTED", "M1 支持单点或两点。");
+            Rejection.Require(request.Kind != null && Prompts.Contains(request.Kind)
+                && request.Options is null or { ValueKind: JsonValueKind.Object }, "UNSUPPORTED", "无效输入类型或选项。");
+        if (request.Action == "changes")
+            Rejection.Require(request.Since is >= 0 and <= 9007199254740991, "BAD_CURSOR", "请提供有效的变化序号。");
         if (request.Action is "acknowledge" or "verification_failed")
             Rejection.Require(IsId(request.Receipt), "BAD_RECEIPT", "缺少写入回执。");
         if (request.Action == "apply")
@@ -151,7 +166,21 @@ internal static class Wire
         if (request.Action == "preview")
             Rejection.Require(request.Window is { Length: 4 } w && w.All(IsCoordinate)
                 && w[2] - w[0] > 1e-6 && w[3] - w[1] > 1e-6, "BAD_WINDOW", "窗口应为有序的 WCS 矩形。");
-        if (request.Action is "apply" or "validate")
+        if (request.Action == "read" || request.Method != null || request.Args.HasValue)
+        {
+            var methods = request.Action == "read" ? Reads : Writes;
+            Rejection.Require(request.Method != null && methods.Contains(request.Method) && request.Operations == null,
+                "BAD_METHOD", "方法不支持或批次格式冲突。");
+            Rejection.Require(request.Args is { ValueKind: JsonValueKind.Object } args
+                && args.TryGetProperty("document_id", out var docId) && docId.ValueKind == JsonValueKind.String
+                && docId.GetString() == request.Target!.DocumentId
+                && args.TryGetProperty("space", out var space) && space.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(space.GetString())
+                && args.TryGetProperty("if_revision", out var revision) && revision.ValueKind == JsonValueKind.Number
+                && revision.TryGetInt64(out long v) && v is >= 0 and <= 9007199254740991,
+                "BAD_TARGET", "方法需要相同的文档、明确的空间及有效内容版本。");
+        }
+        else if (request.Action is "apply" or "validate")
             ValidateOperations(request.Operations);
         return request;
     }

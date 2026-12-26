@@ -19,7 +19,12 @@ internal static class GroupData
 
     internal static string LengthUnit(int insunits) => insunits switch
     {
-        1 => "in", 2 => "ft", 4 => "mm", 5 => "cm", 6 => "m", 7 => "km",
+        1 => "in",
+        2 => "ft",
+        4 => "mm",
+        5 => "cm",
+        6 => "m",
+        7 => "km",
         _ => throw new Fault("UNIT_MISMATCH", "Unsupported drawing units for parameter groups.")
     };
 
@@ -134,10 +139,12 @@ internal static class GroupData
             expected.Remove("etag");
             throw new Fault("GROUP_CHANGED", "Member geometry or style changed.", new Obj
             {
-                ["id"] = id, ["handle"] = handle,
+                ["id"] = id,
+                ["handle"] = handle,
                 ["field"] = expected.Keys.FirstOrDefault(k => !actual.Has(k) ||
                     new Obj { [k] = expected[k] }.Digest() != new Obj { [k] = actual[k] }.Digest()) ?? "etag",
-                ["expected"] = expected, ["actual"] = actual
+                ["expected"] = expected,
+                ["actual"] = actual
             });
         }
     }

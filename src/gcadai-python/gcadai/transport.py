@@ -10,7 +10,7 @@ import time
 from ctypes import wintypes as wt
 from dataclasses import dataclass
 
-MAX_FRAME = 131072
+MAX_FRAME = 16 * 1024 * 1024
 _PIPE_ROOT = "\\\\.\\pipe\\"
 _KERNEL = ct.WinDLL("kernel32", use_last_error=True)
 _SECURITY_IDENTIFICATION = 0x00110000  # SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION
@@ -125,7 +125,7 @@ class Pipe:
 
     def exchange(self, body, timeout):
         if not 0 < len(body) <= MAX_FRAME:
-            raise ValueError("请求大小超出 128 KiB 上限。")
+            raise ValueError("请求大小超出 16 MiB 上限。")
         if not 0 < timeout <= 3600:
             raise ValueError("超时范围为 0 至 3600 秒，不含 0。")
         until = time.monotonic() + timeout

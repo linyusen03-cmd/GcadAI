@@ -4,7 +4,8 @@
 param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_-]{1,64}$')][string]$Run,
     [Parameter(Mandatory, ParameterSetName='Create')][string]$Package,
-    [Parameter(Mandatory, ParameterSetName='Bind')][int]$CadPid
+    [Parameter(Mandatory, ParameterSetName='Bind')][int]$CadPid,
+    [Parameter(ParameterSetName='Bind')][switch]$EnableBlockIsolation
 )
 
 . "$PSScriptRoot\..\..\scripts\Environment.ps1"
@@ -28,11 +29,18 @@ if ($PSCmdlet.ParameterSetName -eq 'Bind') {
             B = 'B/同名测试.dwg'
             C = 'C/同名测试.dwg'
             D = 'D/同名测试.dwg'
+            E = 'E/同名测试.dwg'
+            F = 'F/同名测试.dwg'
         }
     }
     $file = [IO.File]::Open($cfg, 'CreateNew', 'Write', 'None')
     try { $file.Write([Text.Encoding]::UTF8.GetBytes(($config | ConvertTo-Json))) }
     finally { $file.Dispose() }
+    if ($EnableBlockIsolation) {
+        $grant = [IO.File]::Open((Join-Path $lab 'isolate.local'), 'CreateNew', 'Write', 'None')
+        try { $grant.Write([Text.Encoding]::ASCII.GetBytes(('{0}:{1}:E' -f $proc.Id, $config.startTicks))) }
+        finally { $grant.Dispose() }
+    }
     return [pscustomobject]@{ Pid = $proc.Id; Path = $first; Lab = $lab }
 }
 
@@ -46,7 +54,7 @@ foreach ($candidate in @("$ProjectRoot\sandbox","$ProjectRoot\sandbox\m2")) {
     }
 }
 $labDll = Get-Item -LiteralPath "$PSScriptRoot\bin\Release\net8.0-windows\GcadAI.Lab.dll"
-foreach ($child in @('A','B','C','D','lab')) {
+foreach ($child in @('A','B','C','D','E','F','lab')) {
     [void][IO.Directory]::CreateDirectory((Join-Path $base $child))
 }
 [IO.File]::Copy("$ProjectRoot\sandbox\rack-demo.dwg", $first, $false)

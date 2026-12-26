@@ -13,7 +13,7 @@ using App = Gssoft.Gscad.ApplicationServices.Core.Application;
 
 namespace GcadAI.Lab;
 
-public sealed class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
+public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
 {
     private const string FixtureHash = "7B84A7298D7798465015FD8AEDC5214A056B885D93C7FA2F748FBDAA5706FF54";
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
@@ -56,7 +56,7 @@ public sealed class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                       Regex.IsMatch(relative, @"\A" + alias + @"/[\p{L}\p{N}_-]{1,64}\.dwg\z"), "PATH");
                 var path = Path.GetFullPath(relative, run.FullName);
                 Plain(Path.GetDirectoryName(path)!);
-                if (alias is "B" or "C") RequireAbsent(path);
+                if (alias is "B" or "C" or "E" or "F") RequireAbsent(path);
                 else
                 {
                     hashes.Add(path, FixtureHash);
@@ -111,7 +111,7 @@ public sealed class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
     // The sole write transaction belongs to a fresh side database, never a document.
     private object CreateFixture(string alias, string path)
     {
-        var (name, start, end) = Marker(alias);
+        Check(alias is "B" or "C" or "E" or "F", "FIXTURE_TARGET");
         RequireAbsent(path);
         Check(!hashes.ContainsKey(path), "ALREADY_CREATED");
         var template = fixtures["A"];
@@ -128,17 +128,23 @@ public sealed class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
             db.CloseInput(true);
             using (var tr = db.TransactionManager.StartTransaction())
             {
-                var layers = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForWrite);
-                using var layer = new LayerTableRecord { Name = name };
-                var layerId = layers.Add(layer);
-                tr.AddNewlyCreatedDBObject(layer, true);
                 var model = (BlockTableRecord)tr.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db), OpenMode.ForWrite);
                 foreach (ObjectId id in model) Check(id.IsErased, "TEMPLATE_NOT_EMPTY");
-                using var line = new Line(start, end);
-                line.SetDatabaseDefaults(db);
-                line.LayerId = layerId;
-                model.AppendEntity(line);
-                tr.AddNewlyCreatedDBObject(line, true);
+                if (alias == "E") BuildBlocks(db, tr, model);
+                else if (alias == "F") BuildGrid(db, tr, model);
+                else
+                {
+                    var marker = Marker(alias);
+                    var layers = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForWrite);
+                    using var layer = new LayerTableRecord { Name = marker.layer };
+                    var layerId = layers.Add(layer);
+                    tr.AddNewlyCreatedDBObject(layer, true);
+                    using var line = new Line(marker.start, marker.end);
+                    line.SetDatabaseDefaults(db);
+                    line.LayerId = layerId;
+                    model.AppendEntity(line);
+                    tr.AddNewlyCreatedDBObject(line, true);
+                }
                 tr.Commit();
             }
             RequireAbsent(temp);
@@ -151,6 +157,9 @@ public sealed class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         using (var f = File.Open(path + ".sha256", FileMode.CreateNew, FileAccess.Write, FileShare.None))
             f.Write(Encoding.ASCII.GetBytes(sha256));
         hashes.Add(path, sha256);
+        if (alias is "E" or "F")
+            return new { path, sha256, alias, expectedCount = alias == "E" ? 1002 : 10000 };
+        var (name, start, end) = Marker(alias);
         return new { path, sha256, layer = name, start = start.ToArray(), end = end.ToArray() };
     }
 
@@ -226,17 +235,24 @@ public sealed class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                   "BUSY");
 
         if (action == "status" && target == "-")
+        {
+            string? alias = opened.SingleOrDefault(p => ReferenceEquals(active, p.Value)).Key;
             return new
             {
                 active = active?.Name,
                 opened = opened.ToDictionary(p => p.Key, p => p.Value.Name),
-                model = active == null ? null : Inspect(active, null)
+                model = active == null ? null : alias is "E" or "F" ? Audit(active, alias, false) : Inspect(active, null)
             };
+        }
 
         Check(fixtures.ContainsKey(target), "TARGET");
         var pathToActOn = fixtures[target];
         switch (action)
         {
+            case "audit":
+                Check(target is "E" or "F" && active != null &&
+                      ReferenceEquals(active, opened.GetValueOrDefault(target)), "AUDIT_TARGET");
+                return Audit(active!, target, true);
             case "fixture":
                 Check(active != null && ReferenceEquals(active, opened.GetValueOrDefault("A")), "NEED_A");
                 return CreateFixture(target, pathToActOn);
@@ -250,6 +266,7 @@ public sealed class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 docs.MdiActiveDocument = opened[target];
                 break;
             case "close":
+                Check(target is not ("E" or "F"), "CLOSE_BLOCKED");
                 Check(active != null && ReferenceEquals(active, opened.GetValueOrDefault(target)), "NOT_ACTIVE");
                 Inspect(active!, target);
                 Verify(pathToActOn);

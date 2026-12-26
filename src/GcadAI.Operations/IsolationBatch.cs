@@ -196,7 +196,9 @@ internal sealed class IsolationBatch : IWriteBatch
     {
         var result = new Obj(sample)
         {
-            ["impact"] = Original.Summary, ["impact_etag"] = Original.Digest, ["new_names"] = names,
+            ["impact"] = Original.Summary,
+            ["impact_etag"] = Original.Digest,
+            ["new_names"] = names,
             ["copy_member_count"] = path.Definitions.Sum(d => d.Cast<ObjectId>().Count(id => !id.IsNull && !id.IsErased)),
             ["mode"] = "isolate_instance"
         };
@@ -205,8 +207,14 @@ internal sealed class IsolationBatch : IWriteBatch
 
     public Obj Receipt(string token, string space, string plan) => new()
     {
-        ["document_id"] = token, ["space"] = space, ["plan_id"] = plan, ["dry_run"] = false, ["committed"] = true,
-        ["count"] = Count, ["handles"] = new[] { Original.Root.ToString("X") }, ["new_names"] = names,
+        ["document_id"] = token,
+        ["space"] = space,
+        ["plan_id"] = plan,
+        ["dry_run"] = false,
+        ["committed"] = true,
+        ["count"] = Count,
+        ["handles"] = new[] { Original.Root.ToString("X") },
+        ["new_names"] = names,
         ["new_path"] = newPath.Select(h => h.ToString("X")).ToArray(),
         ["member_map"] = edits.ToDictionary(e => e.Str("handle"), e => copies[HandleValue(e.Str("handle"))].ToString("X"))
     };

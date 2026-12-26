@@ -1,0 +1,175 @@
+using System.Text.Json;
+using GcadAI.Core;
+using GcadAI.Operations;
+using GcadAI.Parameters;
+using GcadAI.Protocol;
+using Gssoft.Gscad.ApplicationServices;
+using Gssoft.Gscad.DatabaseServices;
+using App = Gssoft.Gscad.ApplicationServices.Core.Application;
+
+namespace GcadAI.GstarCAD;
+
+internal sealed partial class CadDispatcher
+{
+    private IChangeProof? _proof;
+
+    // All methods take the outer v2 binding. Inner Bridge field names have no authority of their own.
+    private static void RequireVersion(Document doc, DrawingState state, Request request)
+    {
+        var args = request.Args!.Value;
+        string? space = args.GetProperty("space").GetString();
+        string? layout = state.IsModelSpace ? "Model" : App.GetSystemVariable("CTAB") as string;
+        Rejection.Require(space == layout && (state.IsModelSpace || Sys("CVPORT") == 1),
+            "WRONG_SPACE", "请求空间必须与当前活动模型或图纸空间相同。");
+        Rejection.Require(args.GetProperty("if_revision").GetInt64() == state.Revision,
+            "STALE_READ", "数据已变化，请重新读取后再分页或预检。");
+        Rejection.Require(doc.Database.TransactionManager.NumberOfActiveTransactions == 0,
+            "OUTER_TRANSACTION", "存在外层事务，不能验证独立结果。");
+    }
+
+    private static T ReadTransaction<T>(Document doc, Func<Transaction, T> body)
+    {
+        using var tx = doc.Database.TransactionManager.StartTransaction();
+        T value = body(tx);
+        tx.Commit();
+        return value;
+    }
+
+    private static IPreparedWrite Prepare(Document doc, Transaction tx, Request request) =>
+        request.Method is "create_group" or "update_group"
+            ? GroupEngine.Prepare(doc, tx, request.Method, request.Args!.Value)
+            : Engine.Prepare(doc, tx, request.Method!, request.Args!.Value);
+
+    private static Rejection OperationError(Fault fault)
+    {
+        var description = fault.Message;
+        if (fault.Details.TryGetValue("index", out var index)) description += $" (index={index})";
+        return new Rejection(fault.Kind, description);
+    }
+
+    private object ExtendedRead(Document doc, DrawingState state, Job job)
+    {
+        var request = job.Request;
+        RequireVersion(doc, state, request);
+        int mod = Sys("DBMOD");
+        try
+        {
+            if (request.Action == "read")
+            {
+                var args = JsonSerializer.SerializeToElement(request.Args!.Value.EnumerateObject()
+                    .Where(p => p.Name != "if_revision").ToDictionary(p => p.Name, p => p.Value), Wire.Json);
+                var result = ReadTransaction(doc, tx => request.Method == "read_group"
+                    ? GroupEngine.Read(doc, tx, request.Method, args)
+                    : Engine.Read(doc, tx, request.Method!, args));
+                CheckStable();
+                return new { state.Revision, result };
+            }
+            var preview = ReadTransaction(doc, tx => Prepare(doc, tx, request).Preview());
+            CheckStable();
+            return new
+            {
+                validationId = _plans.Issue(request, state.Revision, Wire.Digest(preview)),
+                state.Revision,
+                preview
+            };
+        }
+        catch (Fault e) { throw OperationError(e); }
+
+        void CheckStable()
+        {
+            var now = Check(job).State;
+            Rejection.Require(now.Revision == state.Revision && Sys("DBMOD") == mod,
+                "STALE_READ", "查询或预检期间图纸状态变化，已丢弃结果。");
+        }
+    }
+
+    private object ExtendedApply(Document doc, DrawingState state, Job job, string? approvedDigest)
+    {
+        var request = job.Request;
+        RequireVersion(doc, state, request);
+        IPreparedWrite? prepared = null;
+        bool started = false, commitEntered = false;
+        Exception? problem = null;
+        var tx = doc.Database.TransactionManager.StartTransaction();
+        try
+        {
+            try
+            {
+                prepared = Prepare(doc, tx, request);
+                Rejection.Require(approvedDigest != null && Wire.Digest(prepared.Preview()) == approvedDigest,
+                    "STALE_PLAN", "重新预演的内容或影响范围不一致。");
+                job.CheckCancellation();
+                Rejection.Require(Revision == state.Revision, "STALE_PLAN", "写入前图纸变化。");
+                started = true;
+                prepared.Apply();
+                prepared.Check(doc, tx);
+                job.CheckCancellation();
+                Check(job, ApplyCommand);
+                Drawing.MarkGraphics(doc);
+                job.BeginCommit();
+                commitEntered = true;
+                tx.Commit();
+                job.MarkCommitted();
+            }
+            catch (Exception error) { problem = error; }
+
+            // Do native teardown outside a managed exception handler.
+            if (problem != null && !commitEntered)
+            {
+                try { tx.Abort(); }
+                catch (Exception e) { throw new TransactionCleanupException(e); }
+            }
+        }
+        finally
+        {
+            try { tx.Dispose(); }
+            catch (Exception e) { throw new TransactionCleanupException(e); }
+        }
+        if (problem != null)
+        {
+            if (started && !commitEntered)
+            {
+                try
+                {
+                    if (!ReadTransaction(doc, check => prepared!.Restored(doc, check)))
+                        throw new InvalidDataException("未能核实所有受影响对象已恢复。");
+                }
+                catch (Exception e) { throw new TransactionCleanupException(e); }
+            }
+            if (problem is Fault fault && !commitEntered) throw OperationError(fault);
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(problem).Throw();
+        }
+
+        Check(job, ApplyCommand);
+        var writer = prepared!;
+        var proof = writer.DetachProof();
+        bool changed = ReadTransaction(doc, read =>
+        {
+            writer.Check(doc, read);
+            // Identical edits must never grant an undo of a preceding user action.
+            if (request.Method is "create_group" or "update_group") return true;
+            return !proof.Restored(doc, read);
+        });
+        var receipt = writer.Receipt(request.ValidationId!);
+        Drawing.RequireDirty();
+        if (changed)
+        {
+            _proof = proof;
+            _undo.RecordExternal(job);
+        }
+        doc.Editor.UpdateScreen();
+        return new { verified = true, changed, receipt, revision = Revision };
+    }
+
+    private object UndoExtended(Document doc, Job job, IChangeProof proof, Action runNative)
+    {
+        try
+        {
+            _undo.ExecuteExternal(job, () => Revision, () => ReadTransaction(doc, tr => proof.Unchanged(doc, tr)),
+                () => Check(job, UndoCommand), runNative, () => ReadTransaction(doc, tr => proof.Restored(doc, tr)));
+            _proof = null;
+            return new { undone = true, job.Request.ReferenceId, verified = true, revision = Revision };
+        }
+        catch (Fault e) { throw OperationError(e); }
+    }
+}

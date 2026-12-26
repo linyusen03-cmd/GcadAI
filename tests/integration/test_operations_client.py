@@ -121,6 +121,12 @@ class OperationsTests(unittest.TestCase):
                 self.ops.validate(CREATE, {"entities": bad})
         self.assertFalse(self.client.calls)
 
+    def test_large_repeated_field_stops_at_frame_budget(self):
+        from gcadai.transport import MAX_FRAME
+        with self.assertRaisesRegex(ValueError, "单帧"):
+            unpack({"columns": ["position"], "common": {"text": "x" * (MAX_FRAME // 4)},
+                    "rows": [[[i, 20, 0]] for i in range(5)]})
+
     def test_frozen_short_commit_exactly_once(self):
         rows = deepcopy(ROWS)
         args = {"entities": rows}

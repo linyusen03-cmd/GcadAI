@@ -3,7 +3,8 @@ using GcadAI.Protocol;
 namespace GcadAI.Core;
 
 // One host lane. Control requests never wait on the CAD thread.
-internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool inspectionOnly = false)
+internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool inspectionOnly = false,
+    bool extended = false, string? isolationPath = null)
 {
     private static readonly string[] InspectionActions = ["capabilities", "discover", "documents", "status"];
     private const int MaxRetained = 256;
@@ -62,8 +63,10 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
         lock (_gate)
         {
             if (_stopped) return Reject("STOPPED", "服务已停止。");
-            if (InspectionOnly && !InspectionActions.Contains(r.Action))
+            if (InspectionOnly && !InspectionActions.Contains(r.Action) && !(extended && r.BoundRead))
                 return Reject("INSPECTION_ONLY", "本次接入仅允许读取文档状态与图层摘要。");
+            if (!extended && (r.Method != null || r.BoundRead))
+                return Reject("UNSUPPORTED", "当前会话不支持扩展操作。");
             if (_history.TryGetValue(r.RequestId, out var old))
             {
                 if (old.Digest != r.Fingerprint()) return Reject("ID_CONFLICT", "该编号已用于不同内容。");
@@ -106,7 +109,14 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
             if (r.Action == "capabilities")
                 return Task.FromResult(Host.Reply(r, new
                 {
-                    actions = InspectionOnly ? InspectionActions : Wire.Actions,
+                    actions = InspectionOnly ? extended ? [.. InspectionActions, "read", "subscribe", "changes"]
+                        : InspectionActions : Wire.Actions,
+                    methods = !extended ? Array.Empty<string>() : InspectionOnly ? Wire.Reads :
+                        Wire.Reads.Concat(Wire.Writes.Where(x => x != "isolate_block" || isolationPath != null)).ToArray(),
+                    isolationPath,
+                    prompts = InspectionOnly ? Array.Empty<string>() : Wire.Prompts,
+                    maxCreate = extended && !InspectionOnly ? 50000 : 0,
+                    maxUpdate = extended && !InspectionOnly ? 10000 : 0,
                     Host.TestPaths,
                     protocol = Wire.Version,
                     operations = InspectionOnly ? Array.Empty<string>() : new[] { "line", "setLine", "dimAligned" },
@@ -121,6 +131,8 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                 return Reject("STALE_SESSION", "会话已失效。");
             if (r.Retain && _history.Count >= MaxRetained)
                 return Reject("HISTORY_FULL", "本次测试会话已达记录上限，拒绝淘汰旧写记录。");
+            if (r.Method == "isolate_block" && (isolationPath == null || r.Target?.ExpectedPath != isolationPath))
+                return RejectOperation("SCOPE_DENIED", "仅允许已授权的专用块隔离样本。");
             if (_active is { Completion.IsCompleted: false })
                 return RejectOperation("BUSY", "上一任务尚未完成。本请求未执行，已记录拒绝结果。");
             if (Blocked && (r.Mutates || r.Action == "validate"))

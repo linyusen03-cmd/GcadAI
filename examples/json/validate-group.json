@@ -1,0 +1,76 @@
+{
+  "version": 2,
+  "requestId": "demo-validate-group",
+  "action": "validate",
+  "target": {
+    "sessionId": "from-status",
+    "documentId": "from-status",
+    "expectedPath": "C:\\CAD-Test\\rack-demo.dwg",
+    "space": "model",
+    "activationId": 1
+  },
+  "coordinates": {
+    "frame": "WCS",
+    "unit": "mm",
+    "angleUnit": "deg"
+  },
+  "method": "create_group",
+  "args": {
+    "document_id": "from-status",
+    "space": "Model",
+    "if_revision": 0,
+    "expected_insunits": 4,
+    "group_id": "rack_001",
+    "parameters": {
+      "span": {
+        "value": 5000,
+        "unit": "mm"
+      }
+    },
+    "members": [
+      {
+        "id": "left",
+        "role": "左柱",
+        "entity": {
+          "type": "Line",
+          "layer": "0",
+          "start": [
+            0,
+            0,
+            0
+          ],
+          "end": [
+            0,
+            2000,
+            0
+          ]
+        }
+      },
+      {
+        "id": "right",
+        "role": "右柱",
+        "entity": {
+          "type": "Line",
+          "layer": "0",
+          "start": [
+            5000,
+            0,
+            0
+          ],
+          "end": [
+            5000,
+            3000,
+            0
+          ]
+        }
+      }
+    ],
+    "relations": [
+      {
+        "from": "left",
+        "to": "right",
+        "kind": "span"
+      }
+    ]
+  }
+}

@@ -5,7 +5,7 @@ namespace GcadAI.Core;
 /// <summary>One-shot permission for the last verified edit in the current document lifetime.</summary>
 internal sealed class UndoGuard
 {
-    private sealed record Entry(Job Owner, string Before, string After);
+    private sealed record Entry(Job Owner, string? Before, string? After);
     private Entry? _entry;
     private long? _revision;
 
@@ -24,6 +24,27 @@ internal sealed class UndoGuard
         string original = Wire.Digest(before);
         string updated = Wire.Digest(after);
         if (original != updated) _entry = new Entry(job, original, updated);
+    }
+
+    public void RecordExternal(Job job)
+    {
+        Clear();
+        _entry = new Entry(job, null, null);
+    }
+
+    public void ExecuteExternal(Job job, Func<long> revision, Func<bool> unchanged, Action confirm,
+        Action runNative, Func<bool> restored)
+    {
+        Check(job.Request, revision());
+        Rejection.Require(_entry is { Before: null, After: null } && unchanged(),
+            "STALE_UNDO", "回读结果已变化或缺少本次写入证据。");
+        confirm();
+        Check(job.Request, revision());
+        Clear();
+        job.BeginCommit();
+        runNative();
+        if (!restored()) throw new InvalidOperationException("U 未恢复原始对象状态。");
+        job.MarkCommitted();
     }
 
     // End of the write command may still generate host-owned database notifications.

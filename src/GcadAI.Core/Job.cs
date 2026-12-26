@@ -11,7 +11,7 @@ internal sealed class Job(Identity host, Request request)
     private bool? _committed = false;
     private string _phase = "queued";
 
-    public Request Request { get; } = request;
+    public Request Request { get; private set; } = request;
     public Identity Host { get; } = host;
     public Task<Response> Completion => _completion.Task;
     public string Phase { get { lock (_gate) return _phase; } }
@@ -128,6 +128,9 @@ internal sealed class Job(Identity host, Request request)
     private void Finish(Response result)
     {
         _phase = "done";
+        // The broker already retained the request digest. Do not keep large input arrays in history.
+        if (Request.Args.HasValue || Request.Options.HasValue)
+            Request = Request with { Args = null, Options = null };
         _completion.TrySetResult(result);
     }
 }

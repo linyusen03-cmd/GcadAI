@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "requestId": "demo-read-circles",
+  "action": "read",
+  "target": {
+    "sessionId": "from-status",
+    "documentId": "from-status",
+    "expectedPath": "C:\\CAD-Test\\rack-demo.dwg",
+    "space": "model",
+    "activationId": 1
+  },
+  "method": "query_entities",
+  "args": {
+    "document_id": "from-status",
+    "space": "Model",
+    "if_revision": 0,
+    "types": [
+      "Circle"
+    ],
+    "fields": [
+      "handle",
+      "center",
+      "radius",
+      "etag"
+    ],
+    "limit": 20
+  }
+}

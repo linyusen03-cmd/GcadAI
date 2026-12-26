@@ -15,6 +15,9 @@
         "status",
         "documents",
         "capabilities",
+        "read",
+        "subscribe",
+        "changes",
         "query",
         "verify",
         "prompt",
@@ -104,14 +107,92 @@
         "kind": {
           "enum": [
             "point",
-            "twoPoints"
+            "twoPoints",
+            "two_points",
+            "angle",
+            "distance",
+            "integer",
+            "real",
+            "string",
+            "keyword",
+            "entity",
+            "selection"
           ]
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "second_message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "timeout_ms": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600000
+            },
+            "max_length": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096
+            },
+            "allow_spaces": {
+              "type": "boolean"
+            },
+            "keywords": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 32,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              }
+            },
+            "default": {
+              "$ref": "#/$defs/payload"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
         }
       },
       "required": [
         "target",
         "kind"
-      ]
+      ],
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "keyword"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "options"
+        ],
+        "properties": {
+          "options": {
+            "required": [
+              "keywords"
+            ]
+          }
+        }
+      }
     },
     {
       "properties": {
@@ -131,12 +212,49 @@
           "items": {
             "$ref": "#/$defs/operation"
           }
+        },
+        "method": {
+          "$ref": "#/$defs/writeMethod"
+        },
+        "args": {
+          "$ref": "#/$defs/writeArgs"
         }
       },
       "required": [
         "target",
-        "coordinates",
-        "operations"
+        "coordinates"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "operations"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "method"
+                ]
+              },
+              {
+                "required": [
+                  "args"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "method",
+            "args"
+          ],
+          "not": {
+            "required": [
+              "operations"
+            ]
+          }
+        }
       ]
     },
     {
@@ -160,13 +278,50 @@
         },
         "validationId": {
           "$ref": "#/$defs/id"
+        },
+        "method": {
+          "$ref": "#/$defs/writeMethod"
+        },
+        "args": {
+          "$ref": "#/$defs/writeArgs"
         }
       },
       "required": [
         "target",
         "coordinates",
-        "operations",
         "validationId"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "operations"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "method"
+                ]
+              },
+              {
+                "required": [
+                  "args"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "method",
+            "args"
+          ],
+          "not": {
+            "required": [
+              "operations"
+            ]
+          }
+        }
       ]
     },
     {
@@ -235,7 +390,10 @@
     {
       "properties": {
         "action": {
-          "enum": ["acknowledge", "verification_failed"]
+          "enum": [
+            "acknowledge",
+            "verification_failed"
+          ]
         },
         "sessionId": {
           "$ref": "#/$defs/id"
@@ -251,6 +409,57 @@
         "sessionId",
         "referenceId",
         "receipt"
+      ]
+    },
+    {
+      "properties": {
+        "action": {
+          "const": "read"
+        },
+        "target": {
+          "$ref": "#/$defs/target"
+        },
+        "method": {
+          "$ref": "#/$defs/readMethod"
+        },
+        "args": {
+          "$ref": "#/$defs/args"
+        }
+      },
+      "required": [
+        "target",
+        "method",
+        "args"
+      ]
+    },
+    {
+      "properties": {
+        "action": {
+          "const": "subscribe"
+        },
+        "target": {
+          "$ref": "#/$defs/target"
+        }
+      },
+      "required": [
+        "target"
+      ]
+    },
+    {
+      "properties": {
+        "action": {
+          "const": "changes"
+        },
+        "target": {
+          "$ref": "#/$defs/target"
+        },
+        "since": {
+          "$ref": "#/$defs/cursor"
+        }
+      },
+      "required": [
+        "target",
+        "since"
       ]
     }
   ],
@@ -461,6 +670,90 @@
           ],
           "additionalProperties": false
         }
+      ]
+    },
+    "cursor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "payload": {
+      "type": [
+        "object",
+        "array",
+        "number",
+        "string",
+        "boolean"
+      ],
+      "items": {
+        "$ref": "#/$defs/payload"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/payload"
+      }
+    },
+    "args": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "$ref": "#/$defs/id"
+        },
+        "space": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "if_revision": {
+          "$ref": "#/$defs/cursor"
+        }
+      },
+      "required": [
+        "document_id",
+        "space",
+        "if_revision"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/payload"
+      }
+    },
+    "writeArgs": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/args"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "expected_insunits": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 255
+            }
+          },
+          "required": [
+            "expected_insunits"
+          ]
+        }
+      ]
+    },
+    "readMethod": {
+      "enum": [
+        "get_layers",
+        "get_selection",
+        "query_entities",
+        "verify_entities",
+        "read_block",
+        "catalog",
+        "read_group"
+      ]
+    },
+    "writeMethod": {
+      "enum": [
+        "create_entities_batch",
+        "update_entities_batch",
+        "create_layers_batch",
+        "create_group",
+        "update_group",
+        "isolate_block"
       ]
     }
   }

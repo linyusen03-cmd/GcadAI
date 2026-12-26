@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "requestId": "demo-validate-circle",
+  "action": "validate",
+  "target": {
+    "sessionId": "from-status",
+    "documentId": "from-status",
+    "expectedPath": "C:\\CAD-Test\\rack-demo.dwg",
+    "space": "model",
+    "activationId": 1
+  },
+  "coordinates": {
+    "frame": "WCS",
+    "unit": "mm",
+    "angleUnit": "deg"
+  },
+  "method": "create_entities_batch",
+  "args": {
+    "document_id": "from-status",
+    "space": "Model",
+    "if_revision": 0,
+    "expected_insunits": 4,
+    "entities": [
+      {
+        "type": "Circle",
+        "center": [
+          125,
+          250,
+          0
+        ],
+        "radius": 20,
+        "layer": "0"
+      }
+    ]
+  }
+}

@@ -48,7 +48,7 @@ internal static class Engine
 }
 
 // Never store this object in a plan or replay cache. Only UndoProof is detached.
-internal sealed class PreparedBatch
+internal sealed class PreparedBatch : IPreparedWrite
 {
     private readonly DrawingContext original;
     private readonly IWriteBatch batch;
@@ -131,6 +131,7 @@ internal sealed class PreparedBatch
         var c = Bind(doc, tx);
         return batch.Restored(c) && before.All(p => c.Find(p.Key) is Entity e && (string)Snapshot.EntityData(c, e)["etag"] == p.Value);
     }
+    public IChangeProof DetachProof() => CaptureProof();
     public UndoProof CaptureProof() => proof ?? throw Fault.Invalid("Precommit check required.");
     public JsonElement Receipt(string planId)
     {
@@ -143,7 +144,7 @@ internal sealed class PreparedBatch
 
 // No Document, ObjectId, transaction or live CAD wrapper escapes into the undo cache.
 // The host must check identity, activation, revision and non-target changes separately.
-internal sealed class UndoProof
+internal sealed class UndoProof : IChangeProof
 {
     private readonly Obj binding;
     private readonly Dictionary<long, string> before, after;

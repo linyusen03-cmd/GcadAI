@@ -55,7 +55,12 @@
     "saved": {
       "const": false
     },
-    "data": {},
+    "data": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
     "receipt": {
       "type": "string"
     },
@@ -71,7 +76,8 @@
         "integer",
         "null"
       ],
-      "minimum": 1
+      "minimum": 1,
+      "maximum": 9007199254740991
     }
   },
   "required": [
@@ -92,5 +98,308 @@
     "space",
     "activationId"
   ],
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "cursor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "ok": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "action": {
+            "enum": [
+              "discover",
+              "status",
+              "documents",
+              "capabilities",
+              "read",
+              "subscribe",
+              "changes",
+              "query",
+              "verify",
+              "prompt",
+              "validate",
+              "apply",
+              "undo",
+              "preview",
+              "request_status",
+              "cancel",
+              "acknowledge",
+              "verification_failed"
+            ]
+          },
+          "data": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "action": {
+            "enum": [
+              "read"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "revision": {
+                "$ref": "#/$defs/cursor"
+              },
+              "result": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "revision",
+              "result"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "action": {
+            "enum": [
+              "subscribe"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "revision": {
+                "$ref": "#/$defs/cursor"
+              },
+              "sequence": {
+                "$ref": "#/$defs/cursor"
+              },
+              "documentId": {
+                "type": "string"
+              },
+              "activationId": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "revision",
+              "sequence",
+              "documentId",
+              "activationId"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "action": {
+            "enum": [
+              "changes"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "documentId": {
+                "type": "string"
+              },
+              "sequence": {
+                "$ref": "#/$defs/cursor"
+              },
+              "requiresReread": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "changes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sequence": {
+                      "$ref": "#/$defs/cursor"
+                    },
+                    "source": {
+                      "enum": [
+                        "manual",
+                        "undo",
+                        "redo",
+                        "plugin"
+                      ]
+                    },
+                    "requestId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "objects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "handle": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "added",
+                              "deleted",
+                              "modified"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "handle",
+                          "kind"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "sequence",
+                    "source",
+                    "requestId",
+                    "objects"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "documentId",
+              "sequence",
+              "requiresReread",
+              "reason",
+              "changes"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "action": {
+            "enum": [
+              "validate"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "validationId": {
+                "type": "string"
+              },
+              "revision": {
+                "$ref": "#/$defs/cursor"
+              }
+            },
+            "required": [
+              "validationId",
+              "revision"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "action": {
+            "enum": [
+              "request_status",
+              "cancel"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "historical": {
+                "type": "boolean"
+              },
+              "referenceId": {
+                "type": "string"
+              },
+              "phase": {
+                "type": "string"
+              },
+              "cancelAccepted": {
+                "type": "boolean"
+              },
+              "result": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "historical",
+              "referenceId",
+              "phase",
+              "cancelAccepted",
+              "result"
+            ]
+          }
+        }
+      }
+    }
+  ]
 }

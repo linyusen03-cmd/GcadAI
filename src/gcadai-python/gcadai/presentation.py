@@ -71,6 +71,10 @@ def expand_rows(method, args):
     rows = unpack(args[key])
     if not rows or not all(isinstance(r, dict) and r for r in rows):
         raise ValueError(f"{key} 需要非空对象行。")
+    if method == "create_entities_batch" and any(
+            "layer" in row and (not isinstance(row["layer"], str) or not 1 <= len(row["layer"]) <= 255)
+            for row in rows):
+        raise ValueError("图层名称长度应为 1～255 个字符。")
     return {**args, key: rows}
 
 

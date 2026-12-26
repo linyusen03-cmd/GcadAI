@@ -103,10 +103,15 @@ internal sealed class LayerBatch : IWriteBatch
     {
         var result = new Obj
         {
-            ["document_id"] = token, ["space"] = space, ["count"] = Count,
-            ["dry_run"] = plan == null, ["committed"] = plan != null, ["layers"] = specs,
+            ["document_id"] = token,
+            ["space"] = space,
+            ["count"] = Count,
+            ["dry_run"] = plan == null,
+            ["committed"] = plan != null,
+            ["layers"] = specs,
             ["new_layers"] = specs.Select(s => (string)s["name"]).ToArray(),
-            ["handles"] = Array.Empty<string>(), ["layer_handles"] = handles.Select(h => h.ToString("X")).ToArray()
+            ["handles"] = Array.Empty<string>(),
+            ["layer_handles"] = handles.Select(h => h.ToString("X")).ToArray()
         };
         if (plan != null) result["plan_id"] = plan;
         return result;

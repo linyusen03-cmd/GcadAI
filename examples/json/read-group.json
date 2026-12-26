@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "requestId": "demo-read-group",
+  "action": "read",
+  "target": {
+    "sessionId": "from-status",
+    "documentId": "from-status",
+    "expectedPath": "C:\\CAD-Test\\rack-demo.dwg",
+    "space": "model",
+    "activationId": 1
+  },
+  "method": "read_group",
+  "args": {
+    "document_id": "from-status",
+    "space": "Model",
+    "if_revision": 0,
+    "group_id": "rack_001"
+  }
+}

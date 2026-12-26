@@ -32,8 +32,11 @@ internal static class SelectionReader
         }
         return new Obj
         {
-            ["selection_id"] = digest, ["selection_status"] = result.Status.ToString(),
-            ["count"] = ids.Length, ["entities"] = rows, ["offset"] = offset,
+            ["selection_id"] = digest,
+            ["selection_status"] = result.Status.ToString(),
+            ["count"] = ids.Length,
+            ["entities"] = rows,
+            ["offset"] = offset,
             ["next_offset"] = offset < ids.Length - rows.Count ? (object)(offset + rows.Count) : null!
         };
     }

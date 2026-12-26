@@ -111,12 +111,22 @@ internal sealed class CadChanges : IDisposable
             DBText text => new { text.TextString, point = text.Position.ToArray(), text.Rotation, text.Height },
             MText text => new { text.Contents, point = text.Location.ToArray(), text.Rotation, text.TextHeight },
             BlockReference block => new { point = block.Position.ToArray(), block.Rotation },
-            AlignedDimension dim => new { a = dim.XLine1Point.ToArray(), b = dim.XLine2Point.ToArray(),
-                point = dim.DimLinePoint.ToArray(), dim.DimensionText },
+            AlignedDimension dim => new
+            {
+                a = dim.XLine1Point.ToArray(),
+                b = dim.XLine2Point.ToArray(),
+                point = dim.DimLinePoint.ToArray(),
+                dim.DimensionText
+            },
             _ => null
         };
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(new { type = entity.GetType().Name,
-            layer = entity.LayerId.Handle.ToString(), entity.ColorIndex, data });
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            type = entity.GetType().Name,
+            layer = entity.LayerId.Handle.ToString(),
+            entity.ColorIndex,
+            data
+        });
         return Convert.ToHexString(SHA256.HashData(bytes));
     }
 

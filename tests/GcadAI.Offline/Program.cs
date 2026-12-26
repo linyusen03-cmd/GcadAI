@@ -66,6 +66,7 @@ internal static class Program
         ProtocolTests();
         HostTests();
         CrossDocumentTests();
+        MethodTests();
         BatchTests();
         UndoTests();
         BrokerTests();
@@ -209,6 +210,88 @@ internal static class Program
             const string path = @"C:\not-allowed\rack-demo.dwg";
             Expect("INSPECTION_ONLY", () => Binding.Check(Host,
                 Write with { Target = Target with { ExpectedPath = path } }, State with { FullName = path }));
+        });
+    }
+
+    private static void MethodTests()
+    {
+        static Request Parse(object value) => Wire.Parse(JsonSerializer.SerializeToUtf8Bytes(value, Wire.Json));
+        var target = Target;
+        var args = new { document_id = target.DocumentId, space = "Model", if_revision = 0 };
+        var coordinates = Write.Coordinates;
+        Test("methods/reject conflicting identity, revision and operation forms", () =>
+        {
+            Expect("BAD_TARGET", () => Parse(new
+            {
+                version = 2,
+                action = "read",
+                requestId = "m1",
+                target,
+                method = "query_entities",
+                args = new { document_id = "wrong", space = "Model", if_revision = 0 }
+            }));
+            Expect("BAD_TARGET", () => Parse(new
+            {
+                version = 2,
+                action = "read",
+                requestId = "m2",
+                target,
+                method = "get_layers",
+                args = new { document_id = target.DocumentId, space = "Model", if_revision = -1 }
+            }));
+            Expect("BAD_METHOD", () => Parse(new
+            {
+                version = 2,
+                action = "validate",
+                requestId = "m3",
+                target,
+                coordinates,
+                method = "create_group",
+                args,
+                operations = new[] { new { op = "line", id = "a" } }
+            }));
+            Expect("BAD_METHOD", () => Parse(new
+            { version = 2, action = "read", requestId = "m4", target, method = "update_group", args }));
+            Expect("BAD_CURSOR", () => Parse(new { version = 2, action = "changes", requestId = "m5", target }));
+        });
+        Test("methods/read-only v2 cannot queue an extended write", () =>
+        {
+            var b = new Broker(Host, inspectionOnly: true, extended: true);
+            var w = Parse(new
+            {
+                version = 2,
+                action = "validate",
+                requestId = "w",
+                target,
+                coordinates,
+                method = "create_entities_batch",
+                args
+            });
+            Check(b.Submit(w).Result.Code == "INSPECTION_ONLY" && b.Pending == null);
+            var r = Parse(new { version = 2, action = "read", requestId = "r", target, method = "get_layers", args });
+            var pending = b.Submit(r);
+            b.Pending!.Run(j => { Binding.Check(Host with { TestPaths = [] }, j.Request, State); return "read"; }, _ => { });
+            Check(pending.Result.Ok);
+            Check(new Broker(Host, extended: true).Submit(w with { Method = "isolate_block" }).Result.Code == "SCOPE_DENIED");
+        });
+        Test("methods/preview digest changes invalidate a plan", () =>
+        {
+            var w = Parse(new
+            {
+                version = 2,
+                action = "validate",
+                requestId = "c",
+                target,
+                coordinates,
+                method = "create_entities_batch",
+                args
+            });
+            var p = new Plans(TimeProvider.System);
+            var id = p.Issue(w, 0, "approved");
+            var apply = w with { RequestId = "d", Action = "apply", ValidationId = id };
+            Expect("STALE_PLAN", () => p.Consume(apply with { Method = "update_entities_batch" }, 0));
+            Expect("STALE_PLAN", () => p.Consume(apply with { Args = JsonSerializer.SerializeToElement(new { args, other = true }) }, 0));
+            Check(p.Consume(apply, 0) == "approved");
         });
     }
 

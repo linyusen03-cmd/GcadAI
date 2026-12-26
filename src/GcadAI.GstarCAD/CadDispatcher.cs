@@ -1,5 +1,7 @@
 using GcadAI.Core;
 using GcadAI.Protocol;
+using GcadAI.Tracking;
+using GcadAI.Input;
 using Gssoft.Gscad.ApplicationServices;
 using Gssoft.Gscad.DatabaseServices;
 using Gssoft.Gscad.EditorInput;
@@ -20,6 +22,7 @@ internal sealed partial class CadDispatcher
     private readonly UndoGuard _undo = new();
     private readonly CommandSlot _slot = new();
     private readonly DocumentRegistry<Document> _documents;
+    private readonly Dictionary<Document, CadChanges> _subscriptions = new(ReferenceEqualityComparer.Instance);
     private readonly Broker broker;
     private readonly string root;
     private readonly Action<string, object> log;
@@ -78,6 +81,14 @@ internal sealed partial class CadDispatcher
         docs.DocumentBecameCurrent -= OnActivated;
         docs.DocumentToBeDestroyed -= OnClosing;
         Invalidate();
+        foreach (var doc in _subscriptions.Keys.ToArray()) EndSubscription(doc);
+    }
+
+    private void EndSubscription(Document doc)
+    {
+        if (!_subscriptions.Remove(doc, out var tracker)) return;
+        try { tracker.Dispose(); }
+        catch (Exception e) { _eventFailure = true; LogError(e); }
     }
 
     private void Transition(DocumentCollectionEventArgs args, Action<Document> change)
@@ -86,6 +97,7 @@ internal sealed partial class CadDispatcher
         {
             if (args.Document == null)
             {
+                foreach (var doc in _subscriptions.Keys.ToArray()) EndSubscription(doc);
                 _documents.Reconcile([], null);
                 Invalidate();
                 return;
@@ -111,6 +123,7 @@ internal sealed partial class CadDispatcher
         Transition(e, doc =>
         {
             _slot.Closed(_documents.Open(doc).Id);
+            EndSubscription(doc);
             _documents.Close(doc);
         });
 
@@ -120,6 +133,7 @@ internal sealed partial class CadDispatcher
         _slot.Invalidate();
         _plans.Clear();
         _undo.Clear();
+        _proof = null;
         var prior = _watched;
         var previousDb = _watchedDatabase;
         var changed = _changeHandler;
@@ -150,6 +164,7 @@ internal sealed partial class CadDispatcher
             if (_slot.IsQueued(UndoCommand)
                 && string.Equals(e.GlobalCommandName, UndoCommand, StringComparison.OrdinalIgnoreCase)) return;
             _undo.Clear();
+            _proof = null;
         }
         catch (Exception error) { _undo.Clear(); LogError(error); }
     }
@@ -219,6 +234,8 @@ internal sealed partial class CadDispatcher
         var all = new List<Document>();
         foreach (Document item in docs) all.Add(item);
         _documents.Reconcile(all, doc);
+        foreach (var old in _subscriptions.Keys.Where(d => !all.Any(v => ReferenceEquals(v, d))).ToArray())
+            EndSubscription(old);
         if (_justOne != null)
         {
             Rejection.Require(doc != null && ReferenceEquals(_bound, doc) && IsTarget(doc, _justOne),
@@ -247,8 +264,7 @@ internal sealed partial class CadDispatcher
                 && editorQuiescent && cmdNames is string { Length: 0 };
             if (withLayers && idle && state.IsNamed)
             {
-                if (_fixtures != null && broker.Host.AllowsTest(state.FullName))
-                    Watch(doc, _documents.Open(doc));
+                if (_justOne == null) Watch(doc, _documents.Open(doc));
                 summary = Drawing.LayerSummary(doc.Database);
                 Rejection.Require(ReferenceEquals(docs.MdiActiveDocument, doc) && _documents.IsActive(doc)
                     && _documents.Open(doc).Activation == state.ActivationId && IsTarget(doc, state.FullName)
@@ -262,6 +278,7 @@ internal sealed partial class CadDispatcher
                     state.IsModelSpace ? "model" : "layout", state.ActivationId),
                 named = state.IsNamed,
                 state.Revision,
+                changeSequence = _subscriptions.TryGetValue(doc, out var subscribed) ? (long?)subscribed.Sequence : null,
                 state.IsReadOnly,
                 state.CmdActive,
                 state.Command,
@@ -310,10 +327,14 @@ internal sealed partial class CadDispatcher
             ?? throw new Rejection("NO_DOCUMENT", "没有活动图。");
         if (job.Request.Mutates || job.Request.Action == "validate")
             Rejection.Require(!_eventFailure && !broker.Blocked, "WRITE_BLOCKED", "写入或文档事件状态异常。");
-        Rejection.Require(_fixtures != null && ReferenceEquals(_watched, doc)
+        Rejection.Require(ReferenceEquals(_watched, doc)
             && _documents.IsActive(doc), "WRONG_DOCUMENT", "活动图已变化，请重新绑定。");
-        foreach (Document item in App.DocumentManager)
-            Rejection.Require(broker.Host.AllowsTest(item.Name), "WRONG_FIXTURE", "测试进程包含未授权文档。");
+        if (!job.Request.BoundRead)
+        {
+            Rejection.Require(_fixtures != null, "INSPECTION_ONLY", "当前会话仅允许只读查询。");
+            foreach (Document item in App.DocumentManager)
+                Rejection.Require(broker.Host.AllowsTest(item.Name), "WRONG_FIXTURE", "测试进程包含未授权文档。");
+        }
         var state = State(doc);
         if (command.Length > 0)
             log("context", new
@@ -335,13 +356,20 @@ internal sealed partial class CadDispatcher
             Rejection.Require(!App.DocumentManager.IsApplicationContext && doc.LockMode(true) is
                 DocumentLockMode.Write or DocumentLockMode.ExclusiveWrite or DocumentLockMode.AutoWrite
                 or DocumentLockMode.ProtectedAutoWrite, "NO_LOCK", "当前命令无已确认的文档写锁。");
-        _fixtures!.Check(state.FullName);
+        if (_fixtures != null) _fixtures.Check(state.FullName);
         return (doc, state);
     }
 
     private void OnIdle(object? sender, EventArgs e)
     {
         if (_inside) return;
+        if (_watched != null && _subscriptions.TryGetValue(_watched, out var subscribed))
+        {
+            _inside = true;
+            try { subscribed.Flush(); }
+            catch (Exception error) { subscribed.Gap("flush_failed"); LogError(error); }
+            finally { _inside = false; }
+        }
         _undo.OnIdle(Revision);
         if (broker.Pending is not { } job) return;
         if (_slot.IsWaiting(job)) return;
@@ -385,6 +413,19 @@ internal sealed partial class CadDispatcher
     {
         if (job.Request.Action is "status" or "discover" or "documents") return Status(job.Request.Action == "status");
         var (doc, state) = Check(job);
+        if (job.Request.Action is "subscribe" or "changes")
+        {
+            if (!_subscriptions.TryGetValue(doc, out var subscription))
+            {
+                Rejection.Require(job.Request.Action == "subscribe", "NO_SUBSCRIPTION", "请先绑定并订阅本次打开的文档。");
+                _subscriptions.Add(doc, subscription = new CadChanges(doc, state.DocumentId));
+            }
+            subscription.Flush();
+            if (job.Request.Action == "subscribe")
+                return new { state.DocumentId, state.ActivationId, state.Revision, subscription.Sequence };
+            return subscription.Changes(state.DocumentId, job.Request.Since!.Value);
+        }
+        if (job.Request.Method != null) return ExtendedRead(doc, state, job);
         if (job.Request.Action == "validate")
         {
             int count = Drawing.Validate(doc.Database, job.Request);
@@ -411,27 +452,34 @@ internal sealed partial class CadDispatcher
             if (editor == null) return;
             var answer = editor.GetString(new PromptStringOptions("\nGcadAI ") { AllowSpaces = false });
             if (answer.Status != PromptStatus.OK || _slot.Take(name, answer.StringResult) is not { } job) return;
+            var tracked = job.Request.Mutates && _watched != null ? _subscriptions.GetValueOrDefault(_watched) : null;
+            tracked?.BeforeJob(job.Request.RequestId, job.Request.Action == "undo");
             job.Run(j =>
             {
                 var (doc, state) = Check(j, name);
                 if (name == ApplyCommand)
                 {
-                    _plans.Consume(j.Request, state.Revision);
+                    var digest = _plans.Consume(j.Request, state.Revision);
                     _undo.Clear();
+                    _proof = null;
+                    if (j.Request.Method != null)
+                        return ExtendedApply(doc, state, j, digest);
                     return Drawing.Apply(doc, j, () => Check(j, name), (before, after) => _undo.Record(j, before, after));
                 }
                 if (name == UndoCommand)
                 {
                     Rejection.Require(doc.Database.TransactionManager.NumberOfActiveTransactions == 0,
                         "OUTER_TRANSACTION", "禁止在活动事务内执行 U。");
-                    var drawing = new Drawing(doc.Database);
-                    return _undo.Execute(j, () => Revision, drawing.Read, () => Check(j, name), () =>
+                    void RunNative()
                     {
                         doc.Editor.Command("_.U");
                         Rejection.Require(ReferenceEquals(_watched, doc)
                             && ReferenceEquals(App.DocumentManager.MdiActiveDocument, doc),
                             "WRONG_DOCUMENT", "撤销期间文档发生变化。");
-                    });
+                    }
+                    if (_proof != null) return UndoExtended(doc, j, _proof, RunNative);
+                    var drawing = new Drawing(doc.Database);
+                    return _undo.Execute(j, () => Revision, drawing.Read, () => Check(j, name), RunNative);
                 }
                 return name switch
                 {
@@ -440,12 +488,24 @@ internal sealed partial class CadDispatcher
                     _ => throw new Rejection("UNSUPPORTED", "无效的内部命令。")
                 };
             }, LogError);
+            if (tracked != null && job.Completion.IsCompletedSuccessfully)
+                tracked.AfterJob(job.Completion.Result.Committed, job.Completion.Result.Ok);
         }
         finally { _inside = false; }
     }
 
     private object Prompt(Document doc, Job job)
     {
+        if (job.Request.Options != null || job.Request.Kind is not ("point" or "twoPoints"))
+        {
+            try
+            {
+                string kind = job.Request.Kind == "twoPoints" ? "two_points" : job.Request.Kind!;
+                return InputEngine.Prompt(doc, kind, job.Request.Options,
+                    () => { job.CheckCancellation(); Check(job, InputCommand); });
+            }
+            catch (InputFault e) { throw new Rejection(e.Code, e.Message); }
+        }
         Rejection.Require(doc.Editor.CurrentUserCoordinateSystem.IsEqualTo(Matrix3d.Identity),
             "UNSUPPORTED_UCS", "M1 点选仅允许与 WCS 重合的 UCS。");
         int count = job.Request.Kind == "point" ? 1 : 2;

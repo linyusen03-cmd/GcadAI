@@ -66,8 +66,10 @@ internal sealed class BlockImpact
                 references.Add(block.Handle.Value, tag);
                 (definition.ObjectId == leaf.ObjectId ? direct : indirect).Add(new Obj
                 {
-                    ["handle"] = Hex(block.Handle), ["owner"] = Hex(owner.Handle),
-                    ["definition"] = Hex(definition.Handle), ["etag"] = tag,
+                    ["handle"] = Hex(block.Handle),
+                    ["owner"] = Hex(owner.Handle),
+                    ["definition"] = Hex(definition.Handle),
+                    ["etag"] = tag,
                     ["space"] = owner.IsLayout ? c.Read<Layout>(owner.LayoutId).LayoutName : null!
                 });
                 if (!owner.IsLayout) queue.Enqueue(owner);
@@ -79,8 +81,11 @@ internal sealed class BlockImpact
         {
             ["path"] = path.References.Select(b => Hex(b.Handle)).ToArray(),
             ["definitions"] = definitions.Select(p => new Obj { ["handle"] = p.Key.ToString("X"), ["etag"] = p.Value }).ToArray(),
-            ["direct"] = direct, ["indirect"] = indirect, ["direct_count"] = direct.Count,
-            ["indirect_count"] = indirect.Count, ["member_count"] = memberCount
+            ["direct"] = direct,
+            ["indirect"] = indirect,
+            ["direct_count"] = direct.Count,
+            ["indirect_count"] = indirect.Count,
+            ["member_count"] = memberCount
         };
         Digest = Summary.Digest();
     }
@@ -96,8 +101,13 @@ internal sealed class BlockImpact
         }
         return new Obj
         {
-            ["name"] = def.Name, ["comments"] = def.Comments, ["origin"] = Coordinates.XYZ(def.Origin), ["units"] = (int)def.Units,
-            ["scale"] = (int)def.BlockScaling, ["explodable"] = def.Explodable, ["members"] = tags
+            ["name"] = def.Name,
+            ["comments"] = def.Comments,
+            ["origin"] = Coordinates.XYZ(def.Origin),
+            ["units"] = (int)def.Units,
+            ["scale"] = (int)def.BlockScaling,
+            ["explodable"] = def.Explodable,
+            ["members"] = tags
         }.Digest();
     }
 

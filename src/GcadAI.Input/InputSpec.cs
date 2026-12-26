@@ -43,10 +43,17 @@ internal sealed class InputSpec
         if (args.ContainsKey("timeout_ms")) TimeoutMs = Integer("timeout_ms", 0, 1, 3600000);
         string prompt = kind switch
         {
-            "point" => "指定点", "two_points" => "指定第一点", "angle" => "指定角度（度）",
-            "distance" => "指定距离（图纸单位）", "integer" => "输入整数", "real" => "输入实数",
-            "string" => "输入文字", "keyword" => "选择关键字", "entity" => "选择一个图元",
-            "selection" => "选择图元，回车确认", _ => throw InputFault.Invalid("未知输入类型。")
+            "point" => "指定点",
+            "two_points" => "指定第一点",
+            "angle" => "指定角度（度）",
+            "distance" => "指定距离（图纸单位）",
+            "integer" => "输入整数",
+            "real" => "输入实数",
+            "string" => "输入文字",
+            "keyword" => "选择关键字",
+            "entity" => "选择一个图元",
+            "selection" => "选择图元，回车确认",
+            _ => throw InputFault.Invalid("未知输入类型。")
         };
         messages = [Text("message", prompt), kind == "two_points" ? Text("second_message", "指定第二点") : ""];
         switch (kind)
@@ -55,7 +62,9 @@ internal sealed class InputSpec
                 Min = Integer("min", int.MinValue, int.MinValue, int.MaxValue);
                 Max = Integer("max", int.MaxValue, int.MinValue, int.MaxValue);
                 break;
-            case "angle": case "distance": case "real":
+            case "angle":
+            case "distance":
+            case "real":
                 double lo = kind == "real" ? -1e12 : 0, hi = kind == "angle" ? 360 : 1e12;
                 Min = Number("min", lo); Max = Number("max", hi);
                 if (Min < lo || Max > hi) throw InputFault.Invalid("上下限超出输入类型范围。");
@@ -64,7 +73,8 @@ internal sealed class InputSpec
                 if (args.Remove("allow_spaces", out var spaces))
                     Spaces = spaces.ValueKind switch
                     {
-                        JsonValueKind.True => true, JsonValueKind.False => false,
+                        JsonValueKind.True => true,
+                        JsonValueKind.False => false,
                         _ => throw InputFault.Invalid("allow_spaces 须为布尔值。")
                     };
                 MaxLength = Integer("max_length", 1024, 1, 4096);

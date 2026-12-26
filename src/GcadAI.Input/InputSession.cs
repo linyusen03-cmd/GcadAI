@@ -32,7 +32,9 @@ internal static class InputSession
         }
         var output = new Dictionary<string, object>
         {
-            ["kind"] = spec.Kind, ["value"] = value!, ["used_default"] = used
+            ["kind"] = spec.Kind,
+            ["value"] = value!,
+            ["used_default"] = used
         };
         if (spec.Kind is "point" or "two_points") output["frame"] = "WCS";
         if (spec.Kind is "point" or "two_points" or "distance") output["unit"] = "drawing_units";

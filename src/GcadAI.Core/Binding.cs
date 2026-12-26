@@ -25,8 +25,10 @@ internal static class Binding
             "WRONG_DOCUMENT", "会话、活动文档或完整路径不符，拒绝转移请求。");
         Rejection.Require(state.ActivationId > 0 && t.ActivationId == state.ActivationId,
             "STALE_ACTIVATION", "图纸曾失活或改名，请重新读取目标。");
-        Rejection.Require(host.AllowsTest(state.FullName), "INSPECTION_ONLY", "该文档不在专用测试范围内。");
-        Rejection.Require(state.IsModelSpace && t.Space == "model", "WRONG_SPACE", "本次操作要求模型空间。");
+        if (!request.BoundRead)
+            Rejection.Require(host.AllowsTest(state.FullName), "INSPECTION_ONLY", "该文档不在专用测试范围内。");
+        Rejection.Require(state.IsModelSpace ? t.Space == "model" : request.BoundRead && t.Space == "layout",
+            "WRONG_SPACE", "当前空间与目标空间不符。");
         bool idle = state.CmdActive == 0 && string.IsNullOrEmpty(state.Command);
         bool executing = ownCommand.Length > 0 && state.CmdActive is 0 or 1
             && string.Equals(state.Command, ownCommand, StringComparison.OrdinalIgnoreCase);
@@ -45,15 +47,15 @@ internal static class Binding
 // A plan is valid for one matching apply only. A new validation supersedes the old one.
 internal sealed class Plans(TimeProvider clock)
 {
-    private sealed record Ticket(string Id, string Digest, string RequestId, long Revision, long Created);
+    private sealed record Ticket(string Id, string Digest, string RequestId, long Revision, long Created, string? PreviewDigest);
     private Ticket? _current;
 
     public void Clear() => _current = null;
 
-    public string Issue(Request request, long revision)
+    public string Issue(Request request, long revision, string? previewDigest = null)
     {
         _current = new Ticket(Guid.NewGuid().ToString("N"), request.PlanDigest(), request.RequestId,
-            revision, clock.GetTimestamp());
+            revision, clock.GetTimestamp(), previewDigest);
         return _current.Id;
     }
 
@@ -67,9 +69,11 @@ internal sealed class Plans(TimeProvider clock)
             "STALE_PLAN", "预检编号、图纸状态或批次不匹配，或预检已过期。");
     }
 
-    public void Consume(Request request, long revision)
+    public string? Consume(Request request, long revision)
     {
         Check(request, revision);
+        var digest = _current!.PreviewDigest;
         _current = null;
+        return digest;
     }
 }

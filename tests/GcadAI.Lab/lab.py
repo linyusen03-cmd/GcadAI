@@ -13,7 +13,7 @@ import time
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run")
-    parser.add_argument("action", choices=("status", "fixture", "open", "activate", "close"))
+    parser.add_argument("action", choices=("status", "fixture", "open", "activate", "close", "audit"))
     parser.add_argument("alias", nargs="?")
     args = parser.parse_args()
     if os.name != "nt" or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", args.run):
@@ -31,6 +31,10 @@ def main():
             parser.error("status takes no target")
     elif args.alias not in config["drawings"]:
         parser.error("Expected a configured drawing alias")
+    elif args.action == "audit" and args.alias not in ("E", "F"):
+        parser.error("Audit is limited to E and F")
+    elif args.action == "close" and args.alias in ("E", "F"):
+        parser.error("Automatic close is disabled for E and F")
     for relative in config["drawings"].values():
         drawing = root / relative
         if drawing.exists() and drawing.stat().st_nlink != 1:
@@ -50,7 +54,7 @@ def main():
     with temp.open("xb") as stream:
         stream.write(body + b" " + signature.encode("ascii"))
     temp.rename(lab / f"{seq}.req")  # On Windows rename refuses an existing destination.
-    deadline = time.monotonic() + 15
+    deadline = time.monotonic() + (60 if args.alias in ("E", "F") else 15)
     while time.monotonic() < deadline:
         try:
             reply = json.loads(response.read_text(encoding="utf-8"))

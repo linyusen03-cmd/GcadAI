@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "requestId": "demo-prompt-keyword",
+  "action": "prompt",
+  "target": {
+    "sessionId": "from-status",
+    "documentId": "from-status",
+    "expectedPath": "C:\\CAD-Test\\rack-demo.dwg",
+    "space": "model",
+    "activationId": 1
+  },
+  "kind": "keyword",
+  "options": {
+    "message": "选择方向",
+    "keywords": [
+      "东",
+      "西"
+    ],
+    "default": "东",
+    "timeout_ms": 90000
+  }
+}

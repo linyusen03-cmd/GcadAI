@@ -20,7 +20,9 @@ internal static class GroupEngine
 
     internal static Obj Result(string docId, Obj data) => new(data)
     {
-        ["document_id"] = docId, ["group_etag"] = data.Digest(), ["count"] = data.Objects("members").Length
+        ["document_id"] = docId,
+        ["group_etag"] = data.Digest(),
+        ["count"] = data.Objects("members").Length
     };
 
     internal static GroupBatch Prepare(Document doc, Transaction tx, string method, JsonElement args)
@@ -34,7 +36,7 @@ internal static class GroupEngine
     }
 }
 
-internal sealed class GroupBatch
+internal sealed class GroupBatch : IPreparedWrite
 {
     private sealed record Part(string Id, string Role, Mutation Change, object? LinePoint);
     private readonly DrawingContext original;
@@ -54,8 +56,11 @@ internal sealed class GroupBatch
         groupId = p.Str("group_id");
         data = new Obj
         {
-            ["group_id"] = groupId, ["schema_version"] = GroupData.Schema,
-            ["space"] = c.Space, ["insunits"] = (int)c.Db.Insunits, ["parameters"] = p.Map("parameters")
+            ["group_id"] = groupId,
+            ["schema_version"] = GroupData.Schema,
+            ["space"] = c.Space,
+            ["insunits"] = (int)c.Db.Insunits,
+            ["parameters"] = p.Map("parameters")
         };
         if (create)
         {
@@ -149,8 +154,11 @@ internal sealed class GroupBatch
         if (started) throw Fault.Invalid("Batch already started.");
         var result = new Obj(data)
         {
-            ["document_id"] = original.DocId, ["dry_run"] = true, ["committed"] = false,
-            ["count"] = AffectedCount, ["affected_count"] = AffectedCount,
+            ["document_id"] = original.DocId,
+            ["dry_run"] = true,
+            ["committed"] = false,
+            ["count"] = AffectedCount,
+            ["affected_count"] = AffectedCount,
             ["members"] = parts.Select(part =>
             {
                 var expected = new Obj(part.Change.Expected);
@@ -184,8 +192,11 @@ internal sealed class GroupBatch
             var actual = GroupStore.SnapshotOf(c, entity);
             members.Add(new Obj
             {
-                ["id"] = part.Id, ["role"] = part.Role, ["handle"] = Hex(entity.Handle),
-                ["etag"] = actual["etag"], ["actual"] = actual
+                ["id"] = part.Id,
+                ["role"] = part.Role,
+                ["handle"] = Hex(entity.Handle),
+                ["etag"] = actual["etag"],
+                ["actual"] = actual
             });
         }
         data["members"] = members;
@@ -220,6 +231,7 @@ internal sealed class GroupBatch
     private long[] CreatedHandles() => added.Concat(parts.Where(p => p.Change.Creating && p.Change.Handle != 0)
         .Select(p => p.Change.Handle)).ToArray();
 
+    public IChangeProof DetachProof() => CaptureProof();
     public GroupProof CaptureProof() => proof ?? throw Fault.Invalid("Precommit verification required.");
 
     public bool Restored(Document doc, Transaction tx) =>
@@ -240,7 +252,7 @@ internal sealed class GroupBatch
 }
 
 // Only value data leaves the command. The host independently validates document and undo eligibility.
-internal sealed record GroupProof(Obj Binding, string GroupId, string? Before, string After, long[] Created)
+internal sealed record GroupProof(Obj Binding, string GroupId, string? Before, string After, long[] Created) : IChangeProof
 {
     public bool Unchanged(Document doc, Transaction tx) =>
         GroupStore.Read(new DrawingContext(doc, tx, Binding), GroupId).Digest() == After;

@@ -111,7 +111,7 @@ internal sealed class PipeServer
         Response reply;
         try
         {
-            using var document = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 16 });
+            using var document = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = Wire.Json.MaxDepth });
             var root = document.RootElement;
             if (root.ValueKind == JsonValueKind.Object
                 && root.TryGetProperty("requestId", out var id) && id.ValueKind == JsonValueKind.String

@@ -9,8 +9,9 @@ from .presentation import MODES, encode, expand_rows, present
 from .transport import MAX_FRAME
 
 
-READ_METHODS = ("get_layers", "get_selection", "query_entities", "verify_entities", "catalog", "read_block")
-WRITE_METHODS = ("create_entities_batch", "update_entities_batch", "create_layers_batch", "isolate_block")
+READ_METHODS = ("get_layers", "get_selection", "query_entities", "verify_entities", "catalog", "read_block", "read_group")
+WRITE_METHODS = ("create_entities_batch", "update_entities_batch", "create_layers_batch", "isolate_block",
+                 "create_group", "update_group")
 _RESERVED = {
     "pid", "document_id", "space", "if_revision", "expected_insunits", "target", "coordinates",
     "session_id", "activation_id", "dry_run", "plan_id", "reuse_plan", "validationId", "output",
@@ -116,6 +117,6 @@ class Operations:
                 if not isinstance(reply["data"].get("receipt"), dict):
                     raise ValueError("已提交结果缺少业务回执。")
                 if verify is not None:
-                    verify(reply)
+                    return verify(reply)
 
             return self._client.send(request, verify=check)

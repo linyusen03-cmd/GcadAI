@@ -9,6 +9,10 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
     <Compile Include="..\GcadAI.GstarCAD\*.cs" Link="Host\%(Filename)%(Extension)" />
+    <Compile Include="..\GcadAI.Operations\*.cs" Link="Operations\%(Filename)%(Extension)" />
+    <Compile Include="..\GcadAI.Parameters\*.cs" Link="Parameters\%(Filename)%(Extension)" />
+    <Compile Include="..\GcadAI.Input\*.cs" Link="Input\%(Filename)%(Extension)" />
+    <Compile Include="..\GcadAI.Tracking\*.cs" Link="Tracking\%(Filename)%(Extension)" />
     <Reference Include="GcCoreMgd;GcDbMgd">
       <HintPath>$(GcadHome)\%(Identity).dll</HintPath>
       <Private>false</Private>

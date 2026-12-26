@@ -57,8 +57,11 @@ internal static class GroupStore
             }
             var marker = new Obj
             {
-                ["schema_version"] = GroupData.Schema, ["group_id"] = groupId,
-                ["version"] = data["version"], ["id"] = member["id"], ["role"] = member["role"]
+                ["schema_version"] = GroupData.Schema,
+                ["group_id"] = groupId,
+                ["version"] = data["version"],
+                ["id"] = member["id"],
+                ["role"] = member["role"]
             };
             Write(c, c.Read<DBDictionary>(entity.ExtensionDictionary), MarkerKey, marker, create, created);
         }
@@ -91,7 +94,8 @@ internal static class GroupStore
                 if (!found.TryAdd(key, (entity, marker)))
                     throw new Fault("GROUP_CONFLICT", "Duplicate member marker.", new Obj
                     {
-                        ["id"] = key, ["handles"] = new[] { Hex(found[key].Entity.Handle), Hex(entity.Handle) }
+                        ["id"] = key,
+                        ["handles"] = new[] { Hex(found[key].Entity.Handle), Hex(entity.Handle) }
                     });
             }
         }

@@ -34,7 +34,8 @@ class Case:
         cap = self.cad.call("capabilities")
         self.log("capabilities", cap)
         require(cap["sandboxOnly"] and not cap["inspectionOnly"] and cap["protocol"] == 2, "Require v2 Lab")
-        require({self.path(k) for k in "ABCD"} == set(cap["testPaths"]), "Wrong allowlist")
+        require(any({self.path(k) for k in group} == set(cap["testPaths"])
+                    for group in ("ABCD", "ABCDEF", "ABCDEFG")), "Wrong allowlist")
 
     def log(self, stage, value):
         self.out.write(json.dumps({"time": time.time(), "stage": stage, "data": value},

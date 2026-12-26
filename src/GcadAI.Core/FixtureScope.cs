@@ -13,6 +13,7 @@ internal sealed class FixtureScope
     private readonly Dictionary<string, string> _paths;
     public string[] Paths => _paths.Values.ToArray();
     public string First => _paths["A"];
+    public string? IsolationPath { get; }
 
     public FixtureScope(string root, string labPath, int pid, long startTicks)
     {
@@ -39,6 +40,14 @@ internal sealed class FixtureScope
             _paths.Add(key, Path.Combine(parent.FullName, key, "同名测试.dwg"));
         }
         Root = root;
+        string grant = Path.Combine(labPath, "isolate.local");
+        if (File.Exists(grant))
+        {
+            NoLinks(root, grant);
+            Rejection.Require(_paths.ContainsKey("E") && File.ReadAllText(grant).Trim() == $"{pid}:{startTicks}:E",
+                "WRONG_FIXTURE", "实例隔离权限仅可用于本次合成块样本。");
+            IsolationPath = _paths["E"];
+        }
         Check(First);
     }
 
@@ -58,7 +67,7 @@ internal sealed class FixtureScope
         if (!_digests.TryGetValue(path, out string? expected))
         {
             expected = Template;
-            if (_paths.GetValueOrDefault("B") == path || _paths.GetValueOrDefault("C") == path)
+            if (_paths.Any(p => p.Value == path && p.Key is "B" or "C" or "E" or "F" or "G"))
             {
                 string manifest = path + ".sha256";
                 NoLinks(Root, manifest);

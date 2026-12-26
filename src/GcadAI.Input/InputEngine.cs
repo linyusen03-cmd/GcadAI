@@ -25,7 +25,8 @@ internal static class InputEngine
 
     private static bool Ok(PromptStatus status) => status switch
     {
-        PromptStatus.OK => true, PromptStatus.None => false,
+        PromptStatus.OK => true,
+        PromptStatus.None => false,
         PromptStatus.Cancel => throw new InputFault("CANCELLED", "已取消本次输入。"),
         _ => throw new InputFault("INPUT_FAILED", "CAD 输入状态 " + status)
     };
@@ -49,35 +50,49 @@ internal static class InputEngine
             case "angle":
                 var angle = editor.GetAngle(new PromptAngleOptions(message)
                 {
-                    AllowNone = true, AllowZero = true, AllowArbitraryInput = false, UseAngleBase = false,
+                    AllowNone = true,
+                    AllowZero = true,
+                    AllowArbitraryInput = false,
+                    UseAngleBase = false,
                     UseDefaultValue = false
                 });
                 return Ok(angle.Status) ? InputSession.Degrees(angle.Value) : null;
             case "distance":
                 var distance = editor.GetDistance(new PromptDistanceOptions(message)
                 {
-                    AllowNone = true, AllowZero = true, AllowNegative = false, Only2d = false,
-                    AllowArbitraryInput = false, UseDefaultValue = false
+                    AllowNone = true,
+                    AllowZero = true,
+                    AllowNegative = false,
+                    Only2d = false,
+                    AllowArbitraryInput = false,
+                    UseDefaultValue = false
                 });
                 return Ok(distance.Status) ? distance.Value : null;
             case "integer":
                 var integer = editor.GetInteger(new PromptIntegerOptions(message)
                 {
-                    AllowNone = true, AllowZero = true, AllowNegative = true, AllowArbitraryInput = false,
+                    AllowNone = true,
+                    AllowZero = true,
+                    AllowNegative = true,
+                    AllowArbitraryInput = false,
                     UseDefaultValue = false
                 });
                 return Ok(integer.Status) ? integer.Value : null;
             case "real":
                 var number = editor.GetDouble(new PromptDoubleOptions(message)
                 {
-                    AllowNone = true, AllowZero = true, AllowNegative = true, AllowArbitraryInput = false,
+                    AllowNone = true,
+                    AllowZero = true,
+                    AllowNegative = true,
+                    AllowArbitraryInput = false,
                     UseDefaultValue = false
                 });
                 return Ok(number.Status) ? number.Value : null;
             case "string":
                 var text = editor.GetString(new PromptStringOptions(message)
                 {
-                    AllowSpaces = spec.Spaces, UseDefaultValue = false
+                    AllowSpaces = spec.Spaces,
+                    UseDefaultValue = false
                 });
                 return Ok(text.Status) && !string.IsNullOrEmpty(text.StringResult) ? text.StringResult : null;
             case "keyword":
@@ -88,15 +103,19 @@ internal static class InputEngine
             case "entity":
                 var entity = editor.GetEntity(new PromptEntityOptions(message)
                 {
-                    AllowNone = true, AllowObjectOnLockedLayer = true
+                    AllowNone = true,
+                    AllowObjectOnLockedLayer = true
                 });
                 guard();
                 return Ok(entity.Status) ? Handles(doc, [entity.ObjectId])[0] : null;
             case "selection":
                 var selection = editor.GetSelection(new PromptSelectionOptions
                 {
-                    MessageForAdding = message, AllowDuplicates = false, RejectObjectsFromNonCurrentSpace = true,
-                    RejectPaperspaceViewport = true, AllowSubSelections = false
+                    MessageForAdding = message,
+                    AllowDuplicates = false,
+                    RejectObjectsFromNonCurrentSpace = true,
+                    RejectPaperspaceViewport = true,
+                    AllowSubSelections = false
                 });
                 if (!Ok(selection.Status)) return null;
                 using (var set = selection.Value)

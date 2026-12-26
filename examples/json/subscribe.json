@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "requestId": "demo-subscribe",
+  "action": "subscribe",
+  "target": {
+    "sessionId": "from-status",
+    "documentId": "from-status",
+    "expectedPath": "C:\\CAD-Test\\rack-demo.dwg",
+    "space": "model",
+    "activationId": 1
+  }
+}

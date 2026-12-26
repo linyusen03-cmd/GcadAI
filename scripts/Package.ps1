@@ -13,6 +13,12 @@ try {
     $artifact = Get-Item -LiteralPath 'src\GcadAI.Plugin\bin\Release\net8.0-windows\GcadAI.Plugin.dll'
     $hash = (Get-FileHash -LiteralPath $artifact.FullName -Algorithm SHA256).Hash
     $version = ([xml](Get-Content 'Directory.Build.props' -Raw)).Project.PropertyGroup.Version
+    $head = git rev-parse HEAD
+    if ($LASTEXITCODE -ne 0 -or $artifact.VersionInfo.ProductVersion -ne "$version+$head") {
+        throw '程序集标识与当前源码提交不符。'
+    }
+    $changed = git status --porcelain -- 'src' 'Directory.Build.props' 'schemas' 'tests' 'scripts' 'examples/json' ':(exclude)tests/host'
+    if ($LASTEXITCODE -ne 0 -or $changed) { throw '发布前请先提交源码、接口及离线测试。' }
     $package = Join-Path $Work ('m2-' + $hash.Substring(0, 12).ToLowerInvariant())
     [void][IO.Directory]::CreateDirectory($package)
     $dll = Join-Path $package $artifact.Name
@@ -32,7 +38,7 @@ try {
             fixtureSha256 = Get-SandboxDigest (Join-Path $ProjectRoot 'sandbox\rack-demo.dwg')
             offlineReport = "reports/runs/offline-$stamp.txt"
             protocol = 2
-            scope = 'M2.1 read-only; write tests require a separate process-bound project fixture'
+            scope = 'M2 read-only; write tests require a separate process-bound project fixture'
         } | ConvertTo-Json | Set-Content -LiteralPath $manifest -Encoding utf8NoBOM
     }
     & "$PSScriptRoot\Check-Package.ps1" -Package $package

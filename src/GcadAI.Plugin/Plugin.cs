@@ -59,7 +59,8 @@ public sealed class Extension : IExtensionApplication
                 inspectionPath = scope.Bind(process.Id, process.StartTime.ToUniversalTime().Ticks,
                     App.GetSystemVariable("DWGTITLED"), doc.Name, doc.Database.Filename);
             }
-            var broker = new Broker(host, inspectionOnly: fixtures == null);
+            var broker = new Broker(host, inspectionOnly: fixtures == null, extended: inspectionPath == null,
+                isolationPath: fixtures?.IsolationPath);
             _dispatcher = new CadDispatcher(broker, root, Log, fixtures, inspectionPath);
             _dispatcher.Attach();
             _server = new PipeServer(broker, Log, wake: CreateWakeup());
