@@ -17,6 +17,25 @@ void Reject(Action action, string code)
 static JsonElement Parse(string text) => JsonSerializer.Deserialize<JsonElement>(text);
 static Obj Data(string text) => Json.Import(Parse(text));
 const string header = """{"document_id":"d","space":"Model","if_revision":0,"expected_insunits":4,""";
+JsonElement BatchOf(int n, bool blocks) => JsonSerializer.SerializeToElement(new
+{
+    document_id = "d", space = "Model", if_revision = 0, expected_insunits = 4,
+    entities = Enumerable.Range(0, n).Select(i => new { type = blocks ? (i % 2 == 0 ? "INSERT" : "blockreference") : "Line" })
+});
+Assert(WriteArguments.Parse(WriteArguments.Create, BatchOf(1000, true)).Objects("entities").Length == 1000,
+    "block policy includes the measured baseline");
+Reject(() => WriteArguments.Parse(WriteArguments.Create, BatchOf(1001, true)), "BATCH_LIMIT");
+Reject(() => WriteArguments.Parse(WriteArguments.Create, BatchOf(10000, true)), "BATCH_LIMIT");
+Assert(WriteArguments.Parse(WriteArguments.Create, BatchOf(20000, false)).Objects("entities").Length == 20000,
+    "unrelated geometry is not limited by block count");
+var copies = new BlockBudget();
+copies.Include(1, 2);
+copies.Include(999, 1998);
+Reject(() => copies.Include(1, 0), "BATCH_LIMIT");
+var attributes = new BlockBudget();
+attributes.Include(10, 2000);
+Reject(() => attributes.Include(1, 1), "BATCH_LIMIT");
+Reject(() => new BlockBudget().Include(1001, 0), "BATCH_LIMIT");
 var create = Parse(header + """
 "entities":[{"type":"Arc","start_angle":90,"end_angle":270},{"type":"Hatch","pattern_angle":45},
 {"type":"BlockReference","rotation":90,"attributes":{"angle":"用户文本","rotation":"标签"}}]}

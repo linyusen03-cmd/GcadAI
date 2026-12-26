@@ -56,7 +56,8 @@ namespace GcadAI.Operations
             var seen = new HashSet<long>();
             var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var items = p.Objects(create ? "entities" : "updates", 1, create ? 50000 : 10000);
-            int totalCells = 0, totalVertices = 0, totalAttributes = 0;
+            int totalCells = 0, totalVertices = 0;
+            var blocks = new BlockBudget();
             var timer = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < items.Length; i++)
             {
@@ -67,9 +68,9 @@ namespace GcadAI.Operations
                     Mutation op = Writer.Prepare(c, items[i], create, layers);
                     totalCells += op.CellCount;
                     totalVertices += op.VertexCount;
-                    totalAttributes += op.AttributeCount;
-                    if (totalCells > 50000 || totalVertices > 250000 || totalAttributes > 100000)
-                        throw new Fault("BATCH_LIMIT", "Batch exceeds 50000 native cells, 250000 polyline vertices or 100000 attributes.");
+                    if (op.Kind == "BlockReference") blocks.Include(1, op.AttributeCount);
+                    if (totalCells > 50000 || totalVertices > 250000)
+                        throw new Fault("BATCH_LIMIT", "Batch exceeds 50000 native cells or 250000 polyline vertices.");
                     if (!create && !seen.Add(op.Handle))
                         throw Fault.Invalid("Multiple edits to one handle. Combine changes in set.");
                     if (op.Layer != null)

@@ -221,6 +221,7 @@ namespace GcadAI.Operations
                 c.WritableLayer(e.Layer);
                 if (block)
                 {
+                    blockBudget.Include(matrixCount, 0);
                     var b = (BlockReference)e;
                     BlockReader.GuardReference(c, b);
                     var def = c.Read<BlockTableRecord>(b.BlockTableRecord);

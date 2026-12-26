@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\..\src\GcadAI.Protocol\BlockLimits.cs" Link="Protocol\BlockLimits.cs" />
     <Compile Include="..\..\src\GcadAI.Operations\Objects.cs;..\..\src\GcadAI.Operations\Json.cs;..\..\src\GcadAI.Operations\Measurements.cs;..\..\src\GcadAI.Operations\WriteArguments.cs;..\..\src\GcadAI.Operations\Window2.cs" />
   </ItemGroup>
 </Project>

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Compile-only compatibility probe. The host links the sources, never this library. -->
   <ItemGroup>
+    <Compile Include="..\GcadAI.Protocol\BlockLimits.cs" Link="Protocol\BlockLimits.cs" />
     <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
     <Reference Include="GcCoreMgd;GcDbMgd">
       <HintPath>$(GcadHome)\%(Identity).dll</HintPath>

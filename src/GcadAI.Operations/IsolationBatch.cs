@@ -36,6 +36,8 @@ internal sealed class IsolationBatch : IWriteBatch
         rootSignature = Signature(c, root, true, false);
         newPath = new long[names.Length];
         newPath[0] = Original.Root;
+        var copiedBlocks = new BlockBudget();
+        copiedBlocks.Include(1, root.AttributeCollection.Count);
         foreach (var def in path.Definitions)
         {
             Writer.GuardTree(c, def);
@@ -45,7 +47,9 @@ internal sealed class IsolationBatch : IWriteBatch
             foreach (ObjectId id in def)
             {
                 if (id.IsNull || id.IsErased) continue;
-                Guard(c, c.Read<Entity>(id));
+                var member = c.Read<Entity>(id);
+                if (member is BlockReference nested) copiedBlocks.Include(1, nested.AttributeCollection.Count);
+                Guard(c, member);
             }
         }
         edits = p.Objects("updates", 1, 1000);

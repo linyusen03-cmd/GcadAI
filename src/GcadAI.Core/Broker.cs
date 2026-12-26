@@ -75,7 +75,8 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
         {
             if (_stopped) return Reject("STOPPED", "服务已停止。");
             if (InspectionOnly && !InspectionActions.Contains(r.Action) && !(extended && r.BoundRead))
-                return Reject("INSPECTION_ONLY", "本次接入仅允许读取文档状态与图层摘要。");
+                return Reject("INSPECTION_ONLY", extended ? "普通发布包仅允许状态、图元查询和变化订阅。"
+                    : "本次接入仅允许读取文档状态与图层摘要。");
             if (!extended && (r.Method != null || r.BoundRead))
                 return Reject("UNSUPPORTED", "当前会话不支持扩展操作。");
             if (_history.TryGetValue(r.RequestId, out var old))
@@ -131,6 +132,8 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                     prompts = InspectionOnly ? Array.Empty<string>() : Wire.Prompts,
                     maxCreate = extended && !InspectionOnly ? 50000 : 0,
                     maxUpdate = extended && !InspectionOnly ? 10000 : 0,
+                    maxBlockReferences = extended && !InspectionOnly ? BlockLimits.References : 0,
+                    maxBlockAttributes = extended && !InspectionOnly ? BlockLimits.Attributes : 0,
                     Host.TestPaths,
                     protocol = Wire.Version,
                     operations = InspectionOnly ? Array.Empty<string>() : new[] { "line", "setLine", "dimAligned" },

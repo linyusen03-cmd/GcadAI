@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <Compile Include="..\GcadAI.Protocol\BlockLimits.cs" Link="Protocol\BlockLimits.cs" />
     <Compile Include="..\GcadAI.Operations\*.cs" Link="Operations\%(Filename)%(Extension)" />
     <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
     <Reference Include="GcCoreMgd;GcDbMgd">

@@ -24,6 +24,7 @@ namespace GcadAI.Operations
         private readonly List<Obj> details = new List<Obj>();
         private readonly Obj counts = new Obj();
         private int budget;
+        private readonly BlockBudget blockBudget = new();
         private long vertexBudget;
         public int AffectedCount { get; private set; }
         public int Count => details.Count;

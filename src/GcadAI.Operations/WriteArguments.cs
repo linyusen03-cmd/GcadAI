@@ -1,6 +1,24 @@
 using System.Text.Json;
+using GcadAI.Protocol;
 
 namespace GcadAI.Operations;
+
+// Count across the whole transaction. An explicit rejection preserves atomicity
+// and prevents a large undo record from being created in the first place.
+internal sealed class BlockBudget
+{
+    private int references, attributes;
+
+    internal void Include(int count, int attributeCount)
+    {
+        if (count < 0 || attributeCount < 0 || count > BlockLimits.References - references ||
+            attributeCount > BlockLimits.Attributes - attributes)
+            throw new Fault("BATCH_LIMIT", $"每笔事务最多处理 {BlockLimits.References} 个块参照、" +
+                $"{BlockLimits.Attributes} 个属性。整批未执行，请重新核对范围，不会自动拆分。");
+        references += count;
+        attributes += attributeCount;
+    }
+}
 
 // The outer endpoint owns process/document binding, permissions and plan lifetime.
 // This layer takes a private value copy and only accepts concrete, pinned arguments.
@@ -50,7 +68,13 @@ internal static class WriteArguments
                 break;
             case Create:
                 p.Only("document_id", "space", "expected_insunits", "if_revision", "new_layers", "entities");
-                foreach (Obj item in p.Objects("entities")) Angles.Import(item);
+                var blocks = new BlockBudget();
+                foreach (Obj item in p.Objects("entities"))
+                {
+                    if (item.Str("type").ToUpperInvariant() is "BLOCKREFERENCE" or "INSERT")
+                        blocks.Include(1, item.Has("attributes") ? item.Map("attributes").Count : 0);
+                    Angles.Import(item);
+                }
                 break;
             case Update when p.Has("operations"):
                 p.Only("document_id", "space", "expected_insunits", "if_revision", "operations");
