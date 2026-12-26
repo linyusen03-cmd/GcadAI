@@ -306,7 +306,7 @@ class Client:
                 raise GcadError(result)
             original = result["data"].get("result")
             if not original or not original["ok"] or original["action"] not in _WRITE:
-                raise GcadError({"ok": False, "code": "NOT_COMMITTED", "message": "未取得可核实的成功提交结果。"})
+                raise GcadError({"ok": False, "code": "UNVERIFIED_COMMIT", "message": "未取得可核实的成功提交结果。"})
             state = self.call("status")
             if state.get("blocked") is True:
                 raise GcadError({"ok": False, "code": "WRITE_BLOCKED", "message": "宿主已停写。"})
@@ -320,7 +320,9 @@ class Client:
             except ValueError as exc:
                 raise GcadError({"ok": False, "code": "UNVERIFIED_DOCUMENT", "message": str(exc)}) from exc
             self._bound = target.copy()
-            self._uncertain = (reference_id, original["action"], {**target, "activationId": original["activationId"]})
+            self._uncertain = (reference_id, original["action"], {
+                key: original[key] for key in ("sessionId", "documentId", "activationId", "expectedPath", "space")
+            })
 
             def check(reply):
                 verified = verify(reply)

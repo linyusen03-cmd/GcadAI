@@ -166,6 +166,11 @@ class Loopback(PipeCase):
         with self.assertRaises(ValueError):
             self.client.send(make_request("status", overflow="x" * MAX_FRAME))
 
+    def test_burst_reconnect_does_not_replay_operations(self):
+        for _ in range(20):
+            with Client(self.endpoint, timeout=2) as client:
+                self.assertTrue(client.call("capabilities")["sandboxOnly"])
+
     def test_preflight_single_use_and_exact_replay(self):
         fields = payload(self.target)
         pre = self.client.call("validate", **fields)

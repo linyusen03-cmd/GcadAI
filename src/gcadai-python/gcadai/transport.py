@@ -95,13 +95,23 @@ class Pipe:
         self.endpoint = endpoint
         self._handle = None
 
-    def _open(self):
+    def _open(self, until):
         if self._handle is not None:
             return
-        handle = _winapi.CreateFile(
-            self.endpoint.path, _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0, 0,
-            _winapi.OPEN_EXISTING, _winapi.FILE_FLAG_OVERLAPPED | _SECURITY_IDENTIFICATION, 0,
-        )
+        # The server may still be recycling a disconnected instance. No bytes
+        # have been sent yet. A failure after CreateFile must never retry a write.
+        while True:
+            try:
+                handle = _winapi.CreateFile(
+                    self.endpoint.path, _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0, 0,
+                    _winapi.OPEN_EXISTING, _winapi.FILE_FLAG_OVERLAPPED | _SECURITY_IDENTIFICATION, 0,
+                )
+                break
+            except OSError as exc:
+                remaining = until - time.monotonic()
+                if exc.winerror != 231 or remaining <= 0:  # ERROR_PIPE_BUSY
+                    raise
+                time.sleep(min(0.025, remaining))
         try:
             actual = wt.ULONG()
             if not _PID(handle, ct.byref(actual)):
@@ -119,7 +129,7 @@ class Pipe:
         if not 0 < timeout <= 3600:
             raise ValueError("超时范围为 0 至 3600 秒，不含 0。")
         until = time.monotonic() + timeout
-        self._open()
+        self._open(until)
         try:
             frame = struct.pack("<I", len(body)) + body
             op, error = _winapi.WriteFile(self._handle, frame, overlapped=True)

@@ -59,15 +59,18 @@ except TransportError as exc:
 | `client.reconnect()` | 仅重新握手原端点，不清除任务绑定和未决编号 |
 | `client.call(action, **fields)` | 返回响应的 `data`，业务失败抛出 `GcadError` |
 | `client.send(request, verify=None)` | 返回完整响应。使用 `make_request` 构造 v2 请求，提交成功时可在确认回执前执行独立复核 |
-| `client.request_status(reference_id)`、`client.cancel(reference_id)` | 仅限获准测试会话。运行中查询或取消使用同一会话的另一条连接 |
+| `client.request_status(reference_id)`、`client.cancel(reference_id)` | 仅限获准测试会话。查询和取消均不会确认回执。运行中查询或取消使用同一会话的另一条连接 |
+| `client.reconcile(reference_id, *, verify)` | 在原会话、原文档的当前激活中独立复核，再确认待收回执。成功返回原提交响应，不包含回执凭据 |
 
 原始 `status`、`documents` 和 `discover` 可观察当前状态，不改变任务绑定。文档标识在同一打开实例中保持不变。切出再切回将改变 `activationId`，关闭重开将改变 `documentId`。任务按会话、文档实例、激活序号、完整路径和空间固定目标。旧目标失效后，新任务需重新读取及预检。不得替换旧请求的目标继续提交。
 
 ## 权限、恢复与兼容
 
-默认 `inspectionOnly=true`，仅允许 `capabilities`、`discover`、`documents` 和 `status`。即使图纸本身可写，也不构成改图授权。只有明确获准的测试会话才开放图元操作，且目标必须在 `capabilities.data.testPaths` 内并位于模型空间。宿主会再次校验权限、激活序号和操作条件。
+默认 `inspectionOnly=true`，可使用 `capabilities`、`discover`、`documents` 和 `status`。如握手的 `actions` 另行列出 `read`、`changes` 或 `subscribe`，可对绑定目标使用相应只读操作。即使图纸本身可写，也不构成改图授权。写入只对明确获准的测试会话开放，目标必须在 `capabilities.data.testPaths` 内并位于模型空间。宿主会再次校验权限、激活序号和操作条件。
 
 - `send 文件名.json` 发送完整 v2 请求。所有图纸操作必须携带原始 `target`，包括正整数 `activationId`，范围为 1 至 9007199254740991。预检和提交必须保留相同目标。
 - [支架样例](../../examples/python/rack.py)仅用于已获准的 `sandbox/rack-demo.dwg` 毫米制模型空间。默认只预检。后续修改、回读、预览及撤销后核对要求原记录的编号、目标和激活序号全部匹配。不得把旧记录转给重新打开的副本。
-- 断线、超时或回执不符时停止新写入。用 `scripts/gcad.py --session $session request_status $requestId` 查询原编号。以 `data.result` 中原文档、原激活序号和提交结论为准。SDK 会核对并确认有效的成功回执。历史结果仅描述当时的操作，当前图仍须独立读取。未知时保留现场，禁止自动重发。宿主重启后旧会话无法继续查询。
+- 断线、超时或回执不符时停止新写入。用 `scripts/gcad.py --session $session request_status $requestId` 查询原编号。完成记录标有 `data.historical=true`，`data.result` 保留原文档、原激活序号和提交结论。查询和带有 `replayed=true` 的重复请求都不会解除待确认状态。未知时保留现场，禁止自动重发。宿主重启后旧会话无法继续查询。
+- 只有首次成功响应可由 SDK 自动确认。恢复时切回原图，调用 `client.reconcile(request_id, verify=check)`。SDK 核实原会话、文档实例、完整路径和空间，允许切回后的新激活序号。关闭重开即使同路径也拒绝。同步回调 `check(original)` 应使用 `client.bind(original["expectedPath"])["target"]` 获取当前目标，按原句柄独立回读并与预期核对。核对失败须抛出异常或返回 `False`。SDK 再次核实当前绑定后才确认回执。不得用空回调、历史结果或旧目标代替回读。
+- 首次提交和恢复时的独立复核失败均报告 `CLIENT_CHECK_FAILED`，已提交的操作仍为 `committed=true`。SDK 向主机发送 `verification_failed`，主机确认后整会话停写至重启。查询、重连和其他客户端均不能解除。若报告发送失败，当前客户端维持停写，宿主状态未知，须保留现场并人工复核。
 - 客户端仅发现 `GcadAI.v2.`，离线回环仅使用 `GcadAITest.v2.`。不尝试旧管道，不替旧请求补目标。M1.5、M1.6 和 Bridge 的 v1 客户端使用各自原包与原授权范围。
