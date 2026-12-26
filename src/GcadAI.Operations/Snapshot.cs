@@ -221,6 +221,7 @@ namespace GcadAI.Operations
                 case Leader leader:
                     map["arrow"] = leader.HasArrowHead;
                     map["dim_style"] = leader.DimensionStyleName;
+                    map["dim_scale"] = leader.Dimscale;
                     map["vertices"] = Enumerable.Range(0, leader.NumVertices).Select(i => XYZ(leader.VertexAt(i))).ToArray();
                     break;
                 case MLeader ml:

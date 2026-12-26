@@ -25,6 +25,16 @@ internal sealed class Window2
 
     internal bool Point(double x, double y) => x >= left && x <= right && y >= bottom && y <= top;
 
+    // Bounds can prove a nonempty annotation lies wholly in or wholly out. A partial
+    // overlap cannot establish a hit, in particular across whitespace between glyphs.
+    internal bool? Enclosure(double x, double y, double x2, double y2)
+    {
+        if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(x2) || !double.IsFinite(y2) ||
+            x > x2 || y > y2) return null;
+        if (x2 < left || x > right || y2 < bottom || y > top) return false;
+        return Point(x, y) && Point(x2, y2) ? true : null;
+    }
+
     internal bool Line(double x, double y, double x2, double y2)
     {
         if (Within) return Point(x, y) && Point(x2, y2);

@@ -360,6 +360,21 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         var pathToActOn = fixtures[target];
         switch (action)
         {
+            case "openreadonly":
+                Check(target == "B" && !opened.ContainsKey("B"), "READONLY_TARGET");
+                Verify(pathToActOn);
+                var readOnly = DocumentCollectionExtension.Open(docs, pathToActOn, true);
+                Check(readOnly != null && readOnly.IsReadOnly && Paths.Equals(readOnly.Name, pathToActOn)
+                      && Paths.Equals(readOnly.Database.Filename, pathToActOn), "READONLY_NOT_CONFIRMED");
+                Verify(pathToActOn);
+                return new { action, target, requested = true, path = pathToActOn, readOnly = true };
+            case "inspectselection":
+            case "pickfirst":
+            case "clearfirst":
+            case "abort":
+                Check(target == "A" && active != null && ReferenceEquals(active, opened.GetValueOrDefault("A")),
+                      "NEED_A");
+                return RunProbe(active!, action);
             case "register":
                 Check(target == "G" && active != null && ReferenceEquals(active, opened.GetValueOrDefault("D"))
                       && !opened.ContainsKey("G"), "REOPEN_TARGET");

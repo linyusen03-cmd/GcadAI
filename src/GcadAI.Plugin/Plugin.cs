@@ -144,7 +144,10 @@ public sealed class Extension : IExtensionApplication
 
 public static class Commands
 {
-    private const CommandFlags Flags = CommandFlags.Modal | CommandFlags.NoBlockEditor | CommandFlags.NoHistory;
+    // Keep the user's pickfirst set when invoking a native preview or an unrelated
+    // command. No write plan resolves its targets from the current selection.
+    private const CommandFlags Flags = CommandFlags.Modal | CommandFlags.NoBlockEditor | CommandFlags.NoHistory
+        | CommandFlags.Redraw | CommandFlags.UsePickSet;
 
     [CommandMethod(CadDispatcher.ApplyCommand, Flags)]
     public static void Apply() => Extension.Execute(CadDispatcher.ApplyCommand);

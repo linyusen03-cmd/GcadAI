@@ -69,6 +69,11 @@ Reject(() => WriteArguments.ArrayCount(Data("""{"op":"array_polar","count":5001,
 Reject(() => WriteArguments.ArrayCount(Data("""{"op":"array_rect","rows":1,"columns":1,"targets":[{}]}""")), "BATCH_LIMIT");
 var crossing = new Window2(Data("""{"window":[0,0,1,1],"window_mode":"crossing"}"""));
 var within = new Window2(Data("""{"window":[0,0,1,1],"window_mode":"within"}"""));
+Assert(crossing.Enclosure(1.01, 0, 2, 1) == false, "disjoint annotation");
+Assert(within.Enclosure(0, 0.2, 1, 0.9) == true, "whole annotation");
+Assert(crossing.Enclosure(-1, -1, 2, 2) == null, "window wholly within text box does not prove contact");
+Assert(crossing.Enclosure(1, 0, 2, 2) == null, "touching glyph box cannot prove contact");
+Assert(within.Enclosure(2, 0, 0, 1) == null, "invalid extents cannot prove contact");
 Assert(!crossing.Line(-1,0.9,0.9,2), "diagonal extents overlap without a crossing");
 Assert(crossing.Line(-1,0.5,2,0.5) && !within.Line(-1,0.5,2,0.5), "crossing vs within");
 Assert(crossing.Line(-1,1,1,-1) && within.Line(0,0,1,1), "inclusive corner");
@@ -105,4 +110,55 @@ foreach (var invalid in new[]
 })
     Reject(() => WriteArguments.Parse("isolate_block", Parse(invalid)), "INVALID_PARAMS");
 Reject(() => WriteArguments.Parse("edit_shared_block", Parse(isolate)), "METHOD_NOT_FOUND");
+// E02. Exercise the same argument and original-value policy as the native writer.
+const string originalLayer = """
+{"name":"M2_E02","handle":"1A","current":false,"locked":false,"frozen":false,"off":false,"hidden":false,
+ "dependent":false,"plottable":true,"color_index":7,"color_method":"ByAci","lineweight":-3,"description":"","linetype":"Continuous"}
+""";
+static Obj LayerEdit(string fields, string prior = originalLayer, string name = "M2_E02", string handle = "1A") =>
+    new() { ["name"] = name, ["handle"] = handle, ["before"] = Data(prior), ["set"] = Data(fields) };
+
+static Obj LayerRequest(params Obj[] edits)
+{
+    var args = Data(header + "\"layer_updates\":[]}");
+    args["layer_updates"] = edits;
+    return WriteArguments.Parse(LayerChanges.Method, Json.Export(args));
+}
+
+const string styleEdit = """{"color_index":3,"lineweight":25,"linetype":"DASHED","plottable":false}""";
+var validated = LayerRequest(LayerEdit(styleEdit)).Objects("layer_updates")[0];
+var live = Data(originalLayer);
+var styled = LayerChanges.Expect(live, validated);
+Assert(styled.Int("color_index", 1, 255) == 3 && styled.Int("lineweight", -3, 211) == 25 &&
+    !styled.Bool("plottable") && styled.Str("linetype") == "DASHED", "layer style expected state");
+Assert(live.Digest() == Data(originalLayer).Digest(), "layer expected state does not mutate input");
+var hiddenByOff = LayerChanges.Expect(live, LayerRequest(LayerEdit("""{"off":true}""")).Objects("layer_updates")[0]);
+Assert(hiddenByOff.Bool("off"), "explicit off");
+string oldOff = Json.Export(hiddenByOff).GetRawText();
+var reopened = LayerChanges.Expect(hiddenByOff, LayerRequest(LayerEdit("""{"off":false}""", oldOff)).Objects("layer_updates")[0]);
+Assert(reopened.Digest() == live.Digest(), "off then on preserves original values");
+Reject(() => LayerRequest(LayerEdit(styleEdit, oldOff)), "PROTECTED_LAYER");
+Reject(() => LayerChanges.Expect(live, LayerEdit("""{"off":false}""")), "INVALID_PARAMS");
+Reject(() => LayerRequest(LayerEdit(styleEdit), LayerEdit(styleEdit)), "INVALID_PARAMS");
+Reject(() => LayerRequest(LayerEdit(styleEdit, handle: "2B")), "STALE_LAYER");
+Reject(() => LayerRequest(LayerEdit(styleEdit, name: "other")), "STALE_LAYER");
+Reject(() => LayerChanges.Expect(new Obj(live) { ["description"] = "手改" }, validated), "STALE_LAYER");
+Reject(() => LayerChanges.Expect(new Obj(live) { ["off"] = true }, validated), "STALE_LAYER");
+Reject(() => LayerRequest(LayerEdit(styleEdit, "{}")), "INVALID_PARAMS");
+foreach (var key in new[] { "locked", "frozen", "dependent", "hidden", "current" })
+{
+    var protectedLayer = new Obj(live) { [key] = true };
+    Reject(() => LayerRequest(LayerEdit(styleEdit, Json.Export(protectedLayer).GetRawText())), "PROTECTED_LAYER");
+    Reject(() => LayerChanges.Expect(protectedLayer, validated), "PROTECTED_LAYER");
+}
+foreach (var reserved in new[] { "0", "Defpoints", "DEFPOINTS", "xref|foo", "*reserved" })
+    Reject(() => LayerRequest(LayerEdit(styleEdit, originalLayer.Replace("M2_E02", reserved), reserved)), "PROTECTED_LAYER");
+foreach (var bad in new[]
+{
+    "{}", """{"locked":false}""", """{"frozen":false}""", """{"hidden":false}""", """{"name":"new"}""",
+    """{"off":true,"lineweight":15}""", """{"off":false,"plottable":false}""",
+    """{"lineweight":-1}""", """{"lineweight":-2}""", """{"linetype":"ByBlock"}""",
+    """{"linetype":"BYLAYER"}""", """{"linetype":"xref|dashed"}""",
+    """{"color_index":0}""", """{"color_index":256}""", """{"off":"false"}""", """{"plottable":1}"""
+}) Reject(() => LayerRequest(LayerEdit(bad)), "INVALID_PARAMS");
 Console.WriteLine($"PASS {passed} offline checks. No CAD runtime.");

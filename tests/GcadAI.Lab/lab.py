@@ -13,7 +13,8 @@ import time
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run")
-    parser.add_argument("action", choices=("status", "fixture", "open", "activate", "close", "audit", "register"))
+    parser.add_argument("action", choices=("status", "fixture", "open", "activate", "close", "audit", "register",
+                                         "openreadonly", "inspectselection", "pickfirst", "clearfirst", "abort"))
     parser.add_argument("alias", nargs="?")
     args = parser.parse_args()
     if os.name != "nt" or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", args.run):
@@ -37,6 +38,10 @@ def main():
         parser.error("Automatic close is disabled for E and F")
     elif args.action == "register" and args.alias != "G":
         parser.error("Registration is limited to G")
+    elif args.action == "openreadonly" and args.alias != "B":
+        parser.error("Read-only opening is limited to B")
+    elif args.action in ("inspectselection", "pickfirst", "clearfirst", "abort") and args.alias != "A":
+        parser.error("Selection and rollback probes are limited to A")
     if args.alias == "G":
         if args.action not in ("register", "open", "activate", "close"):
             parser.error("G must be created separately by the authorized export")

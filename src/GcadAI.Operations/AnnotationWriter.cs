@@ -61,6 +61,12 @@ namespace GcadAI.Operations
                             l.HasArrowHead = arrow;
                     };
                     ApplyDimensionStyle(c, op, s);
+                    if (s.Has("dim_scale"))
+                    {
+                        double scale = s.Num("dim_scale", null, 1e-6, 10000);
+                        op.Configure += (_, e) => ((Leader)e).Dimscale = scale;
+                        op.Expected["dim_scale"] = scale;
+                    }
                 }
                 else
                 {

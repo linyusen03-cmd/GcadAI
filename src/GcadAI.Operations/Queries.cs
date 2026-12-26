@@ -192,7 +192,7 @@ namespace GcadAI.Operations
                     return;
                 if (text != null && (Snapshot.Text(e)?.IndexOf(text, StringComparison.OrdinalIgnoreCase) ?? -1) < 0)
                     return;
-                if (!advanced.Match(c, e) || (window != null && !SelectionReader.Matches(e, window)))
+                if (!advanced.Match(c, e) || (window != null && !SelectionReader.Matches(c, e, window)))
                     return;
                 if (bbox != null || extents)
                 {

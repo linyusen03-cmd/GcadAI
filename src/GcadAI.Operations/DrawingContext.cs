@@ -154,7 +154,7 @@ namespace GcadAI.Operations
                 ["color_index"] = (int)color.ColorIndex,
                 ["color_method"] = color.ColorMethod.ToString(),
                 ["lineweight"] = (int)layer.LineWeight,
-                ["description"] = layer.Description
+                ["description"] = layer.Description ?? ""
             };
             if (color.IsByColor)
                 obj["rgb"] = new int[] { color.Red, color.Green, color.Blue };

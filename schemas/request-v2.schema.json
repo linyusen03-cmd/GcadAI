@@ -798,6 +798,7 @@
         "create_entities_batch",
         "update_entities_batch",
         "create_layers_batch",
+        "update_layers_batch",
         "create_group",
         "update_group",
         "isolate_block",

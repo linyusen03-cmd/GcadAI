@@ -238,7 +238,7 @@ namespace GcadAI.Operations
                     fields = create ? "center start end arc_point text dim_style" : "text dim_style";
                     break;
                 case "Leader":
-                    fields = create ? "vertices arrow dim_style" : "arrow dim_style";
+                    fields = create ? "vertices arrow dim_style dim_scale" : "arrow dim_style dim_scale";
                     break;
                 case "MLeader":
                     fields = create ? "vertices height text leader_style" : "text height";

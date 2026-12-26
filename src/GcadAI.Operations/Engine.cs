@@ -21,6 +21,8 @@ internal static class Engine
             "catalog" => ReadCatalog(c, p),
             _ => throw new Fault("METHOD_NOT_FOUND", "Unknown read method.")
         };
+        if (method == "get_layers")
+            foreach (var row in (List<Obj>)result["layers"]) row["description"] ??= "";
         result["document_id"] = c.DocId;
         result["space"] = c.Space;
         result["insunits"] = (int)c.Db.Insunits;
@@ -33,13 +35,14 @@ internal static class Engine
         return Catalog.Read(c.Db, c.Tx);
     }
 
-    internal static PreparedBatch Prepare(Document doc, Transaction tx, string method, JsonElement args)
+    internal static IPreparedWrite Prepare(Document doc, Transaction tx, string method, JsonElement args)
     {
         var p = WriteArguments.Parse(method, args);
         var c = new DrawingContext(doc, tx, p);
         if (doc.IsReadOnly) throw new Fault("READ_ONLY", "Drawing is read-only.");
         if ((int)c.Db.Insunits != p.Int("expected_insunits", 1, 255))
             throw new Fault("UNIT_MISMATCH", "Check drawing units before preparing this batch.");
+        if (method == LayerChanges.Method) return new LayerUpdateBatch(c, p);
         IWriteBatch batch = method == "isolate_block" ? new IsolationBatch(c, p) :
             method == "create_layers_batch" ? new LayerBatch(c, p) :
             p.Has("operations") ? new OperationBatch(c, p) : new Batch(c, p, method == WriteArguments.Create);

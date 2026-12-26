@@ -73,3 +73,20 @@ A 活动时逐条执行 fixture E、fixture F，再按需执行 open E、status�
 - 保持 D 活动且 G 未打开。通过 lab.py <run> register G 发送带签名的单次登记请求。Lab 核对导出标记、白名单、文件摘要，以只读旁库读取毫米制的四个构件，并在读后再次核对文件摘要。成功回执含 path、sha256、count 和 frameDigest。登记只在当前进程有效。未登记不能 open G，也不能通过 fixture G 生成文件。
 - 登记后可按需使用 open G、status、activate D、activate G。切换后必须重新读取状态，核实活动图完整路径与模型。模型基线为 0 层的两根柱、斜梁和 ISO-25 对齐标注，柱距 5000，柱高 2000 和 3000，尺寸线位于柱脚下方 500。Lab 核对句柄、几何、图层、颜色索引、线型、线宽及标注属性。参数化关系和持久记录由主插件独立读取。
 - 仅 G 活动且 DBMOD 全值反复读取为零、磁盘摘要和四构件基线均匹配时，close G 才可发起。撤销后 DBMOD 非零也拒绝关闭。关闭后使用 status 核实文档清单，不自动保存或丢弃改动。现场状态不符时停止操作并保留证据。
+
+## B 图只读打开与 A 图选择、回滚探针
+
+所有动作仍须在本次 PID、启动时刻、签名、文档清单、双路径、磁盘摘要、应用上下文和命令空闲条件均通过时执行。以下是各自独立的命令格式，不应串联运行。只读 B 必须尚未打开，其他四条命令均要求 A 已在前台。
+
+    python tests/GcadAI.Lab/lab.py case01 openreadonly B
+    python tests/GcadAI.Lab/lab.py case01 inspectselection A
+    python tests/GcadAI.Lab/lab.py case01 pickfirst A
+    python tests/GcadAI.Lab/lab.py case01 clearfirst A
+    python tests/GcadAI.Lab/lab.py case01 abort A
+
+- openreadonly 仅限本轮由 fixture B 新建并登记摘要的 B。调用浩辰公开的 DocumentCollectionExtension.Open 并传入只读标志，不改文件属性。检查返回文档只读状态和两条完整路径。后续以 status 和主插件文档列表复核；若宿主未按只读方式打开则报错，保留现场，不自行关闭。
+- inspectselection 读回当前原生预选集、PICKFIRST 原值、视图中心及目标、方向、宽高、视图扭角、透视模式、布局、当前图层和 DBMOD。最多 16 个对象，句柄按字符串排序。selectionStatus 返回原状态。与项目的选择读取方式一致，SelectImplied 返回 None 或 Error 且 Value 为空时按空集处理。取消、未知状态、无效对象和超限均拒绝。
+- pickfirst、clearfirst 限可写 A 模型空间及 PICKFIRST=1。模型中须恰有两条 0 层可见普通直线或两条 0 层可见轻量多段线，不接受混合类型。只在原选择为空时预选两个对象。清空时文档实例、两对象身份与实际选择集都必须匹配上次由 Lab 设置的集合。操作后再查询实际选择。不会改动 PICKFIRST 设置。
+- abort 适用于干净的 A 毫米制模型空间，须先于其他写入测试执行。要求 DBMOD=0、当前图层为可写的 0 层、PICKFIRST=1、无选择、无外层事务和未擦除模型图元。空的 Defpoints 等其他图层不计入模型图元数。锁定文档并再次核验后，在同一原生事务中临时追加两条 WCS 直线，端点分别为 (100,100,0) 到 (500,100,0) 和 (100,200,0) 到 (500,200,0)。在 finally 中始终显式 Abort，释放事务及写锁后另开只读事务检查零残留。该动作没有 Commit、U、删除或保存调用。
+- abort 回执记录临时句柄、前后模型数量及 DBMOD。临时句柄不得当成已提交图元；DBMOD 变化也不得强行复位。观察主插件的变化序号时，若宿主只发出无命令归属的事件，允许提示重新读取，但不能将两条临时直线发布为已提交新增。回执异常或超时应停止并核对现场。
+- 本轮已执行独立编译和客户端静态语法检查，未在 CAD 内执行这些探针。

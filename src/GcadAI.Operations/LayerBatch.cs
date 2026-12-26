@@ -83,7 +83,6 @@ internal sealed class LayerBatch : IWriteBatch
             var spec = specs[i];
             var layer = c.WritableLayer((string)spec["name"]);
             var actual = DescribeLayer(layer);
-            actual["description"] ??= "";
             actual["linetype"] = c.Read<LinetypeTableRecord>(layer.LinetypeObjectId).Name;
             if (layer.Handle.Value != handles[i] || Verification.Difference(spec, actual, 0) != null)
                 throw new Fault("VERIFY_FAILED", "Layer mismatch: " + layer.Name);
