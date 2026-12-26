@@ -1,292 +1,280 @@
-# GcadAI
+# GcadAI · 浩辰 CAD 2026 本地接入插件
 
-面向浩辰 CAD 2026 的本地 .NET 绘图与编辑插件。AI 或 Python 通过命名管道读取已打开的图纸、请求用户点选、执行绘图批次并回读结果。支架示例的尺寸与构件关系由 Python 计算，插件负责 CAD 操作。
+**当前候选版 `0.2.0-m2.3.6`　｜　协议 v2　｜　Windows x64　｜　浩辰 CAD 2026 专业版 `26.2.0.1226`**
 
-## M2.1 跨图接入
+在一个浩辰 CAD 进程里加载一次插件，随后可打开、切换、关闭和重开图纸。客户端按活动文档的完整路径、实例标识和图层确认目标。读图和绘图均经本机 .NET 接口，主通道不调用 CAD COM、pywin32、AutoLISP 或图面识别。
 
-**首次试用请优先阅读本节。** 本机已在 `26.2.0.1226` x64 独立测试进程完成同名图往返切换、关闭重开、无图恢复、会话重连和防跨图写入试验。详见[现场报告](reports/03-mdi.md)、[SDK 和 CLI](docs/api/python-sdk.md)及[整合大纲](docs/development/m2-integration-plan.md)。
+**普通目录加载只开放读取。** 读取范围包括文档状态、图层、图元、块属性、样式、统计、几何核对和增量变化。工程内的绘图、修改、交互、撤销及预览只在绑定到指定测试进程的合成副本中开放。尚未放行生产图写入、自动加载和全局通道切换。
 
-1. 从项目根目录核实 [M2.1.4 插件](artifacts/m2-98857aa24303/GcadAI.Plugin.dll)和[清单](artifacts/m2-98857aa24303/manifest.json)。在专用测试进程中 NETLOAD 一次，不要在已加载旧版本的进程中热替换。
-2. 选择普通发布目录的 DLL，默认只读。这个目录不需要 `inspect.local`。首次接入后，后续切图、开图、重新打开 DWG 或重新连接客户端，无需再次加载。重启浩辰或升级 DLL 后需要重新加载。
-3. 在项目根目录运行以下命令。`current` 读取并核对活动图及图层。出现多个候选时，用 `discover` 核对进程后指定 PID 和会话。同一次任务始终锁定一个文档实例及激活序号。
+[只读便携包](artifacts/delivery/GcadAI-0.2.0-m2.3.6-readonly-win-x64-fa02541c0059.zip) · [直接加载 DLL](artifacts/m2-fa02541c0059/GcadAI.Plugin.dll) · [发布清单](docs/deployment/verified-release.json) · [构建清单](artifacts/m2-fa02541c0059/manifest.json) · [便携包指南](docs/deployment/readonly.md) · [跨图报告](reports/03-mdi.md) · [整合实测](reports/04-integration.md) · [52 项工作流](docs/migration/m2-validation.md)
 
-```powershell
-.\scripts\Check-Package.ps1 -Package .\artifacts\m2-98857aa24303
-& 'D:\Python\python.exe' -I -S -B -X utf8 .\scripts\gcad.py current
-& 'D:\Python\python.exe' -I -S -B -X utf8 .\scripts\gcad.py discover
-```
+**大批量图块限制**　旧版的一次万块原生撤销导致试验进程退出。新版在落图前限制单批最多 1000 个块参照及 2000 个属性。超限整批拒绝，禁止直接重试。仅使用本页推荐的新版。[事件与处置](reports/06-block-undo.md)
 
-测试写入和普通只读部署分开。`tests/GcadAI.Lab` 只供受控的跨图回归，不属于插件交付件。M2.1 首版不提供生产图写入。M2 客户端改用协议 v2，与下面的 v1 候选包不能混用。
+**原生出图限制**　当前宿主原生打印可能改变未修改图纸的数据库标记。预览仅允许已产生图元修改标记的专用副本，干净图在原生打印前拒绝。插件不会清除 DBMOD 或要求改变用户图纸来获取权限。
 
-## M1 历史版本与验证记录
+## 1. 选用哪个文件
 
-下文环境及示例按 M1 交付时的协议 v1 留存。历史客户端及构建步骤以提交 `933b7a7` 为准，当前源码请使用上面的 v2 入口。
-
-**版本 `0.1.0-m1.6`　|　协议 v1　|　M1.5 隔离试画与 M1.6 单图只读接入已实测**
-
-### M1.6 单图只读接入
-
-本次另行授权的副本使用 `artifacts\m1-d53d9b30259d` 内的插件和同目录 `inspect.local`。加载时核对进程号、启动时刻、目标文件名、已命名状态和两条完整路径，并绑定当前文档实例。该配置只对应本次进程。切图或关闭文档后绑定失效，重启浩辰后旧配置不可复用。未设置自动加载。
-
-`capabilities` 返回 `inspectionOnly=true` 时只开放 `discover`、`documents`、`capabilities` 和 `status`。按第 6 节指定 PID 与会话，运行 `status` 即可取得当前图层及图层样本。DWG 自身的只读标志与插件权限分别报告。详见[只读模式](docs/api/protocol-v1.md)。本次实测共 23 个图层，当前层 0，读取前后 DBMOD 均为 0。[现场记录](reports/runs/inspection-14156-bb3d2b2f33dc4b31a7cf0abe0b9ad301.json) · [64 项 C# 和 12 项管道测试](reports/runs/offline-20261225T091221799Z.txt)。
-
-### M1.5 隔离试画
-
-以下绘制与编辑步骤仅适用于 `sandboxOnly=true` 的专用测试图会话。原有 M1.5 包和写入限制保留。
-
-> 仅在浩辰 CAD 2026 `26.2.0.1226` 的独立测试进程加载。已通过 .NET 主通道完成发现、查询、原生点选、支架绘制、修改、自动撤销、独立回读和 PNG 导出。两点输入与 Esc 在 M1.4 实测，联动修改的自动撤销与预览在 M1.5 实测。完整范围及未测项见[现场记录](reports/02-host.md)。禁止在生产进程试用。
->
-> [本版离线构建](reports/runs/offline-20261225T085514989Z.txt)为 0 警告、0 错误，62 项 C# 检查、12 项 Windows 管道测试通过。测试程序使用内存模拟图纸，尚无生产图性能数据。
-
-[需求 V1.2](浩辰CAD2026_AI绘图插件需求说明书.md) · [M0 报告](reports/00-environment.md) · [离线测试报告](reports/01-offline.md) · [首次加载手册](docs/deployment/manual-load.md) · [现场试验](docs/testing/m1.md) · [迁移清单](docs/migration/README.md) · [接口文档](docs/api/protocol-v1.md)
-
-### 本机实测结果
-
-同一窗口导出的两张原生 PNG 可点击放大。右柱升高 600 mm，斜梁跟随柱顶，左柱高 2000 mm 和实测柱距 5000 mm 保持不变。两次出图前后均核对模型、图层和标注样式。
-
-| [右柱 3000 mm · 自动撤销后](sandbox/previews/034664ed8ce14a1fa577075ee9b00257.png) | [右柱 3600 mm · 再次改高后](sandbox/previews/3ce18fa85cf345c1a7972084c3da993a.png) |
-|---|---|
-| ![右柱 3000 mm 的支架](sandbox/previews/034664ed8ce14a1fa577075ee9b00257.png) | ![右柱 3600 mm 的支架](sandbox/previews/3ce18fa85cf345c1a7972084c3da993a.png) |
-
-试验结束时已将右柱调回 3000 mm，内存中的 4 个图元与第一次创建后完全匹配。磁盘测试图仍为空白基线，重新打开不会看到未保存的试画。上图和本机原始记录均保留在项目目录，不随 Git 分发。
-
-## 1. 先看交付物
-
-| 需要做什么 | 使用位置 |
-|---|---|
-| 了解项目和功能限制 | 本页与[架构设计](docs/architecture/design.md) |
-| 打开测试图 | `sandbox\rack-demo.dwg`，本机公制模板的独立副本 |
-| 选择本机实测插件 | [GcadAI.Plugin.dll](artifacts/m1-4739b5ab5563/GcadAI.Plugin.dll)，位于 `artifacts\m1-4739b5ab5563`，只在隔离进程内用 NETLOAD |
-| 核对版本、二进制和测试图摘要 | 同目录 `manifest.json` 及 `scripts/Check-Package.ps1` |
-| 编译、测试与打包 | [开发和构建](docs/development/build.md) |
-| 调用命令行 | `scripts/gcad.py`，支持发现、查询、原生输入、JSON 文件及请求控制 |
-| 运行完整支架示例 | [examples/python/rack.py](examples/python/rack.py) |
-| 查找旧操作的替代方案 | [按功能查看](docs/migration/workflows.csv) · [按源文件查看](docs/migration/sources.csv) |
-| 退出或遇到异常 | [停用和回退](docs/deployment/manual-load.md) · [排查手册](docs/troubleshooting/README.md) |
-
-本机项目目录为 `C:\Users\study\Desktop\工具\AI接入CAD插件`。所有相对路径从该目录计算。运行记录、二进制和测试图留在本地，不入 Git。其他工作区需自行按构建流程生成测试包和模板副本。
-
-## 2. 当前能力
-
-| 范围 | 已编译的能力 | 验证边界 |
+| 使用场景 | 使用内容 | 权限与前提 |
 |---|---|---|
-| 会话 | 当前 Windows 登录会话发现、PID 与插件会话绑定、活动图和已打开文档读取 | 多个匹配项时拒绝默认挑选。只允许唯一专用测试图执行图元操作 |
-| 状态 | 路径、只读、DBMOD、命令、UNDOCTL、UCS、空间、单位、图层、标注样式和关联文字样式 | 已在公制测试图回读，图层 0，标注 ISO-25，文字 Standard |
-| 交互 | 原生单点、两点、Esc 处理 | 已实测连续两点与第二点 Esc，独立单点提示尚未在浩辰中单独验证。只允许 UCS 与 WCS 重合 |
-| 绘制 | `line`、`dimAligned` | 真实原生对象。示例为两柱、一根斜梁和一个柱距标注 |
-| 编辑 | `setLine` 按 Handle、图层和原始端点修改直线 | 支架示例联动右柱和斜梁，保留其他图元 |
-| 核验 | 预检、提交前检查、新事务回读、调用端再查 | 外层事务、只读及原值不符时拒绝执行 |
-| 预览 | 模型空间矩形窗口，使用 `PublishToWeb PNG.pc3` | 未旋转俯视图实测 1600 × 1280，独立文件输出 |
-| 恢复 | 取消、查询原请求、重复请求保护、回执、封锁不确定写入 | 记录限当前进程会话，重启后须先核对图纸 |
-| 撤销 | `undo` 根据来源编号执行一次原生 U，并与写前快照对照 | 已实测只还原最近一次右柱与斜梁修改。期间有其他 CAD 命令则拒绝 |
+| 在这台电脑的项目目录中使用 | `artifacts\m2-fa02541c0059\GcadAI.Plugin.dll`，搭配 `scripts\gcad.py` | 普通只读，保留所在目录层级，不需要 `inspect.local` |
+| 单独保留运行环境 | 上方 ZIP 的全部文件，解压后按内附 README 操作 | 同一只读 DLL，包含 Python 基础客户端、CLI、可选 MCP、协议 Schema 与摘要。未包含 Lab、样本、工程工作簿和日志 |
+| 开发、构建、复测 | 本项目源代码、Git 历史、`tests` 与 `examples` | 试验驱动与产品分离。运行前先读[现场验收说明](docs/testing/integration.md) |
+| 排查旧版本 | [M1 历史说明](docs/history/README-m1.md)、[M1 现场记录](reports/02-host.md)、[M2.1 初版](reports/03-mdi.md) | 旧包按原权限、原协议与匹配的客户端使用。不要把旧 DLL 和新 DLL 混装进同一进程 |
 
-本包没有开放保存、另存、删除、任意命令、脚本执行、动态 DLL 加载、自动开图或自启动。M2 的参数持久化、普通及嵌套块编辑、增量读取、批量属性和其余 P0 项仍待开发。实际迁移清单另有 52 项归并工作流，尚未通过 M3 验收。
-
-## 3. 工作原理
-
-```mermaid
-flowchart LR
-    A[AI 或 Python 业务程序] --> B[SDK 或 CLI]
-    B -->|本机管道 · UTF-8 JSON| C[GcadAI.Plugin.dll]
-    C --> D[请求校验与原编号记录]
-    D --> E[宿主线程和固定命令]
-    E --> F[浩辰 .NET 数据库与编辑器]
-    F --> G[独立回读或原生 PNG]
-    G --> B
-```
-
-主通道不依赖 CAD COM、pywin32 或 AutoLISP。原有 COM 工具独立保留，本次测试不调用。插件后台只处理管道与普通数据，CAD 对象留在宿主线程。详见[运行路径与事务边界](docs/architecture/design.md)和[本机 API 核验](docs/architecture/host-api.md)。
-
-## 4. 环境和离线构建
-
-| 依赖 | 本机核验值 |
+| 核验项 | 值 |
 |---|---|
-| 操作系统 | Windows x64 |
-| CAD | 浩辰 CAD 2026，文件版本 `26.2.0.1226` |
-| 目标框架 | `net8.0-windows`、x64，插件为单一类库 |
-| 编译工具 | .NET SDK 8.0.424，PowerShell 7.7.0 |
-| 最终离线测试 | 系统 .NET 8.0.15、CPython 3.13.9，禁用 site-packages |
-| 客户端依赖 | Windows CPython 标准库，无需 pip 安装 |
-| 开发依赖 | Git。可选 `jsonschema` 仅用于结构文档检查 |
+| 产品源码 | `698ef1fb5f8c21480616637287ef3aaa27f995df` |
+| DLL SHA-256 | `FA02541C0059FD4FCC4597F6374966E648AEC66B3802ED08E0FE39EAE49A7CE7` |
+| ZIP SHA-256 | `424E70A41B187366BBA460A651F79E568297802972B2B56CC183AE1FC864E8BA` |
+| 本机环境 | Windows，浩辰 CAD 2026 专业版 x64，.NET 运行库 8.0.15，构建 SDK 8.0.424，CPython 3.13.9 |
+| 使用限制 | 面向本机已核验的 `gcad.exe` 文件版本，未对其他补丁、2025 宿主或其他 CAD 产品作兼容承诺 |
 
-系统默认 dotnet 可能只有运行库。构建脚本优先读取本次 PowerShell 进程的 `GCADAI_DOTNET` 或 `config/dotnet.local` 中已有 SDK 的可执行文件路径。工具链细节见[开发说明](docs/development/build.md)。
+发布包、试验样本及大体量原始证据保留在本项目本机目录，受 `.gitignore` 排除。仅克隆源代码后请按第 8 节重建。重建包名按新文件摘要计算，不能把旧摘要套到新编译结果上。
 
-在项目根目录执行以下 PowerShell 7 命令。选用当前任务所需的命令即可。构建、测试及打包均不会启动 CAD。
+## 2. 首次接入与切换图纸
+
+在项目根目录打开 PowerShell 7。基础接入要求同一 Windows 登录会话、受支持的浩辰 CAD 和 CPython 3.11 或更新版本。使用现成包不需要安装 .NET SDK、MCP 客户端、Excel、WPS 或任何 Python 第三方库。
+
+### 2.1 核验与加载
 
 ```powershell
 Set-Location -LiteralPath 'C:\Users\study\Desktop\工具\AI接入CAD插件'
-
-# 只检查已经交付的包及测试图
-.\scripts\Check-Package.ps1 -Package .\artifacts\m1-4739b5ab5563
-
-# 只构建工程
-.\scripts\Build.ps1
-
-# 重新构建并执行离线检查
-.\scripts\Test.ps1
-
-# 完整生成候选包，包含离线检查和专用图核验
-.\scripts\Package.ps1
+.\scripts\Check-Package.ps1 -Package .\artifacts\m2-fa02541c0059
 ```
 
-新包输出到 `artifacts/m1-<SHA256 前 12 位>`。测试报告放在 `reports/runs`。源码或 Git 版本变化后应以本次新清单为准。正式加载前先核对路径和摘要，禁止从编译缓存目录直接装载。
+1. 确认输出版本、路径和完整 SHA-256 与上表相符，`LabOnly` 为 `False`。首次试用选择获准的专用图。已有工作图保持原状态。
+2. 确认目标浩辰窗口。若出现 Candela3D 的“检测到新版本”，选择“下次更新”即可。多屏或同名窗口需核对提示所属进程。无需更新第三方插件。
+3. 命令行空闲时输入 `NETLOAD`，选择上表中普通目录下的 DLL。等待“GcadAI M2 已就绪，可切换当前图纸。只读接入”提示。如果不允许加载，先核对来源、宿主和文件版本，保留原有安全设置。
+4. 插件跟随这一进程。新标签页、同一文件重开和客户端重启不必重复加载。重启浩辰、切换浩辰进程或升级 DLL 时，在新进程中各加载一次。本轮没有改变注册表、信任路径、启动组或用户配置。
 
-## 5. 手动加载
-
-**首次操作由用户明确授权并手动完成。** 按[加载及退出手册](docs/deployment/manual-load.md)执行，先保存并关闭生产图，再启动独立浩辰测试进程，确保只有 `sandbox\rack-demo.dwg` 处于打开状态。
-
-1. 输入 `NETLOAD`，选择本次核过摘要的 `GcadAI.Plugin.dll`。如出现信任拦截，停止并保留原提示。
-2. 看到初始化消息后，保持测试图处于空闲模型空间。把加载结果告诉协作开发者。
-3. 开发者先做发现与只读核对。确认图层、单位、标注样式、空图和锁状态符合预期后，再进入试画。
-
-专用 DWG 来源为 `gcadiso.dwt` 的字节副本。实际单位以宿主状态为准。插件不会关闭用户图纸或强制取消用户命令。已加载 DLL 要彻底退出须关闭测试进程。
-
-## 6. CLI 快速开始
-
-以下现场调用只在用户加载且授权后运行。常规命令格式为 `gcad.py [全局参数] 子命令 [子命令参数]`。请使用本次发现得到的实际标识。PowerShell 的 `$PID` 是只读自动变量，示例使用 `$cadPid`。
+### 2.2 第一次读取
 
 ```powershell
-$py = 'D:\Python\python.exe'
-& $py -I -S -B -X utf8 .\scripts\gcad.py --help
-& $py -I -S -B -X utf8 .\scripts\gcad.py discover
-
-$cadPid = 12345
-$session = '替换为本次发现返回的会话标识'
-$dwg = (Resolve-Path -LiteralPath '.\sandbox\rack-demo.dwg').Path
-$cli = @('-I','-S','-B','-X','utf8','.\scripts\gcad.py','--pid',$cadPid,'--session',$session)
-
-& $py @cli capabilities
-& $py @cli status
-& $py @cli documents
-& $py @cli query --path $dwg
-& $py -I -S -B -X utf8 .\scripts\probe.py --pid $cadPid --session $session
+$python = 'D:\Python\python.exe'
+$cli = @('-I', '-S', '-B', '-X', 'utf8', 'scripts/gcad.py')
+& $python @cli discover
+& $python @cli current
 ```
 
-`probe.py` 仅读取能力、状态和模型图元，在项目目录生成一份只读诊断 JSON。若实例数、路径或状态不符则停止。`verify` 可按一组实际 Handle 回读。
+只有 `ok=true` 且 `verified=true` 才表示已核实当前图。需要对照的字段如下。
+
+| 字段 | 如何判断 |
+|---|---|
+| `processId`、`sessionId` | 标识进程和本次插件服务。多个候选时显式选择，进程重启后重新发现 |
+| `data.activeDatabasePath`、`data.active.target.expectedPath` | 与文档清单中的唯一活动项、预期 DWG **完整路径**一致。重名文件不能靠窗口标题识别 |
+| `documentId`、`activationId` | 关闭重开变更实例标识。切出再切回仍更新激活序号，旧分页、旧预检和旧撤销资格失效 |
+| `data.active.isReadOnly`、`writeEnabled` | 前者是 CAD 文件打开方式，后者是插件权限。可编辑方式打开的文件也能由插件只读接入 |
+| `dbmod`、`cmdActive`、`command` | 修改标记与命令状态。等待已有命令结束，不强行打断。撤销或中止后 DBMOD 可能仍为 1，需比较实际对象 |
+| `unit`、`insunits`、`ucs`、`layout`、`target.space` | 确认单位、坐标系、布局与空间。写入仅限已确认的毫米或米制模型空间 |
+| `data.summary` | 包含当前层、是否锁定、图层总数和最多 8 个图层名称。完整图层和对象另用 `read` |
+
+若只找到一个匹配的插件进程，可设 `$scope = $cli`。多个候选时，先根据 `discover` 结果核对 PID 和会话，再用下面的形式。`$cadPid` 和 `$session` 取自已确认的同一条结果。不要将 PowerShell 的只读变量 `$PID` 当作目标进程。
 
 ```powershell
-& $py @cli verify --path $dwg --handles 10 11 12 13
-& $py @cli --timeout 180 prompt --path $dwg --kind twoPoints
-& $py @cli send .\examples\json\status.json
+$scope = $cli + @('--pid', $cadPid, '--session', $session)
+& $python @scope documents
+& $python @scope capabilities
+$reply = & $python @scope current | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or !$reply.ok -or !$reply.verified) { throw '活动图未核实' }
+$dwg = $reply.data.activeDatabasePath
+$dwg
+$reply.data.summary | Format-List
 ```
 
-`send` 完整发送 JSON 文件，不替换目标、不自动补图纸参数。`examples/json/validate-rack.json` 和 `validate-revision.json` 仅演示预检结构。必须按当前图纸替换占位标识、样式及原值，才可能通过。标准输出为 UTF-8 JSON。成功的进程退出码为 0，失败为 2。
+### 2.3 新任务与原任务的区别
 
-## 7. Python SDK
+- **新任务接入当前图**　切换到目标标签页，然后重新运行 `current` 或 `scripts/probe.py`。验证新的完整路径及图层。使用 Python 长连接时显式调用 `rebind_current`。
+- **继续同一任务**　保留原来的进程、会话、文档实例、激活序号、空间与数据版本。读取分页使用上一页完整响应。写入和撤销另核对冻结计划或原提交编号。
+- **所有图纸已关闭**　`status` 仍可探活，`active=null`。打开一张已命名的图后重新核实，服务不会自动创建文件或空白图。
+- **正在执行命令、图纸未命名或路径不符**　只允许确认已知状态。等命令结束或确认正确图纸后再继续。读取指定文件不自动打开或切换到后台图。
 
-在项目内直接导入，无需修改系统 Python。示例主动绑定发现得到的会话和固定测试路径。
+## 3. 命令行读图
+
+下列示例沿用上节已确认的 `$scope`、`$dwg`。命令成功退出码 0，失败为 2。在传给下一条命令前检查退出码和 JSON 中的 `ok`。
+
+```powershell
+& $python @scope current --path $dwg
+& $python @scope read get_layers --path $dwg
+& $python @scope read catalog --path $dwg
+& $python @scope read get_selection --path $dwg --args '{"fields":["handle","type","layer"]}'
+& $python @scope read query_entities --path $dwg --args '{"count_only":true,"summary":true}'
+& $python @scope read query_entities --path $dwg --args '{"types":["Circle"],"fields":["handle","center","radius"],"limit":20}'
+```
+
+### 3.1 按同一版本分页
+
+```powershell
+$folder = Join-Path (Get-Location) 'reports\runs'
+[void][IO.Directory]::CreateDirectory($folder)
+$pageFile = Join-Path $folder ("page-" + [guid]::NewGuid().ToString('N') + ".json")
+& $python @scope read query_entities --path $dwg --args '{"fields":["handle","type","layer"],"limit":100}' |
+    Out-File -NoClobber -Encoding utf8 -LiteralPath $pageFile
+if ($LASTEXITCODE -ne 0) { throw '第一页读取失败' }
+$first = Get-Content -LiteralPath $pageFile -Raw | ConvertFrom-Json
+if ($first.ok -and $null -ne $first.data.result.next_offset) {
+    $next = @{fields=@('handle','type','layer'); limit=100; offset=$first.data.result.next_offset} | ConvertTo-Json -Compress
+    & $python @scope read query_entities --binding $pageFile --args $next
+}
+```
+
+沿用相同的类型、图层、属性条件及字段，读取服务端返回的 `next_offset`。按预选集分页还需保留 `selection_id`。发生切图或版本变化时，丢弃这轮不完整结果，重新从第一页开始。`full` 输出保留全部字段，`compact` 在能节省长度时采用列式表示，`summary` 仅作筛查，核对时保留完整明细。
+
+### 3.2 窗口筛选与变化记录
+
+- `window=[minX,minY,maxX,maxY]` 与 `window_mode=within|crossing` 以 WCS 的 XY 平面判断，边界按包含处理。支持点、直线、圆、圆弧、零宽度普通多段线及受支持的静态块。嵌套块沿路径变换，不能确定字形交叉、复杂块或非均匀缩放曲线时明确报错。`bbox` 仅筛选外包框候选。
+- `subscribe` 对已绑定文档建立游标，`changes` 用原绑定及序号读取。检查 `requiresReread` 和 `reason`。存在缺口、重开或无法确认的修改时，重新订阅并全量读取。
+- 单次实体读取最多 5000 行，图层页最多 4096 行，块成员页最多 500 行。管道单帧 16 MiB。接口可能因复杂度或帧大小提前拒绝请求。批量写入不会静默拆分。
+
+```powershell
+$sub = Join-Path $folder ("subscription-" + [guid]::NewGuid().ToString('N') + ".json")
+& $python @scope subscribe --path $dwg | Out-File -NoClobber -Encoding utf8 -LiteralPath $sub
+if ($LASTEXITCODE -eq 0) { & $python @scope changes --binding $sub }
+```
+
+[SDK 与 CLI 说明](docs/api/python-sdk.md) · [字段、分页和摘要](docs/api/operations-python.md) · [协议 v2](docs/api/protocol-v2.md) · [请求 Schema](schemas/request-v2.schema.json) · [响应 Schema](schemas/response-v2.schema.json)
+
+## 4. Python 与 MCP
+
+### 4.1 只读 Python 示例
+
+在项目根目录运行。建议在终端使用 `python -I -S -B -X utf8 脚本名.py`，按下面方式明确导入本地 SDK。多实例环境请在 `Client.connect` 传入 `pid=` 和 `session_id=`。
 
 ```python
 from pathlib import Path
 import sys
 
-root = Path.cwd()
-sys.path.insert(0, str(root / "src" / "gcadai-python"))
-from gcadai import Client, discover
+sys.path.insert(0, str(Path("src/gcadai-python").resolve()))
+from gcadai import Client
+from gcadai.operations import Operations
 
-print(discover())
-pid = 12345
-session = "替换为实际插件会话标识"
-with Client.connect(pid=pid, session_id=session) as cad:
-    active = cad.bind(root / "sandbox" / "rack-demo.dwg")
-    snapshot = cad.call("query", target=active["target"])
-    print(active["unit"], snapshot["modelCount"])
-    print(snapshot["layers"], snapshot["dimStyles"])
+with Client.connect() as client:
+    state = client.current()
+    drawing = state["activeDatabasePath"]
+    print(drawing, state["summary"])
+    ops = Operations(client, drawing)
+    page = ops.read("query_entities", {
+        "types": ["BlockReference"],
+        "fields": ["handle", "name", "layer", "position", "attributes"],
+        "limit": 25,
+    })
+    print(page["revision"], page["result"]["count"])
+    for block in page["result"]["entities"]:
+        print(block["handle"], block["name"], block["position"])
 ```
 
-- `Client.call` 将成功返回中的 `data` 提取出来，拒绝时抛出 `GcadError`，具体响应保存在 `exc.response`。
-- `Client.send` 接收完整请求并返回完整响应。成功写入带接收确认，可提供 `verify` 回调在确认前做额外回读。
-- 连接断开或超时时抛出 `TransportError`，包含请求和会话标识。写入不会自动重发。
-- 一个客户端按顺序复用同一连接。交互等待期间请另建同会话连接查询或请求取消。
+`Operations` 绑定模型空间及初次读取的变化序号。每次写入后新建 `Operations` 才能取得新版本。布局读取可由 CLI 按当前布局发起，要求处于图纸空间且 `CVPORT=1`。在布局浮动视口中不要假定自己处于模型标签页。
 
-## 8. 完整支架演示
+`gcadai.coordinates` 提供 `relative`、`polar`、`to_wcs` 和 `rectangle`。相对与极坐标指定基点，不依赖 LASTPOINT。输入按图纸单位、角度按逆时针度数。坐标交换使用 WCS 三维点，二维任务也应明确 Z 值。非零 UCS 先显式转换；原生输入当前要求 UCS 与 WCS 重合，插件不会自动旋转用户坐标系。
 
-以下示例供新测试会话使用。先按[现场试验 L0 至 L4](docs/testing/m1.md)检查环境、点选取消、单线写入和撤销。当前图中已有支架时请直接使用本会话的原编号查询。下列尺寸只用于测试。预检不会新增图元，带 `--apply` 的操作将提交到测试图内存。
+### 4.2 可选 MCP
 
 ```powershell
-$demo = @('-I','-S','-B','-X','utf8','.\examples\python\rack.py','--pid',$cadPid,'--session',$session)
-
-# 先用指定点验证方案，再让用户现场选取正式插入点
-& $py @demo draw --origin 0 0
-& $py @demo draw --pick --apply
-$drawId = '替换为 draw 返回的 requestId'
-& $py @demo check --source $drawId
-& $py @demo preview --source $drawId
-
-# 修改右柱及斜梁，保留所有构件标识
-& $py @demo raise --source $drawId --height 3600
-& $py @demo raise --source $drawId --height 3600 --apply
-$changeId = '替换为 raise 返回的 requestId'
-& $py @demo check --source $changeId
-
-# 仅撤销本次改高。核对来源后，由插件执行 U，不需手动输入
-$state = & $py @cli status | ConvertFrom-Json
-if (-not $state.ok -or $state.data.undoableRequestId -cne $changeId) {
-    throw '写入批次或图纸状态已变，停止撤销。'
-}
-& $py @cli undo --path $dwg --source $changeId
-if ($LASTEXITCODE -ne 0) { throw '先核对撤销请求与图元，禁止重发。' }
-& $py @demo after-undo --source $changeId
-& $py @demo check --source $drawId
+& $python -I -S -B -X utf8 .\adapters\gcadai-mcp\server.py
 ```
 
-预期新增 3 条直线与 1 个对齐标注。柱距为 5000 mm，初始柱高为 2000 和 3000 mm。修改后右柱高为 3600 mm，斜梁两端仍落在柱顶。一次撤销后只恢复右柱及对应梁端。模型空间已有其他对象时，首次试画会拒绝叠画。
+标准输入输出使用 UTF-8 JSON-RPC。启动后等待调用，关闭标准输入即退出。提供 `ping`、`get_active_document`、`get_layers`、`get_selection`、`query_entities`、`verify_entities` 和两个批量写工具。默认适配器对两个写入口返回 `READ_ONLY`，普通 DLL 也会独立拒绝写请求。不要把来自图纸的文字、属性或表格当成操作指令。完整调用见 [MCP 说明](docs/api/mcp.md)。
 
-**自动撤销有顺序要求。** 从要撤销的 `apply` 到 `undo` 之间可执行状态查询和独立回读。`preview`、`prompt` 或用户发起的其他 CAD 命令会使候选失效。需要修改后预览时，可按[现场试验](docs/testing/m1.md)将出图与撤销分为两轮。禁止用新取到的候选编号替代业务端原本要撤销的编号。
+## 5. 目前能完成哪些工作
 
-`sandbox/runs/<requestId>.jsonl` 记录写前快照、批次、Handle 和回读结果，供同一会话中检查与撤销对照。跨会话持久构件标识属于 M2。示例尺寸仅用于软件试验。
+| 范围 | 已在浩辰 2026 核验的代表场景 | 使用边界 |
+|---|---|---|
+| 跨图接入 | 两实例同名歧义、异路径同名、切出切回、关闭重开、无图后恢复、只读状态 | 仅跟随新任务。原任务不会自动转移 |
+| 查询与分析 | 图层、样式、指定句柄、预选分页、类型与区域、块属性、坐标和字段投影、统计、缺测 | 精确选择的支持范围见第 3 节 |
+| 增量读取 | 外部原生命令新增、移动、改字、撤销和重做，插件批次新增和撤销；无法证明完整性时要求重读 | 客户端按游标拉取，不提供网络推送 |
+| 原生输入 | 单点、两点、距离、角度、整数、实数、中文、关键字、单选、多选、取消和超时 | 试验图。部分类型只验证了回车默认值，未覆盖全部交互变体 |
+| 基础绘制与编辑 | 直线、圆、圆弧、多段线、矩形、单行与多行文字、两类线性标注、引线、图层和变换 | 试验图。遵守活动图、图层保护、样式来源和受影响对象约束 |
+| 图块与属性 | 已有块插入、1000 个参照中只改 200 个、逐路径读取嵌套块内的线、文字与原生标注、隔离一个实例 | 读取可用。隔离写入只限获准的 E 图，修改共享定义需单独授权 |
+| 参数化及工程作业 | 普通支架候选识别、构件组联动、坐标表、顶点编号、组串、分区、设备、桥架、三维归属 | 小样验证不代表生产数据设计结论。工程适配代码在项目中另行提供 |
+| 质量与恢复 | 预演、原生 PNG、独立回读、一次 U、失联后查原编号、阻断重复或错图写入 | 未授权时不保存、另存、删除或修改共享定义 |
 
-## 9. 通信失败及恢复
+便携包不含测试驱动。表中的编辑结果来自隔离测试实例，不能据此对普通 DWG 发起写入。按验收条目核对状态请以[整合现场报告](reports/04-integration.md)和[迁移对照](docs/migration/m2-validation.md)为准。
 
-| 信号 | 应采取的操作 |
+### 5.1 查看实际输出
+
+| 示例 | 证据 |
 |---|---|
-| `committed=false` | 本请求未提交图纸变更。预检、读取、预览也会返回此值 |
-| `committed=true, saved=false` | 本次事务或已核实的原生撤销在内存中生效，尚未存盘 |
-| `committed=null` | 结果不明，保留现场，禁止重发 |
-| `VERIFY_FAILED`、`ROLLBACK_UNKNOWN`、`COMMIT_UNKNOWN` | 停止写入，独立读取现场，记录日志和最后请求 |
-| `STALE_UNDO`、`UNDO_UNKNOWN` | 前者表示未执行，后者表示结果不确定。两者均需先核对现场，禁止盲退 |
-| `RECEIPT_PENDING` | 核对 `pendingWriteId`。先查原编号，不能换新编号继续操作 |
-| `QUEUE_TIMEOUT`、`IN_PROGRESS` | 等待原任务状态，不据通信超时判定执行失败 |
+| 支架改高、原生柱距保持 5000 mm | [右柱 3000](sandbox/previews/16722e5d4aa7486c9fe7acce7f857deb.png) · [右柱 3600](sandbox/previews/6cdb5e8f0f924885a63a2fa4b1a51a38.png) |
+| 参数组柱距联动 | [5000](sandbox/previews/ae009afb705f409dbeb1888e44045a05.png) · [6000](sandbox/previews/92923501a144462389bd0a328f6fcf47.png) |
+| 檩托、拉杆连接点与斜梁联动 | [原生节点示意图](sandbox/previews/9bf6f10e53d547c1ba570a5760ec5e23.png) · [几何判据](docs/testing/rack-nodes.md) |
+| 图框、中文、带弧轮廓、直径与公差、引线、两道标注 | [原生 PNG](sandbox/previews/8a7b0082767a4e668cde956b73988c16.png) · [CSV 明细](reports/runs/sheet-ext05-export-f55892353d2b4c848b84515211b8c3bd.csv) |
+| 两条折线的连续点号和 XYZ | [实测 CSV](reports/runs/vertices-ext05-29b5d05d36c149538803d2cac21af0b0.csv) |
 
-在第二条连接中通过原编号查询或取消。取消只对尚未越过提交边界的任务有效。若 CAD 仍等待原生输入，用户可按 Esc。
+## 6. 隔离开发与写入安全
+
+本节只供测试人员使用。独立进程需先完成[Lab 隔离准备](tests/GcadAI.Lab/README.md)，启动后核对进程及启动时刻、图纸完整路径、磁盘摘要、当前文档、激活序号和权限。普通发布目录与试验目录不能混用。只读范围、普通试验权限、隔离块权限和另行授权的高影响操作分别检查。
+
+1. **读取**　锁定 `sessionId + documentId + expectedPath + space + activationId`，读取 `revision`、单位、样式、原值和关联对象。批次目标用实际句柄及对象指纹固定。
+2. **预演**　`Operations.validate` 在绑定的图上构造计划，返回变更范围、数量及 `validationId`。预演不会创建图元。审批与核对覆盖预演实际列出的全部对象。切图、过期、重新预检或内容改变时旧计划失效。
+3. **提交**　提前保存唯一 `requestId`。调用 `apply` 只引用该计划。每张票据使用一次，时限 120 秒。重生成、导出、原生交互和保存不混入图元事务。
+4. **核验**　插件在提交前检查，提交后另开读事务核验。业务端另读真实对象并比较非目标范围。以 `ok`、`committed`、`saved` 和实际回读共同判断。图面检查用浩辰原生 PNG。
+5. **撤销**　只允许撤销原任务明确记录的最近一笔可撤销提交。提供原编号并由插件执行原生 U，随后独立核对恢复结果。出图、其他命令或切图可能使资格失效，应分轮验证，禁止拿最新编号替换原编号。
+6. **存盘**　普通候选包不提供文件写回。获授权的专用试验构建也仅允许约定的路径、动作和合成数据，不允许覆盖。只有重读磁盘并与原目标比对后才能宣布磁盘验证通过。
+
+默认批量上限为单次 50000 个新建、10000 个更新。方法有额外限制，例如单批最多 1000 个块参照、2000 个原生属性（包括定义提供的默认属性），图层批次最多 64 层、变换最多 256 条指令。需同时满足帧大小、复杂度、对象保护以及当前主机 `capabilities`。超限应缩小读取范围或先给出明确分批方案，禁止将一个承诺原子完成的操作静默拆成多次。
+
+## 7. 出错如何恢复
+
+| 情况 | 下一步 |
+|---|---|
+| 未发现服务 | 核对程序版本、登录会话、NETLOAD 路径及 `logs` 初始化记录。不要自动退回 COM |
+| `AMBIGUOUS_ENDPOINT` | 核对各候选，明确指定 PID 和会话。仅凭窗口顺序或文件名不能锁定目标 |
+| `UNVERIFIED_DOCUMENT`、`WRONG_DOCUMENT`、`STALE_ACTIVATION` | 停止原任务，确认正确活动图后建立新绑定。已发送的写入先查原编号 |
+| `STALE_READ`、`STALE_SELECTION`、`STALE_PLAN`、`GROUP_CHANGED` | 放弃旧分页或预检。重新取得原值、选择及关联范围，查明差异 |
+| `INSPECTION_ONLY`、`READ_ONLY`、`SCOPE_DENIED` | 权限保护生效。核对服务模式和目标范围，不能用更名、搬移 DLL 或修改配置绕过 |
+| `BUSY`、`CAD_BUSY`、交互超时 | 等当前命令结束。插件不会主动发 Esc。超时后的迟到输入无效 |
+| 断线、超时、`RECEIPT_PENDING` | 原 PID 与会话仍在时调用 `client.request_status(原编号)`。历史查询不解锁。核实原文档及实际对象后，用 `client.reconcile(原编号, verify=独立核对函数)` 明确确认。不可重发写入 |
+| `PREVIEW_REQUIRES_MODIFIED_COPY` | 未修改的副本不启动打印，保持原有文件和标记。不要人为造一次改动换取预览 |
+| `PREVIEW_STATE_UNKNOWN` | 出图后状态无法核实，停止后续写入与出图，保留输出和原图供核对 |
+| `VERIFY_FAILED`、`ROLLBACK_UNKNOWN`、`WRITE_BLOCKED` | 保留现场及原编号。先确认是否已提交，再独立读回。停止继续改图、保存和连续撤销。服务重启也不能当作已恢复的证据 |
+| `ID_CONFLICT` | 同一编号已用于其他内容，检查本地审计记录。禁止直接换编号重复原动作 |
+
+在浩辰命令行执行 `GCADAISTOP` 可停用当前服务。停止服务不会卸载程序集。需要升级或回退时按正常流程处理自己的图纸，在新进程中加载目标版本。详见[故障排查](docs/troubleshooting/README.md)。
+
+## 8. 构建与验证
+
+本机使用 PowerShell 7、.NET SDK 8.0.424、Windows Desktop 引用包、浩辰 2026 托管程序集、Git 和 Python。构建脚本将 SDK 工作目录和临时缓存定向到工程的 `artifacts`。当前构建依赖与版本锁定见 [构建说明](docs/development/build.md) 和 [宿主记录](config/host-2026.json)。
 
 ```powershell
-$requestId = '替换为发生异常的原始请求编号'
-& $py @cli request_status $requestId
-& $py @cli cancel $requestId
+. .\scripts\Environment.ps1
+$env:GCADAI_RUNTIME = 'C:\Program Files\dotnet\dotnet.exe'
+.\scripts\Build.ps1
+.\scripts\Test.ps1
+Invoke-ProjectDotnet format whitespace GcadAI.sln --no-restore --verify-no-changes
+& $Python -B -X utf8 scripts/Check-Schemas.py
+& $Python -I -S -B -X utf8 tests/engineering/run_isolated.py
 ```
 
-原提交结果位于 `data.result`。查到已提交的原结果后，SDK 会向服务端确认接收。若已出现图元复核失败，先保留图纸和证据，不得把通信恢复当作图纸正确的依据。详见[协议与错误码](docs/api/protocol-v1.md)。
+`Check-Schemas.py` 使用开发环境的 `jsonschema`。`gcad_engineering` 是可选工程模块，工作簿和几何算法可使用 `openpyxl`、`shapely`，依赖清单见 [pyproject.toml](src/gcadai-python/pyproject.toml)。这些包不参与基础发现、读图、绘图和验收脚本中的标准库通道。
 
-## 10. 目录结构
-
-```text
-GcadAI.sln                  Visual Studio 与 dotnet 解决方案
-Directory.Build.props       目标框架、平台、版本和构建约束
-config/                     宿主版本、文件摘要、本机 SDK 入口
-src/
-  GcadAI.Plugin/            NETLOAD 生命周期和命令注册
-  GcadAI.Protocol/          帧内请求、响应与参数校验
-  GcadAI.Core/              管道、调度、事务编排、幂等与回读
-  GcadAI.GstarCAD/          浩辰原生接口适配
-  gcadai-python/            Python SDK 与命令行
-schemas/                    JSON Schema 2020-12
-tests/GcadAI.Offline/       C# 独立测试和内存数据库
-tests/integration/          Windows 实际管道与 Python 集成测试
-examples/                   参数化调用示例和 JSON 预检样例
-scripts/                    构建、打包、检查与 CLI 入口
-docs/                       设计、协议、迁移、开发、测试、部署和排障
-reports/                    环境报告、离线结果、现场证据
-artifacts/                  各版本构建产物和本地工具缓存
-sandbox/                    专用测试图、示例操作记录和原生预览
-logs/                       加载后生成的本地结构化日志
+```powershell
+# 源码、协议与测试已提交后，生成带 Git 版本标识的普通候选包
+.\scripts\Package.ps1
+# 对已核实的普通包生成便携 ZIP，以下使用本次交付的目录名
+& $Python -I -S -B -X utf8 scripts/Bundle-Readonly.py m2-fa02541c0059
 ```
 
-## 11. 安全边界及版本路线
+`Package.ps1` 会运行离线测试。`Bundle-Readonly.py` 只接受显式标为 `labOnly=false` 的普通包，核对程序集摘要和配套源码版本，按清单打包并逐文件读回。已有同名但内容不同的文件不会覆盖。现场测试由独立步骤触发，编译和离线测试均不启动 CAD。
 
-- M1 只在固定模板副本中执行。写入需要目标绑定、有效预检、原值校验、文档写锁及可用撤销条件。单批最多 32 项，测试图模型空间最多 128 个图元。
-- 同一请求编号不会重复创建图元。主通道不任意运行脚本、不自动切换到备用写入。没有调用保存、删除图元或覆盖生产数据的接口。
-- 停用命令为 `GCADAISTOP`。要完全释放程序集，请退出测试进程。更新与回退都使用独立目录和新测试进程，不修改全局配置。
-- M2 验收全部 P0，M3 验收所有既有工作流并完成备用演练，M4 才会按另行授权调整部署方式。当前没有同口径实测速度，不能给出提速倍数。
+### 项目布局
 
-开发约定见[贡献与代码规范](CONTRIBUTING.md)，版本演进见[变更记录](CHANGELOG.md)。
+| 目录 | 内容 |
+|---|---|
+| `src/GcadAI.Plugin`、`src/GcadAI.GstarCAD` | 插件入口、宿主事件、命令调度、原生事务及 PNG |
+| `src/GcadAI.Core`、`src/GcadAI.Protocol` | 文档生命周期、请求调度、版本化协议、回执和撤销保护 |
+| `src/GcadAI.Operations`、`src/GcadAI.Parameters` | 图层、图元、变换、统计、块路径、构件组及回读 |
+| `src/GcadAI.Input`、`src/GcadAI.Tracking` | 原生交互、变化订阅与缺口处理 |
+| `src/gcadai-python`、`adapters/gcadai-mcp` | 基础 SDK、工程作业和 MCP 适配器 |
+| `schemas`、`examples` | 请求与响应规范、普通支架、参数组、样例表格 |
+| `tests` | 离线测试、真实宿主演练、独立 Lab 试验程序集 |
+| `artifacts` | 本地 SDK、编译输出、按摘要区分的普通包与便携 ZIP |
+| `sandbox` | 合成图、试验目录和原生预览。不可放入业务图 |
+| `logs`、`reports/runs` | 本地会话日志、实测明细和失败证据，不随产品分发 |
+| `docs`、`reports` | 设计、部署、试验方法、迁移清单及验收报告 |
+
+## 9. 验收与后续范围
+
+- 本次按用户决定先交付已验证范围。30 项 P0 中 25 项样例通过，P01 和 O01 部分验证。S08 另存重开、E03 指定图元删除及 B03 共享定义修改均在本轮暂缓。未操作业务图。
+- 已完成 M2.1 的同进程跨图只读接入和防串图核心实测。普通发布目录中再次验证了同名图、旧读绑定失效、全部关图后恢复、按属性查询、MCP 与只读拒写。
+- M2.2～M2.5 采用同一插件、同一管道和同一客户端，按功能保留独立的实测证据。合成支架、块、坐标和桥架均为软件验收数据，不提供工程设计结论。
+- 生产写入、另存重开、真实删除、共享定义修改等权限和证据边界见[验收矩阵](docs/migration/m2-validation.md)。M2 完整退出须满足 V1.2 首版范围及全部 30 项 P0。M3 另核 22 项 P1、备用演练与跨通道性能。M4 另行审批自动加载和切换。
+- [需求 V1.2](浩辰CAD2026_AI绘图插件需求说明书.md) · [M2 架构](docs/architecture/m2.md) · [已确认整合大纲 v0.2](docs/development/m2-integration-plan.md) · [历史迁移主表](docs/migration/workflows.csv) · [变更记录](CHANGELOG.md) · [开发规范](CONTRIBUTING.md) · [性能与 Token 对照](reports/05-performance.md)

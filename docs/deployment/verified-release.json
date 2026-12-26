@@ -1,0 +1,43 @@
+{
+  "product": "GcadAI",
+  "version": "0.2.0-m2.3.6",
+  "date": "2026-12-26",
+  "host": {
+    "name": "GstarCAD 2026",
+    "fileVersion": "26.2.0.1226",
+    "arch": "win-x64"
+  },
+  "protocol": 2,
+  "scope": "read-only",
+  "sourceCommit": "698ef1fb5f8c21480616637287ef3aaa27f995df",
+  "artifact": {
+    "path": "artifacts/m2-fa02541c0059/GcadAI.Plugin.dll",
+    "sha256": "FA02541C0059FD4FCC4597F6374966E648AEC66B3802ED08E0FE39EAE49A7CE7"
+  },
+  "archive": {
+    "path": "artifacts/delivery/GcadAI-0.2.0-m2.3.6-readonly-win-x64-fa02541c0059.zip",
+    "sha256": "424E70A41B187366BBA460A651F79E568297802972B2B56CC183AE1FC864E8BA",
+    "entries": 18
+  },
+  "validation": {
+    "report": "reports/04-integration.md",
+    "evidence": "reports/runs/release-release03-8e967af0741c4263b34a800714572c48.jsonl",
+    "archiveEvidence": "reports/runs/bundle-release03-ef7c7b3f626a43d68fe46682238d1254.json",
+    "workflowTable": "docs/migration/m2-validation.csv",
+    "p0": {
+      "samplePassed": 25,
+      "partial": [
+        "P01",
+        "O01"
+      ],
+      "deferred": [
+        "S08",
+        "E03",
+        "B03"
+      ]
+    },
+    "p1": 22
+  },
+  "autoLoad": false,
+  "productionWrites": false
+}

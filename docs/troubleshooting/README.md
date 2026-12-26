@@ -16,7 +16,11 @@
 | `WRONG_FIXTURE` | 标准模板摘要、测试图是否曾保存、是否重解析路径 | 保留异常副本并确认基线恢复方式 |
 | 交互超时 | CAD 是否仍在原生点选 | 用户按 Esc 退回。另开连接按编号查询或请求取消，禁止模拟按键 |
 | `DISPATCH_PENDING` | `dispatchStalled`、旧命令是否返回 | 不复用槽位。退出并重新隔离测试前先核对原请求 |
-| `RECEIPT_PENDING` | `capabilities.pendingWriteId`、`sandbox/runs` 中的批次 | 核清原现场与编号。读取已完成原结果时 SDK 会确认接收 |
+| `RECEIPT_PENDING` | `capabilities.pendingWriteId` 和原始业务回执 | 查历史不会确认接收。回原文档后先独立回读，再用 `reconcile` 明确核对，禁止跨图确认或重发 |
+| `BATCH_LIMIT` | 当前权限、`maxBlockReferences`、`maxBlockAttributes` 及任务总量 | 试验每批最多 1000 个块参照、2000 个属性。超限整批拒绝，不自动拆分。[事件记录](../../reports/06-block-undo.md) |
+| `PREVIEW_REQUIRES_MODIFIED_COPY` | DBMOD 对象位 | 保持原始标记，未启动打印。不得通过人为修改获得预览 |
+| `PREVIEW_STATE_UNKNOWN` | 图层、预选、视图、布局、UCS、DBMOD | 停止后续写入和预览，不主动清除状态。先核实原图与已有输出 |
+| `UNVERIFIED_DOCUMENT`、`STALE_ACTIVATION`、`STALE_READ` | 两条完整路径、激活序号、版本号 | 新任务重新绑定，旧分页重取，已发送的写入查询原编号 |
 | `COMMIT_UNKNOWN`、`ROLLBACK_UNKNOWN`、`VERIFY_FAILED` | 实际对象、原始请求、本地错误及命令日志 | 禁止再写、保存或自动撤销。保留现场并由用户决定恢复 |
 | `NO_DEVICE`、`NO_PREVIEW`、`BAD_PREVIEW` | 虚拟 PNG 设备、后台打印、视图、目标路径和生成文件 | 不更改打印机、信任设置或默认出图方式，保留文件作诊断 |
 

@@ -1,6 +1,6 @@
 # GcadAI Python SDK 与命令行
 
-M2.1 · `gcadai 0.2.0a1` · 协议 v2 · Windows CPython 3.11 及以上。仅使用标准库。主通道连接同一 Windows 登录会话已加载的插件，不启动 CAD、不切图，也不调用 COM。
+M2 整合版 · `gcadai 0.2.0a1` · 协议 v2 · Windows CPython 3.11 及以上。基础客户端仅使用标准库，连接同一 Windows 登录会话已加载的插件。不会启动 CAD、切图或调用 COM。
 
 ## 接入当前图
 

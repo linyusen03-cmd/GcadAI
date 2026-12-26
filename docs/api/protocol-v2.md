@@ -20,6 +20,8 @@ Windows 本机双向字节管道 `GcadAI.v2.<登录会话号>.<PID>.<插件会�
 
 ## 动作表
 
+M2.3.6 起，单位由数据库单位与活动图 INSUNITS 共同确定。未知或冲突时拒绝写入，原有撤销凭据失效。文档未获授权或存在未核对的写入时不启动打印。干净副本返回 `PREVIEW_REQUIRES_MODIFIED_COPY`。打印前后核对图层、选择集、布局、视图、单位、UCS、DBMOD 与后台打印设置。环境无法复查时返回 `PREVIEW_STATE_UNKNOWN` 和 `committed=null`，随后禁止写入及预览。普通发布目录不提供 `preview`。
+
 | action | 附加参数及结果 |
 |---|---|
 | `capabilities` | 无。查看 `actions`、`methods`、`prompts`、批量及帧上限、授权路径、`blocked` 和 `pendingWriteId` |
@@ -32,7 +34,7 @@ Windows 本机双向字节管道 `GcadAI.v2.<登录会话号>.<PID>.<插件会�
 | `apply` | 预检原批次与 `validationId`，使用新请求编号。扩展提交返回 `data.verified, changed, revision, receipt` |
 | `undo` | `target, referenceId`。仅尝试撤销符合原目标、激活及状态要求的最近一笔插件写入。先核对 `status.data.undoableRequestId` 和独立保留的原编号 |
 | `prompt` | `target, kind` 和可选 `options`。使用原生交互，见下节 |
-| `preview` | `target, coordinates, window`。模型窗口为 `[xmin,ymin,xmax,ymax]`，输出原生 PNG。与写入预检区分 |
+| `preview` | `target, coordinates, window`。模型窗口为 `[xmin,ymin,xmax,ymax]`，在已修改且获准的专用副本输出原生 PNG。与写入预检区分 |
 | `request_status`、`cancel` | `sessionId, referenceId`。返回 `phase, historical, cancelAccepted, result`。取消申请不代表撤销或回滚 |
 | `acknowledge`、`verification_failed` | `sessionId, referenceId, receipt`。协议内部动作，分别确认已核实的提交或报告回读失败并停写 |
 
@@ -40,12 +42,13 @@ Windows 本机双向字节管道 `GcadAI.v2.<登录会话号>.<PID>.<插件会�
 
 ## 方法批次
 
-`read.method` 支持 `get_layers`、`get_selection`、`query_entities`、`verify_entities`、`read_block`、`catalog`、`read_group`。按投影、分页、筛选及当前版本读取。预选集续页还需原 `selection_id`。`verify_entities` 的业务核对结果看 `data.result.ok`、`failed` 和 `results`，不能仅凭外层成功判断几何相符。
+`read.method` 支持 `get_layers`、`get_selection`、`query_entities`、`verify_entities`、`read_block`、`catalog`、`read_group`、`inspect_shared_block`。按投影、分页、筛选及当前版本读取。预选集续页还需原 `selection_id`。`verify_entities` 的业务核对结果看 `data.result.ok`、`failed` 和 `results`，不能仅凭外层成功判断几何相符。
 
 预检和提交的两种结构互斥。
 
 - 兼容批次提供顶层 `operations`，1～32 项 `line`、`setLine` 或 `dimAligned`。仅 WCS XY 平面，Z 为 0。详见[原支架示例](../../examples/json/validate-rack.json)。
-- 扩展批次提供 `method` 及 `args`。`create_entities_batch` 使用 `entities`，`update_entities_batch` 使用 `updates` 或单独的 `args.operations`，`create_layers_batch` 使用 `new_layers`。修改按原句柄和 `etag` 绑定。当前实现新建上限 50000，普通修改 10000，变换操作 256，另受帧大小、影响量和具体方法限制。
+- 扩展批次提供 `method` 及 `args`。`create_entities_batch` 使用 `entities`，`update_entities_batch` 使用 `updates` 或单独的 `args.operations`，`create_layers_batch` 使用 `new_layers`，`update_layers_batch` 使用 `layer_updates` 及完整 `before`。修改按原句柄和 `etag` 绑定。当前实现新建上限 50000，普通修改 10000，变换操作 256，另受帧大小、影响量和具体方法限制。
+- 读取 `capabilities.maxBlockReferences` 和 `maxBlockAttributes`。普通目录均为 0，隔离测试会话分别为 1000 和 2000。数量按单次事务的块参照及实际属性统计，包含定义提供的默认属性。超过任一限制均在执行前返回 `BATCH_LIMIT`，不会拆分或落图。[事件记录](../../reports/06-block-undo.md)
 - `create_group`、`update_group` 使用 `group_id` 与 `parameters`。创建提供 `members`、`relations`，修改提供 `group_etag` 和按成员 `id` 指定的 `updates`。参数值另标单位。组成员数 1～128，关系数最多 512。`isolate_block` 须单独获准且限隔离测试图 E，提供原路径 `path`、影响范围指纹 `impact_etag`、各级 `new_names` 和 `updates`。不会自动开放共享定义修改。
 
 票据有效期短于 120 秒，新的预检替换旧计划。提交保留原目标、坐标约定、原参数及 JSON 顺序，不能重新选择对象。宿主重新核对内容版本和预演摘要，事务内检查后提交，再用独立事务回读。`data.receipt` 是业务结果，外层 `receipt` 是接收确认凭据，二者不可替换。Schema 描述结构和绑定字段，跨字段一致性、原值、具体方法参数、宿主权限及几何合法性还由运行时校验。
@@ -58,6 +61,6 @@ Windows 本机双向字节管道 `GcadAI.v2.<登录会话号>.<PID>.<插件会�
 
 ## 故障与回执
 
-`committed=true` 表示已越过提交边界，`null` 表示结果不确定。当前协议 `saved=false`。同编号相同请求命中保留记录时标出 `replayed=true`，不同内容会被拒绝。重复响应不是当前状态。历史查询 `phase=done` 时，原始结论在 `data.result`，`historical=true`。历史查询和缓存重放均不确认回执。
+`committed=true` 表示已越过提交边界，`null` 表示结果不确定。图元批次 `saved=false`。仅专用试验构建在另行授权时才可创建 G 副本，其独立回执区分导出结果与源图保存状态。同编号相同请求命中保留记录时标出 `replayed=true`，不同内容会被拒绝。重复响应不是当前状态。历史查询 `phase=done` 时，原始结论在 `data.result`，`historical=true`。历史查询和缓存重放均不确认回执。
 
 断线后先按原会话和原提交编号查询，禁止重发。需要恢复待确认提交时使用 `client.reconcile(reference_id, verify=独立回读函数)`。允许手动回到原图后激活序号不同，仍要求同一会话、打开实例、路径和空间。关闭重开或宿主已停写时不能借此解除限制。复核异常保留现场并停止写入。见 [SDK 恢复流程](operations-python.md)。

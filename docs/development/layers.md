@@ -46,4 +46,4 @@ plan = ops.validate("update_layers_batch", args)
 & $Dotnet run --project .\tests\GcadAI.Operations.Offline -c Release
 ```
 
-独立 Release 编译 0 警告、0 错误。纯数据离线测试共 109 项通过，新增 43 项图层检查。覆盖原值漂移、标识和重复项、锁定/冻结/隐藏/外参/当前层保护、非法字段、ACI 和线宽范围、开关与样式隔离、显式关闭后重新开启。未调用 CAD 或修改图纸。实际线型与枚举解析、关层对象遍历、颜色方法、图面刷新、打印可见性以及一次 U 的效果仍须通过专用合成图现场验收。
+Release 编译通过。Operations 中的图层用例覆盖原值漂移、重复项、锁定、冻结、隐藏、外参、当前层和可见性。实测 [ext05 更新](../../reports/runs/guards-ext05-layer_updates-1933a2b7bafa4548aa5c00cb7fa54882.jsonl)及 [ext11 保护层与同前缀样式](../../reports/runs/styles-ext11-standards-c9a1e16ccdb94fafae4d05c1f4fa9c1e.jsonl)均通过。未对所有打印机与外参组合做验证。

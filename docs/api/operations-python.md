@@ -23,7 +23,7 @@ with Client.connect() as client:
     print(page["revision"], len(rows))
 ```
 
-`Operations(client, expected_path=None)` 调用 `client.current()` 绑定活动图，可显式传入预期完整路径。只支持模型空间。读取方法包括 `get_layers`、`get_selection`、`query_entities`、`verify_entities`、`catalog`、`read_block` 和 `read_group`。传入当前宿主支持的 Bridge 格式业务参数，所有角度用度。旧版以弧度表示的输入需要先显式转换。
+`Operations(client, expected_path=None)` 调用 `client.current()` 绑定活动图，可显式传入预期完整路径。只支持模型空间。读取方法包括 `get_layers`、`get_selection`、`query_entities`、`verify_entities`、`catalog`、`read_block`、`read_group` 和 `inspect_shared_block`。传入当前宿主支持的 Bridge 格式业务参数，所有角度用度。旧版以弧度表示的输入需要先显式转换。
 
 `ops.read(method, args=None, *, output="full")` 返回协议的 `data`，含 `revision` 和 `result`。每次在请求顶层传递原始 `target`，在 `args` 注入 `document_id`、`space="Model"`、`if_revision`。同一实例的每一页沿用首次读取的版本。翻页时保留相同过滤条件，使用服务端返回的下一页偏移量。版本变化时放弃本轮结果，重新获取状态后新建 `Operations`，从第一页开始。切图后须明确开始新任务，旧实例不会跟随新图。
 
@@ -55,7 +55,7 @@ with Client.connect() as client:
 
 仅在明确授权的测试副本中使用。调用顺序如下。
 
-1. 调用 `plan = ops.validate(method, args)`，按会话能力选择 `create_entities_batch`、`update_entities_batch`、`create_layers_batch`、`create_group` 或 `update_group`。隔离块参照的 `isolate_block` 还需具备单独授权，目标与 `capabilities.isolationPath` 一致。核对 `plan["preview"]` 中的对象、原值及影响范围。预检不提交图元。SDK 对写入另行注入 `expected_insunits` 和顶层 WCS 坐标约定，只接受已核对的毫米制或米制图纸。
+1. 调用 `plan = ops.validate(method, args)`，按会话能力选择 `create_entities_batch`、`update_entities_batch`、`create_layers_batch`、`update_layers_batch`、`create_group` 或 `update_group`。隔离块参照的 `isolate_block` 还需具备单独授权，目标与 `capabilities.isolationPath` 一致。核对 `plan["preview"]` 中的对象、原值及影响范围。预检不提交图元。SDK 对写入另行注入 `expected_insunits` 和顶层 WCS 坐标约定，只接受已核对的毫米制或米制图纸。 单批最多涉及 1000 个块参照、2000 个属性。检查宿主公布的限额，计入自动创建的默认属性。详见[图层实例](../development/layers.md)和[块上限说明](../../reports/06-block-undo.md)。
 2. 确认本批次授权后，通过 `ops.apply(plan["validationId"], request_id=original_id, verify=check)` 提交。提前记录本次提交专用的新编号 `original_id`。提交时只能引用原计划，不接收新参数或新选集。SDK 用内存中冻结的原始参数展开请求。新预检取代旧计划，最长有效期为 120 秒。切图、内容或单位变化、权限收回均会阻止提交。
 3. `apply` 返回完整协议响应，须检查 `ok`、`committed`、`saved` 和 `data.receipt`。业务回执与协议顶层的接收凭据分开。`check(reply)` 在确认接收前执行，回读时按提交后的版本新建 `Operations`，对照事先保留的预期值。若不一致应抛出异常，客户端停写并尝试报告宿主停写。省略回调不提供调用端独立回读证据。
 4. 无论成功、失败或超时，同一票据最多提交一次。结果不明时，用原会话和原提交编号查询 `client.request_status(original_id)`，保留现场，不重放写入。

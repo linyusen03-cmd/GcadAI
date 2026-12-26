@@ -36,9 +36,20 @@ $env:GCADAI_RUNTIME = 'C:\Program Files\dotnet\dotnet.exe'
 
 包名取自本次二进制 SHA-256 前 12 位。Git 提交标识嵌入程序集信息版本，因此不同提交构建的哈希可能变化。以本次 `manifest.json`、完整摘要和测试报告为依据。若只做回归，直接运行 `.\scripts\Test.ps1`。
 
+## 打包只读客户端
+
+从 `artifacts` 的普通发行目录名选择确切版本。脚本会核对清单、DLL 摘要和对应 Git 提交的客户端源码，按允许清单生成 ZIP。只读包仅装入已核验的普通 DLL。已经存在不同内容的同名文件时停止。使用工程目录时另行检查已安装浩辰程序的摘要，见 `Check-Package.ps1`。
+
+```powershell
+& $Python -I -S -B -X utf8 .\tests\engineering\run_isolated.py
+& $Python -I -S -B -X utf8 .\scripts\Bundle-Readonly.py m2-fa02541c0059
+```
+
+工程依赖的隔离用例通过 `run_isolated.py` 启动。该入口只按名字加载所需第三方包，不执行 site 启动文件。离线构建和现场验证分别记录。普通发布目录中不要放入 Lab DLL 或试验标记。开发机有多个候选时按[项目首页](../../README.md)的完整摘要选择。
+
 ## 工程与调试
 
 - `GcadAI.sln` 有两个项目。插件在编译时使用公开的 `GcCoreMgd` 和 `GcDbMgd`，关闭本地复制。测试程序共享生产协议与事务编排源码，使用独立的内存数据存储。
 - 离线集成测试由 Python 临时启动本地 `GcadAI.Offline.dll --serve`，使用测试专用管道。程序通过标准输入正常退出。不要把离线测试程序当作可加载的 CAD 插件。
-- `Check-Schemas.py` 需要开发环境已有的 `jsonschema`。该检查不随 SDK 装入宿主。离线测试额外解析三份 JSON 样例，核对实际反序列化规则。
+- `Check-Schemas.py` 需要开发环境已有的 `jsonschema`。该检查不随 SDK 装入宿主。离线测试额外核对协议枚举、正反例与 JSON 样例，核对实际反序列化规则。
 - 调试时使用 `logs` 中的 JSONL 及 `reports/runs` 的证据。不要在生产进程附加调试器或尝试未经验证的 DLL。
