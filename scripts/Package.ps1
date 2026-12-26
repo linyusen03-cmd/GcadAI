@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param()
+param([switch]$LabIO)
 . "$PSScriptRoot\Environment.ps1"
 Push-Location -LiteralPath $ProjectRoot
 try {
@@ -8,7 +8,7 @@ try {
     $dir = Join-Path $ProjectRoot 'reports\runs'
     [void][IO.Directory]::CreateDirectory($dir)
     $report = Join-Path $dir "offline-$stamp.txt"
-    & "$PSScriptRoot\Test.ps1" *>&1 | Tee-Object -FilePath $report
+    & "$PSScriptRoot\Test.ps1" -LabIO:$LabIO *>&1 | Tee-Object -FilePath $report
     & "$PSScriptRoot\New-Sandbox.ps1"
     $artifact = Get-Item -LiteralPath 'src\GcadAI.Plugin\bin\Release\net8.0-windows\GcadAI.Plugin.dll'
     $hash = (Get-FileHash -LiteralPath $artifact.FullName -Algorithm SHA256).Hash
@@ -38,7 +38,9 @@ try {
             fixtureSha256 = Get-SandboxDigest (Join-Path $ProjectRoot 'sandbox\rack-demo.dwg')
             offlineReport = "reports/runs/offline-$stamp.txt"
             protocol = 2
-            scope = 'M2 read-only; write tests require a separate process-bound project fixture'
+            labOnly = $LabIO.IsPresent
+            scope = if ($LabIO) { 'Isolated Lab only. Never load in a normal CAD session.' }
+                    else { 'M2 read-only; write tests require a separate process-bound project fixture' }
         } | ConvertTo-Json | Set-Content -LiteralPath $manifest -Encoding utf8NoBOM
     }
     & "$PSScriptRoot\Check-Package.ps1" -Package $package

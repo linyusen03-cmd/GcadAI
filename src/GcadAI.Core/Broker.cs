@@ -121,7 +121,7 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                 return Task.FromResult(Host.Reply(r, new
                 {
                     actions = InspectionOnly ? extended ? [.. InspectionActions, "read", "subscribe", "changes"]
-                        : InspectionActions : Wire.Actions,
+                        : InspectionActions : Wire.Actions.Where(x => x != "export_copy" || scope?.CopySource != null).ToArray(),
                     methods = !extended ? Array.Empty<string>() : InspectionOnly ? Wire.Reads :
                         Wire.Reads.Concat(Wire.Writes.Where(x => !Restricted(x) || ScopedPath(x) != null)).ToArray(),
                     isolationPath = scope?.IsolationPath,
@@ -147,11 +147,13 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                 return Reject("HISTORY_FULL", "本次测试会话已达记录上限，拒绝淘汰旧写记录。");
             if (Restricted(r.Method) && (ScopedPath(r.Method) is not { } granted || r.Target?.ExpectedPath != granted))
                 return RejectOperation("SCOPE_DENIED", "超出本次测试明确授权的操作或目标。");
+            if (r.Action == "export_copy" && (scope?.CopySource == null || r.Target?.ExpectedPath != scope.CopySource))
+                return RejectOperation("SCOPE_DENIED", "没有针对本组 D、G 测试副本的独立另存授权。");
             if (_active is { Completion.IsCompleted: false })
                 return RejectOperation("BUSY", "上一任务尚未完成。本请求未执行，已记录拒绝结果。");
-            if (Blocked && (r.Mutates || r.Action == "validate"))
+            if (Blocked && (r.Mutates || r.Action is "validate" or "export_copy"))
                 return RejectOperation("WRITE_BLOCKED", "提交或复核异常，本会话停止写入。");
-            if (PendingWriteId is { } prior && (r.Mutates || r.Action == "validate"))
+            if (PendingWriteId is { } prior && (r.Mutates || r.Action is "validate" or "export_copy"))
                 return RejectOperation("RECEIPT_PENDING", $"请核对原编号 {prior} 并在原图完成复核。");
 
             var next = new Job(Host, r);

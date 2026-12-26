@@ -102,6 +102,16 @@ internal sealed class Job(Identity host, Request request)
         catch (Exception error)
         {
             if (error is not Rejection) log(error);
+            if (Request.Action == "export_copy" && Phase == "exporting")
+            {
+                // The original drawing is never saved. A staged file or the new copy may exist.
+                lock (_gate)
+                {
+                    Finish(Host.Reply(Request, committed: null, code: "EXPORT_UNKNOWN",
+                        message: "文件输出未完成核验。保留原 DWG、暂存件与目标路径，禁止重发。" + error.Message));
+                }
+                return;
+            }
             if (error is TransactionCleanupException && _committed == false) _committed = null;
             (code, message) = _committed switch
             {

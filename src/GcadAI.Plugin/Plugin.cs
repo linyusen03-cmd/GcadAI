@@ -32,6 +32,9 @@ public sealed class Extension : IExtensionApplication
             var release = dll.Directory!;
             bool lab = release.Name == "lab" && release.Parent?.Parent?.Name == "m2"
                 && release.Parent.Parent.Parent?.Name == "sandbox";
+#if GCADAI_LAB_IO
+            if (!lab) throw new InvalidOperationException("此构建仅限已绑定的独立 Lab 进程。");
+#endif
             if (!lab && (release.Parent?.Name != "artifacts" || !release.Name.StartsWith("m2-", StringComparison.Ordinal)))
                 throw new InvalidOperationException("请从项目 artifacts 下的 M2 包加载。");
             string root = (lab ? release.Parent!.Parent!.Parent!.Parent! : release.Parent!.Parent!).FullName;

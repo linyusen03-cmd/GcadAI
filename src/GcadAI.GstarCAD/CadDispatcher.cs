@@ -413,6 +413,7 @@ internal sealed partial class CadDispatcher
     {
         if (job.Request.Action is "status" or "discover" or "documents") return Status(job.Request.Action == "status");
         var (doc, state) = Check(job);
+        if (job.Request.Action == "export_copy") return ExportFixture(doc, state, job);
         if (job.Request.Action is "subscribe" or "changes")
         {
             if (!_subscriptions.TryGetValue(doc, out var subscription))

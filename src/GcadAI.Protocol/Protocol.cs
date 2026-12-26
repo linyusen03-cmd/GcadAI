@@ -31,7 +31,7 @@ internal sealed record Request(
     string? Method = null, JsonElement? Args = null, long? Since = null, JsonElement? Options = null)
 {
     public bool Mutates => Action is "apply" or "undo";
-    public bool Retain => Mutates || Action is "prompt" or "preview";
+    public bool Retain => Mutates || Action is "prompt" or "preview" or "export_copy";
     public string Fingerprint() => Wire.Digest(this);
     public bool BoundRead => Action is "read" or "subscribe" or "changes";
     public string PlanDigest() => Wire.Digest(new { Target, Coordinates, Operations, Method, Args });
@@ -78,7 +78,7 @@ internal static class Wire
     public static readonly string[] Prompts = ["point", "twoPoints", "two_points", "angle", "distance",
         "integer", "real", "string", "keyword", "entity", "selection"];
     public static readonly string[] Actions = ["discover", "status", "documents", "capabilities",
-        "read", "subscribe", "changes",
+        "read", "subscribe", "changes", "export_copy",
         "query", "verify", "prompt", "validate", "apply", "undo", "preview", "request_status", "cancel", "acknowledge", "verification_failed"];
 
     public static readonly JsonSerializerOptions Json = new()
@@ -116,6 +116,7 @@ internal static class Wire
         {
             "query" or "verify" => ["target", "handles"],
             "read" => ["target", "method", "args"],
+            "export_copy" => ["target", "method", "args"],
             "subscribe" => ["target"],
             "changes" => ["target", "since"],
             "validate" => ["target", "coordinates", "operations", "method", "args"],
@@ -166,9 +167,9 @@ internal static class Wire
         if (request.Action == "preview")
             Rejection.Require(request.Window is { Length: 4 } w && w.All(IsCoordinate)
                 && w[2] - w[0] > 1e-6 && w[3] - w[1] > 1e-6, "BAD_WINDOW", "窗口应为有序的 WCS 矩形。");
-        if (request.Action == "read" || request.Method != null || request.Args.HasValue)
+        if (request.Action is "read" or "export_copy" || request.Method != null || request.Args.HasValue)
         {
-            var methods = request.Action == "read" ? Reads : Writes;
+            var methods = request.Action == "read" ? Reads : request.Action == "export_copy" ? ["frame_copy"] : Writes;
             Rejection.Require(request.Method != null && methods.Contains(request.Method) && request.Operations == null,
                 "BAD_METHOD", "方法不支持或批次格式冲突。");
             Rejection.Require(request.Args is { ValueKind: JsonValueKind.Object } args

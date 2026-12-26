@@ -137,7 +137,6 @@ internal sealed class GroupBatch : IPreparedWrite
         if (op.Kind == "RotatedDimension") op.Expected["rotation"] = rotation;
         if (current == null)
         {
-            op.AfterAppend += (_, e) => ((Dimension)e).RecomputeDimensionBlock(true);
             return;
         }
         op.Configure += (_, e) =>

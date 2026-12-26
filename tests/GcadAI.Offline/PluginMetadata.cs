@@ -21,14 +21,22 @@ internal static class PluginMetadata
             || references.Any(n => !n.StartsWith("System.", StringComparison.Ordinal)
                 && n is not ("GcCoreMgd" or "GcDbMgd")))
             throw new InvalidDataException("Unexpected DLL dependency");
+        var labMembers = new List<string>();
         foreach (var handle in reader.MemberReferences)
         {
             var name = reader.GetString(reader.GetMemberReference(handle).Name);
+            if (name is "SaveAs" or "Erase") labMembers.Add(name);
             if (name is "GetTypeFromProgID" or "GetActiveObject" or "get_AcadApplication" or "GetLispSymbol"
-                or "SetLispSymbol" or "Save" or "SaveAs" or "Erase" or "SetSystemVariable"
+                or "SetLispSymbol" or "Save" or "SetSystemVariable"
                 or "get_ValidatedSettings" or "get_ValidatedConfig")
-                throw new InvalidDataException($"Disallowed M1 member {name}");
+                throw new InvalidDataException($"Disallowed CAD member {name}");
         }
+#if GCADAI_LAB_IO
+        if (labMembers.Count != 2 || !labMembers.Contains("SaveAs") || !labMembers.Contains("Erase"))
+            throw new InvalidDataException("Unexpected gated Lab references");
+#else
+        if (labMembers.Count != 0) throw new InvalidDataException("No SaveAs/Erase in an ordinary package");
+#endif
 
         string AttributeName(CustomAttribute attr)
         {

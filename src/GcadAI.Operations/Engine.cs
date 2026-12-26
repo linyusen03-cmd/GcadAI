@@ -122,8 +122,8 @@ internal sealed class PreparedBatch : IPreparedWrite
             proof = new UndoProof(c, before, batch.Receipt(c.DocId, c.Space, ""), AffectedCount, (batch as IsolationBatch)?.Evidence);
             return;
         }
-        if (proof == null || !proof.Unchanged(doc, tx))
-            throw new Fault("VERIFY_FAILED", "Missing precommit evidence or different independent readback.");
+        if (proof == null) throw new Fault("VERIFY_FAILED", "Missing precommit evidence.");
+        proof.CheckCurrent(c);
         verified = true;
     }
 
@@ -150,6 +150,7 @@ internal sealed class UndoProof : IChangeProof
     private readonly Obj binding;
     private readonly Dictionary<long, string> before, after;
     private readonly Dictionary<string, string> layers;
+    private readonly Dictionary<long, Obj> dimensionFields = [];
     private readonly long[] layerHandles;
     private readonly IsolationProof? isolation;
 
@@ -162,7 +163,13 @@ internal sealed class UndoProof : IChangeProof
         var handles = ((string[])receipt["handles"]).Select(DrawingContext.HandleValue).ToHashSet();
         int count = receipt.Get("layer_handles") is string[] symbols ? symbols.Length : handles.Count;
         if (count != affected) throw new Fault("VERIFY_FAILED", "Wrong affected entity count.");
-        foreach (long h in handles) after[h] = Tag(c, h) ?? throw new Fault("VERIFY_FAILED", "Missing affected entity.");
+        foreach (long h in handles)
+        {
+            var e = c.Find(h) ?? throw new Fault("VERIFY_FAILED", "Missing affected entity.");
+            var row = Snapshot.EntityData(c, e);
+            after[h] = (string)row["etag"];
+            if (e is Dimension && dimensionFields.Count < 32) dimensionFields.Add(h, row);
+        }
         foreach (var pair in before)
             if (!handles.Contains(pair.Key) && Tag(c, pair.Key) != pair.Value)
                 throw new Fault("VERIFY_FAILED", "Read-only source changed.");
@@ -185,6 +192,24 @@ internal sealed class UndoProof : IChangeProof
         var c = new DrawingContext(doc, tx, binding);
         return (isolation == null || isolation.Unchanged(c)) && after.All(p => Tag(c, p.Key) == p.Value) &&
             layers.All(p => c.Layers.Has(p.Key) && LayerTag(c, p.Key) == p.Value);
+    }
+
+    internal void CheckCurrent(DrawingContext c)
+    {
+        if (isolation != null && !isolation.Unchanged(c))
+            throw new Fault("VERIFY_FAILED", "The isolated block path changed after commit.");
+        foreach (var pair in after)
+        {
+            var e = c.Find(pair.Key) ?? throw new Fault("VERIFY_FAILED", $"Handle {pair.Key:X} absent after commit.");
+            var current = Snapshot.EntityData(c, e);
+            if ((string)current["etag"] == pair.Value) continue;
+            var field = "etag";
+            if (dimensionFields.TryGetValue(pair.Key, out var expected))
+                field = Verification.Difference(expected, current, 0) ?? field;
+            throw new Fault("VERIFY_FAILED", $"Independent readback differs at {pair.Key:X} ({field}).");
+        }
+        if (layers.Any(p => !c.Layers.Has(p.Key) || LayerTag(c, p.Key) != p.Value))
+            throw new Fault("VERIFY_FAILED", "The created layer changed after commit.");
     }
 
     public bool Restored(Document doc, Transaction tx)

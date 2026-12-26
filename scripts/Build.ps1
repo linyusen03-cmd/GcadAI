@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([ValidateSet('Debug','Release')][string]$Configuration = 'Release')
+param([ValidateSet('Debug','Release')][string]$Configuration = 'Release', [switch]$LabIO)
 . "$PSScriptRoot\Environment.ps1"
 Push-Location -LiteralPath $ProjectRoot
 try {
@@ -12,7 +12,7 @@ try {
             throw "未核验的宿主文件 $($prop.Name)"
         }
     }
-    Invoke-ProjectDotnet build GcadAI.sln -c $Configuration --nologo -warnaserror "-p:GcadHome=$HostRoot"
+    Invoke-ProjectDotnet build GcadAI.sln -c $Configuration --nologo -warnaserror "-p:GcadHome=$HostRoot" "-p:GcadAILabIO=$($LabIO.IsPresent)"
     $out = Join-Path $ProjectRoot "src\GcadAI.Plugin\bin\$Configuration\net8.0-windows"
     $dlls = @(Get-ChildItem -LiteralPath $out -File -Filter '*.dll')
     if ($dlls.Count -ne 1 -or $dlls[0].Name -ne 'GcadAI.Plugin.dll') {

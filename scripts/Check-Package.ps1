@@ -32,4 +32,5 @@ foreach ($prop in $pin.sha256.PSObject.Properties) {
     SHA256 = $hash
     TestDrawing = $dwg
     Status = '文件核对通过。实际加载版本、行为和权限须另行核验。'
+    LabOnly = $meta.labOnly -eq $true
 } | Format-List

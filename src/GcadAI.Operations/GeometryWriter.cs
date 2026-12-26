@@ -191,27 +191,66 @@ namespace GcadAI.Operations
         private static void SetDimension(Mutation op, Obj s, Dimension old)
         {
             string text = s.Has("text") ? SafeText(s["text"], "text", 1024, true) : "";
-            if (old == null)
+            if (text.Length != 0 && !text.Contains("<>", StringComparison.Ordinal))
+                throw Fault.Invalid("Use an automatic measurement. Literal dimension overrides are disabled.");
+            bool geometry = s.Has("start") || s.Has("end") || s.Has("dim_line_point") || s.Has("rotation");
+            if (old == null || geometry)
             {
+                if (!s.Has("start") || !s.Has("end") || !s.Has("dim_line_point"))
+                    throw Fault.Invalid("Supply both extension points and the dimension-line point.");
+                if (old != null && (!old.Normal.IsEqualTo(Vector3d.ZAxis) || Math.Abs(old.Dimlfac - 1) > 1e-12
+                    || !string.IsNullOrEmpty(old.DimensionText) && !old.DimensionText.Contains("<>", StringComparison.Ordinal)))
+                    throw Fault.Invalid("Expected a WCS +Z dimension with the original automatic measurement.");
                 Point3d a = Pt(s, "start"), b = Pt(s, "end"), dim = Pt(s, "dim_line_point");
                 RequireDistinct(a, b, "Dimension extension points");
                 if (Math.Abs(a.Z - b.Z) > 1e-8 || Math.Abs(dim.Z - a.Z) > 1e-8)
                     throw Fault.Invalid("Dimension points must be coplanar in XY.");
                 op.Expected["start"] = XYZ(a);
                 op.Expected["end"] = XYZ(b);
-                if (op.Kind == "RotatedDimension")
+                bool rotated = op.Kind == "RotatedDimension";
+                double angle = rotated ? Angle(s, "rotation", old is RotatedDimension current ? current.Rotation : 0)
+                    : Math.Atan2(b.Y - a.Y, b.X - a.X);
+                double span = rotated ? Math.Abs((b.X - a.X) * Math.Cos(angle) + (b.Y - a.Y) * Math.Sin(angle))
+                    : a.DistanceTo(b);
+                if (span < MinLength) throw Fault.Invalid("A dimension cannot measure a zero projection.");
+                op.Expected["measurement"] = span;
+                if (rotated) op.Expected["rotation"] = angle;
+                if (old == null)
                 {
-                    double angle = Angle(s, "rotation");
-                    if (Math.Abs((b.X - a.X) * Math.Cos(angle) + (b.Y - a.Y) * Math.Sin(angle)) < MinLength)
-                        throw Fault.Invalid("A rotated dimension cannot measure a zero projection.");
-                    op.Factory = c => new RotatedDimension(angle, a, b, dim, text, c.Db.Dimstyle);
-                    op.Expected["rotation"] = angle;
+                    op.Factory = c => rotated ? new RotatedDimension(angle, a, b, dim, text, c.Db.Dimstyle)
+                        : new AlignedDimension(a, b, dim, text, c.Db.Dimstyle);
                 }
                 else
-                    op.Factory = c => new AlignedDimension(a, b, dim, text, c.Db.Dimstyle);
+                {
+                    op.Configure += (_, e) =>
+                    {
+                        if (e is RotatedDimension rd)
+                        {
+                            rd.XLine1Point = a;
+                            rd.XLine2Point = b;
+                            rd.Rotation = angle;
+                            rd.DimLinePoint = dim;
+                        }
+                        else
+                        {
+                            var ad = (AlignedDimension)e;
+                            ad.XLine1Point = a;
+                            ad.XLine2Point = b;
+                            ad.DimLinePoint = dim;
+                        }
+                    };
+                }
+                op.ExtraCheck += (_, e) =>
+                {
+                    Point3d point = e is RotatedDimension rd ? rd.DimLinePoint : ((AlignedDimension)e).DimLinePoint;
+                    double offset = (point.Y - dim.Y) * Math.Cos(angle) - (point.X - dim.X) * Math.Sin(angle);
+                    if (Math.Abs(offset) > 1e-6 || Math.Abs(point.Z - dim.Z) > 1e-6 ||
+                        Math.Abs(((Dimension)e).Dimlfac - 1) > 1e-12)
+                        throw new Fault("VERIFY_FAILED", "Dimension line or measurement scale differs.");
+                };
             }
-            else if (s.Has("text"))
-                op.Configure = (_, e) => ((Dimension)e).DimensionText = text;
+            if (old != null && s.Has("text"))
+                op.Configure += (_, e) => ((Dimension)e).DimensionText = text;
             if (s.Has("text"))
                 op.Expected["text"] = text;
         }

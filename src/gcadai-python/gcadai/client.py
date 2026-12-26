@@ -10,7 +10,7 @@ from .transport import Pipe, TransportError, endpoints
 
 _READ = ("capabilities", "discover", "documents", "status")
 _BOUND_READ = ("read", "changes", "subscribe")
-_TARGET = ("query", "verify", "prompt", "preview", "validate", "apply", "undo", *_BOUND_READ)
+_TARGET = ("query", "verify", "prompt", "preview", "export_copy", "validate", "apply", "undo", *_BOUND_READ)
 _WRITE = ("apply", "undo")
 
 
@@ -147,9 +147,9 @@ class Client:
 
     def _guard(self, request):
         action = request["action"]
-        if self._verification_failed and action in ("validate", "acknowledge", *_WRITE):
+        if self._verification_failed and action in ("validate", "acknowledge", "export_copy", *_WRITE):
             raise GcadError({"ok": False, "code": "WRITE_BLOCKED", "message": "独立复核失败，本会话已停写。"})
-        if self._uncertain and action in ("validate", *_WRITE):
+        if self._uncertain and action in ("validate", "export_copy", *_WRITE):
             raise TransportError("上次写入结果未核清，请先按原编号查询。",
                                  self._uncertain[0], self.endpoint.session_id)
         if action in _READ:
@@ -200,7 +200,7 @@ class Client:
         if data.get("historical") is not True:
             raise OSError("缺少历史结果标识。")
         pending = self._uncertain if self._uncertain and self._uncertain[0] == ref else None
-        if not isinstance(original, dict) or original.get("action") not in (*_WRITE, "prompt", "preview"):
+        if not isinstance(original, dict) or original.get("action") not in (*_WRITE, "prompt", "preview", "export_copy"):
             raise OSError("历史记录格式错误。")
         self._check_response(original, ref, pending[1] if pending else original.get("action"),
                              pending[2] if pending else None)

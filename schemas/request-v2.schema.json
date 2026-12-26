@@ -28,7 +28,8 @@
         "request_status",
         "cancel",
         "acknowledge",
-        "verification_failed"
+        "verification_failed",
+        "export_copy"
       ]
     }
   },
@@ -460,6 +461,51 @@
       "required": [
         "target",
         "since"
+      ]
+    },
+    {
+      "properties": {
+        "action": {
+          "const": "export_copy"
+        },
+        "target": {
+          "$ref": "#/$defs/target"
+        },
+        "method": {
+          "const": "frame_copy"
+        },
+        "args": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/args"
+            },
+            {
+              "properties": {
+                "group_id": {
+                  "const": "rack-01"
+                },
+                "group_etag": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{64}$"
+                },
+                "destination": {
+                  "type": "string",
+                  "minLength": 3
+                }
+              },
+              "required": [
+                "group_id",
+                "group_etag",
+                "destination"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "target",
+        "method",
+        "args"
       ]
     }
   ],

@@ -13,6 +13,41 @@ internal sealed partial class CadDispatcher
 {
     private IChangeProof? _proof;
 
+    private object ExportFixture(Document doc, DrawingState state, Job job)
+    {
+#if GCADAI_LAB_IO
+        var request = job.Request;
+        RequireVersion(doc, state, request);
+        Rejection.Require(_fixtures?.CopySource == state.FullName && _fixtures.CopyDestination != null,
+            "SCOPE_DENIED", "当前会话未获得合成支架副本的另存权限。");
+        var args = request.Args!.Value;
+        string[] fields = ["document_id", "if_revision", "space", "group_id", "group_etag", "destination"];
+        Rejection.Require(args.EnumerateObject().Count() == fields.Length && fields.All(k => args.TryGetProperty(k, out _))
+            && args.GetProperty("destination").ValueKind == JsonValueKind.String
+            && args.GetProperty("destination").GetString() == _fixtures!.CopyDestination
+            && args.GetProperty("group_id").ValueKind == JsonValueKind.String
+            && args.GetProperty("group_id").GetString() == "rack-01"
+            && args.GetProperty("group_etag").ValueKind == JsonValueKind.String,
+            "BAD_OUTPUT", "仅允许本次明确指定的 D 支架与未占用的 G 路径。");
+        void Confirm()
+        {
+            job.CheckCancellation();
+            var current = Check(job).State;
+            Rejection.Require(current == state && !broker.Blocked && broker.PendingWriteId == null
+                && App.IsQuiescent && doc.Editor.IsQuiescent && !current.IsReadOnly
+                && current.Unit == "mm" && current.IsModelSpace, "STALE_DOCUMENT", "目标状态已变化。");
+        }
+        try
+        {
+            return FrameExport.NewCopy(doc, state.FullName, _fixtures!.CopyDestination!, "rack-01",
+                args.GetProperty("group_etag").GetString()!, Confirm, job.BeginExport);
+        }
+        catch (Fault error) { throw OperationError(error); }
+#else
+        throw new Rejection("SCOPE_DENIED", "常规插件不包含试验另存功能。");
+#endif
+    }
+
     // All methods take the outer v2 binding. Inner Bridge field names have no authority of their own.
     private static void RequireVersion(Document doc, DrawingState state, Request request)
     {

@@ -219,6 +219,39 @@ internal static class Program
         var target = Target;
         var args = new { document_id = target.DocumentId, space = "Model", if_revision = 0 };
         var coordinates = Write.Coordinates;
+        Test("methods/high-impact methods require independent grants", () =>
+        {
+            var broker = new Broker(Host, extended: true);
+            foreach (string method in new[] { "isolate_block", "update_shared_definition", "erase_markers" })
+            {
+                var request = Parse(new
+                {
+                    version = 2,
+                    action = "validate",
+                    requestId = method,
+                    target,
+                    coordinates,
+                    method,
+                    args
+                });
+                Check(broker.Submit(request).Result.Code == "SCOPE_DENIED" && broker.Pending == null);
+            }
+            var export = Parse(new
+            {
+                version = 2,
+                action = "export_copy",
+                requestId = "out",
+                target,
+                method = "frame_copy",
+                args
+            });
+            Check(broker.Submit(export).Result.Code == "SCOPE_DENIED" && broker.Pending == null);
+            Check(broker.Submit(export).Result is { Code: "SCOPE_DENIED", Replayed: true });
+            var data = JsonSerializer.SerializeToElement(broker.Submit(new(2, "caps", "capabilities")).Result.Data, Wire.Json);
+            var names = data.GetProperty("methods").EnumerateArray().Select(x => x.GetString()).ToHashSet();
+            Check(!names.Contains("erase_markers") && !names.Contains("update_shared_definition") &&
+                !data.GetProperty("actions").EnumerateArray().Any(x => x.GetString() == "export_copy"));
+        });
         Test("methods/reject conflicting identity, revision and operation forms", () =>
         {
             Expect("BAD_TARGET", () => Parse(new
