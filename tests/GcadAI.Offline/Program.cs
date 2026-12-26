@@ -177,11 +177,17 @@ internal static class Program
             var a = new object();
             map.Activate(a);
             var job = new Job(Host, Write);
-            slot.Schedule(job, "FIXED", _ => { });
+            string old = "";
+            slot.Schedule(job, "FIXED", command => old = command.Split(' ')[1]);
             map.Activate(new object());
             Check(job.Completion.Result is { Code: "WRONG_DOCUMENT", Committed: false });
             Expect("DISPATCH_PENDING", () => slot.Schedule(new Job(Host, Write), "FIXED", _ => { }));
-            Check(slot.Take("FIXED") == null);
+            slot.Closed(Write.Target!.DocumentId);
+            var next = new Job(Host, Write with { RequestId = "new" });
+            string current = "";
+            slot.Schedule(next, "FIXED", command => current = command.Split(' ')[1]);
+            Check(slot.Take("FIXED", old) == null && slot.Take("FIXED", null) == null);
+            Check(slot.Take("FIXED", current) == next && slot.Take("FIXED", current) == null);
         });
         Test("mdi/committed reply remains owned by A after B becomes current", () =>
         {
@@ -193,7 +199,7 @@ internal static class Program
             Check(b.Submit(other).Result.Code == "RECEIPT_PENDING");
             var wrong = new Request(2, "ack", "acknowledge", SessionId: Host.SessionId,
                 ReferenceId: other.RequestId, Receipt: receipt.Receipt);
-            Check(b.Submit(wrong).Result.Code == "UNKNOWN_REQUEST");
+            Check(b.Submit(wrong).Result.Code == "BAD_RECEIPT");
             Check(b.Submit(Write).Result is { DocumentId: "doc1", ActivationId: 1, Committed: true });
             Check(b.PendingWriteId == Write.RequestId && d.Commits == 1);
             Check(b.Submit(wrong with { ReferenceId = Write.RequestId }).Result.Ok && b.PendingWriteId == null);
@@ -302,9 +308,10 @@ internal static class Program
             var id = plans.Issue(Write with { RequestId = "check" }, drawing.Revision);
             var job = new Job(Host, Write with { ValidationId = id });
             plans.Check(job.Request, drawing.Revision);
-            slot.Schedule(job, "WRITE", _ => { });
+            string ticket = "";
+            slot.Schedule(job, "WRITE", command => ticket = command.Split(' ')[1]);
             drawing.Revision++;
-            slot.Take("WRITE")!.Run(j =>
+            slot.Take("WRITE", ticket)!.Run(j =>
             {
                 plans.Consume(j.Request, drawing.Revision);
                 return Batch.Apply(drawing, j);
@@ -316,21 +323,23 @@ internal static class Program
             var slot = new CommandSlot();
             var job = new Job(Host, Write);
             var next = new Job(Host, Write with { RequestId = "other" });
-            slot.Schedule(job, "WRITE", _ => { });
+            string ticket = "";
+            slot.Schedule(job, "WRITE", command => ticket = command.Split(' ')[1]);
             slot.Invalidate();
-            Check(slot.IsStalled && slot.Take("PROMPT") == null);
+            Check(slot.IsStalled && slot.Take("PROMPT", ticket) == null);
             Expect("DISPATCH_PENDING", () => slot.Schedule(next, "WRITE", _ => { }));
-            Check(slot.Take("WRITE") == null && !slot.IsStalled);
-            slot.Schedule(next, "WRITE", _ => { });
-            Check(slot.Take("WRITE") == next);
+            Check(slot.Take("WRITE", ticket) == null && !slot.IsStalled);
+            slot.Schedule(next, "WRITE", command => ticket = command.Split(' ')[1]);
+            Check(slot.Take("WRITE", ticket) == next);
         });
         Test("dispatch/send throws", () =>
         {
             var slot = new CommandSlot();
             var job = new Job(Host, Write);
-            try { slot.Schedule(job, "WRITE", _ => throw new IOException()); }
+            string ticket = "";
+            try { slot.Schedule(job, "WRITE", command => { ticket = command.Split(' ')[1]; throw new IOException(); }); }
             catch (IOException) { }
-            Check(slot.IsStalled && job.Completion.Result.Code == "DISPATCH_UNKNOWN" && slot.Take("WRITE") == null);
+            Check(slot.IsStalled && job.Completion.Result.Code == "DISPATCH_UNKNOWN" && slot.Take("WRITE", ticket) == null);
         });
     }
 
@@ -486,6 +495,40 @@ internal static class Program
 
     private static void BrokerTests()
     {
+        Test("broker/rejected while busy never executes on later replay", () =>
+        {
+            var b = new Broker(Host);
+            var read = b.Submit(new(2, "read1", "status"));
+            Check(b.Submit(Write).Result.Code == "BUSY");
+            b.Pending!.Run(_ => "done", _ => { });
+            Check(read.Result.Ok);
+            Check(b.Submit(Write).Result is { Code: "BUSY", Replayed: true, Committed: false });
+            Check(b.Submit(Write with { Operations = [Rack[0]] }).Result.Code == "ID_CONFLICT");
+            Check(b.Pending == null && b.PendingWriteId == null);
+        });
+        Test("broker/reconciliation cannot override reported mismatch", () =>
+        {
+            var b = new Broker(Host);
+            var original = Run(new MemoryDrawing(), broker: b);
+            var failure = new Request(2, "fail", "verification_failed", SessionId: Host.SessionId,
+                ReferenceId: Write.RequestId, Receipt: original.Receipt);
+            Check(b.Submit(failure with { Receipt = "bogus" }).Result.Code == "BAD_RECEIPT" && !b.Blocked);
+            Check(b.Submit(failure).Result.Ok && b.Blocked);
+            Check(b.Submit(failure with { Action = "acknowledge" }).Result.Code == "WRITE_BLOCKED");
+            Check(b.Submit(Write with { RequestId = "w-again" }).Result.Code == "WRITE_BLOCKED");
+            Check(b.PendingWriteId == Write.RequestId && b.Submit(Write).Result.Replayed);
+        });
+        Test("broker/receipt refusal retained after original acknowledgement", () =>
+        {
+            var b = new Broker(Host);
+            var first = Run(new MemoryDrawing(), broker: b);
+            var later = Write with { RequestId = "late" };
+            Check(b.Submit(later).Result.Code == "RECEIPT_PENDING");
+            Check(b.Submit(new(2, "ack", "acknowledge", SessionId: Host.SessionId,
+                ReferenceId: Write.RequestId, Receipt: first.Receipt)).Result.Ok);
+            Check(b.Submit(later).Result is { Code: "RECEIPT_PENDING", Replayed: true });
+            Check(b.Pending == null);
+        });
         Test("broker/duplicate and conflicting ids", () =>
         {
             var b = new Broker(Host);

@@ -181,14 +181,14 @@ class Case:
         state = self.cad.current(self.path("A"))
         self.log("dirty", state)
         require(state["active"]["dbmod"] & 1 and state["undoableRequestId"] == request["requestId"], "Dirty bit or U")
-        require(self.cad.send(request) == original, "Replay diverged")
+        require(self.cad.send(request) == {**original, "replayed": True}, "Replay diverged")
         _, model = self.expect("A")
         require(len(model) == 1 and model[0]["end"] == [100, 820, 0], "Incorrect readback after replay")
         command = make_request("undo", target=a, referenceId=request["requestId"])
         undo = self.cad.send(command)
         self.log("undo", undo)
         require(undo["ok"] and undo["data"]["verified"] and undo["data"]["modelCount"] == 0, f"Undo failed {undo}")
-        require(self.cad.send(command) == undo, "Duplicate undo was not idempotent")
+        require(self.cad.send(command) == {**undo, "replayed": True}, "Duplicate undo was not idempotent")
         self.expect("A", empty=True)
 
     def disconnect(self):
@@ -215,12 +215,38 @@ class Case:
         self.cad.reconnect()
         h = self.cad.request_status(ref)
         self.log("receipt-after-switch", h)
-        require(h["phase"] == "done" and h["result"] == r, "Wrong historical receipt")
-        self.reject(make_request("undo", target=a, referenceId=ref), {"WRONG_DOCUMENT"})
+        require(h["historical"] and h["phase"] == "done" and h["result"] == r, "Wrong historical receipt")
+        pending = self.cad.call("status")
+        self.log("pending-in-b", pending)
+        require(pending["pendingWriteId"] == ref and not pending["active"]["writeEnabled"], "Query unlocked B")
+        denied = make_request("undo", target=a, referenceId=ref)
+        self.reject(denied, {"RECEIPT_PENDING"})
         self.expect("B")
         self.command("activate", "A", "A")
         back, current = self.expect("A")
         require(current == original, "A changed across switch")
+        require(back["documentId"] == a["documentId"] and back["activationId"] != a["activationId"],
+                "Require the original document on a new activation")
+
+        def verify(result):
+            require(result == r, "Wrong pending write")
+            rows = self.cad.call("verify", target=back, handles=[original[0]["handle"]])
+            native = self.lab("status")
+            entity = native["model"]["entities"][0]
+            require(rows["modelCount"] == 1 and rows["entities"] == original and
+                    native["active"] == self.path("A") and native["model"]["count"] == 1 and
+                    entity["handle"] == original[0]["handle"] and
+                    entity["feature"] == {"start": [100, 100, 0], "end": [100, 820, 0]}, "A marker mismatch")
+
+        self.log("reconciled-in-a", self.cad.reconcile(ref, verify=verify))
+        require(self.cad.call("status")["pendingWriteId"] is None, "A receipt not acknowledged")
+        self.reject(denied, {"RECEIPT_PENDING"})
+        self.command("activate", "B", "B")
+        self.expect("B")
+        self.reject(make_request("undo", target=a, referenceId=ref), {"WRONG_DOCUMENT"})
+        self.expect("B")
+        self.command("activate", "A", "A")
+        back, _ = self.expect("A")
         self.reject(make_request("undo", target=back, referenceId=ref), {"STALE_UNDO"})
         require(self.expect("A")[1] == original, "Wrong undo")
 

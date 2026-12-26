@@ -50,6 +50,15 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
         Task<Response> Reject(string code, string message) =>
             Task.FromResult(Host.Reply(r, code: code, message: message));
 
+        Task<Response> RejectOperation(string code, string message)
+        {
+            if (!r.Retain) return Reject(code, message);
+            var declined = new Job(Host, r);
+            declined.RejectBeforeStart(code, message);
+            _history.Add(r.RequestId, (r.Fingerprint(), declined));
+            return declined.Completion;
+        }
+
         lock (_gate)
         {
             if (_stopped) return Reject("STOPPED", "服务已停止。");
@@ -58,12 +67,13 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
             if (_history.TryGetValue(r.RequestId, out var old))
             {
                 if (old.Digest != r.Fingerprint()) return Reject("ID_CONFLICT", "该编号已用于不同内容。");
-                if (old.Job.Completion.IsCompleted) return old.Job.Completion;
+                if (old.Job.Completion.IsCompleted)
+                    return Task.FromResult(old.Job.Completion.Result with { Replayed = true });
                 return Task.FromResult(Host.Reply(r, new { phase = old.Job.Phase },
                     committed: r.Mutates ? null : false, code: "IN_PROGRESS",
                     message: "原任务尚在进行，请按原编号查询。"));
             }
-            if (r.Action is "cancel" or "request_status" or "acknowledge")
+            if (r.Action is "cancel" or "request_status" or "acknowledge" or "verification_failed")
             {
                 if (r.SessionId != Host.SessionId) return Reject("STALE_SESSION", "原会话已失效。");
                 Job? job = _active?.Request.RequestId == r.ReferenceId ? _active :
@@ -71,10 +81,16 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                 if (job == null) return Reject("UNKNOWN_REQUEST", "没有原请求记录，不可据此重放。");
                 bool accepted = r.Action == "cancel" && job.Cancel();
                 var phase = job.Phase;
-                if (r.Action == "acknowledge")
+                if (r.Action is "acknowledge" or "verification_failed")
                 {
                     if (phase != "done" || job.Completion.Result.Receipt is not { } receipt || receipt != r.Receipt)
                         return Reject("BAD_RECEIPT", "写入回执与原结果不符。");
+                    if (r.Action == "verification_failed")
+                    {
+                        _blocked = true;
+                        return Task.FromResult(Host.Reply(r, new { r.ReferenceId, blocked = true }));
+                    }
+                    if (Blocked) return Reject("WRITE_BLOCKED", "已进入人工复核状态，禁止通过回执解除。");
                     if (job == _unconfirmed) _unconfirmed = null;
                     return Task.FromResult(Host.Reply(r, new { r.ReferenceId, received = true }));
                 }
@@ -82,6 +98,7 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                 {
                     r.ReferenceId,
                     phase,
+                    historical = phase == "done",
                     cancelAccepted = accepted,
                     result = phase == "done" ? job.Completion.Result : null
                 }));
@@ -100,16 +117,16 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                     blocked = Blocked,
                     PendingWriteId
                 }));
-            if (_active is { Completion.IsCompleted: false })
-                return Reject("BUSY", "上一任务尚未完成。请按原编号查询。");
-            if (Blocked && (r.Mutates || r.Action == "validate"))
-                return Reject("WRITE_BLOCKED", "提交或复核异常，本会话停止写入。");
-            if (PendingWriteId is { } prior && (r.Mutates || r.Action == "validate"))
-                return Reject("RECEIPT_PENDING", $"请先通过 request_status 核对上次写入 {prior}。");
             if (r.Target != null && r.Target.SessionId != Host.SessionId)
                 return Reject("STALE_SESSION", "会话已失效。");
             if (r.Retain && _history.Count >= MaxRetained)
                 return Reject("HISTORY_FULL", "本次测试会话已达记录上限，拒绝淘汰旧写记录。");
+            if (_active is { Completion.IsCompleted: false })
+                return RejectOperation("BUSY", "上一任务尚未完成。本请求未执行，已记录拒绝结果。");
+            if (Blocked && (r.Mutates || r.Action == "validate"))
+                return RejectOperation("WRITE_BLOCKED", "提交或复核异常，本会话停止写入。");
+            if (PendingWriteId is { } prior && (r.Mutates || r.Action == "validate"))
+                return RejectOperation("RECEIPT_PENDING", $"请核对原编号 {prior} 并在原图完成复核。");
 
             var next = new Job(Host, r);
             if (r.Mutates) _unconfirmed = next;

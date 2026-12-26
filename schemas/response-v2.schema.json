@@ -3,6 +3,9 @@
   "title": "GcadAI M2 Response Envelope v2",
   "type": "object",
   "properties": {
+    "replayed": {
+      "type": "boolean"
+    },
     "version": {
       "const": 2
     },

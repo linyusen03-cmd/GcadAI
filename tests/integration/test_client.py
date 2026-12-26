@@ -77,7 +77,8 @@ class ClientTests(unittest.TestCase):
             self.history = {**reply(req, {}), "committed": True, "receipt": "test-receipt"}
             raise EOFError("模拟写入成功后响应丢失")
         if req["action"] == "request_status":
-            return reply(req, {"phase": "done", "result": self.history, "referenceId": req["referenceId"]})
+            return reply(req, {"phase": "done", "historical": True, "result": self.history,
+                               "referenceId": req["referenceId"]})
         if req["action"] == "acknowledge":
             return reply(req, {"received": True, "referenceId": "wrong" if self.bad_ack else req["referenceId"]})
         return reply(req, self.data)
@@ -136,6 +137,19 @@ class ClientTests(unittest.TestCase):
             self.client.call("apply", target=target(B, "B", 2))
         self.assertEqual(self.sent, ["capabilities"])
 
+    def test_explicitly_advertised_read_capabilities_only(self):
+        self.cap["actions"] = ["read", "subscribe", "changes"]
+        for action in self.cap["actions"]:
+            self.assertTrue(self.client.send(make_request(action, target=target()))["ok"])
+            with self.assertRaises(ValueError):
+                self.client.call(action, target=target(B, "B", 2))
+        with self.assertRaises(GcadError):
+            self.client.call("apply", target=target())
+        self.cap["actions"] = []
+        self.client.reconnect()
+        with self.assertRaises(GcadError):
+            self.client.call("read", target=target())
+
     def test_lost_write_wrong_document_and_wrong_ack_do_not_unlock(self):
         self.cap.update(inspectionOnly=False, sandboxOnly=True, testPaths=[A, B])
         req = make_request("apply", target=target())
@@ -151,9 +165,24 @@ class ClientTests(unittest.TestCase):
         self.client.request_status("other")
         self.assertNotIn("acknowledge", self.sent)
         self.history = actual
+        self.assertTrue(self.client.request_status(ref)["historical"])
+        for binding in (target(B, "B", 2), target(doc="reopened", seq=3)):
+            self.data = state(binding)
+            self.data["documents"][0]["documentId"] = binding["documentId"]
+            self.data["pendingWriteId"] = ref
+            with self.assertRaises(GcadError):
+                self.client.reconcile(ref, verify=lambda _: self.fail("wrong document"))
+        self.assertNotIn("acknowledge", self.sent)
+        self.data = state(target(seq=4))
+        self.data["pendingWriteId"] = ref
+
+        def verify(original):
+            self.assertEqual(original["activationId"], 1)
+            self.assertEqual(self.client.bind(A)["target"]["activationId"], 4)
+
         self.bad_ack = True
         with self.assertRaises(GcadError):
-            self.client.request_status(ref)
+            self.client.reconcile(ref, verify=verify)
         with self.assertRaises(TransportError):
             self.client.rebind_current()
         with self.assertRaises(TransportError):
@@ -163,6 +192,7 @@ class ClientTests(unittest.TestCase):
         self.assertTrue(result["committed"])
         self.assertEqual(result["documentId"], "A")
         self.assertNotIn("receipt", result)
-        self.assertEqual(self.client.rebind_current()["active"]["target"]["documentId"], "B")
+        self.assertEqual(self.client.reconcile(ref, verify=verify), result)
+        self.assertEqual(self.client.rebind_current()["active"]["target"]["activationId"], 4)
         self.assertEqual(self.sent.count("apply"), 1)
         self.assertEqual(self.sent.count("acknowledge"), 2)

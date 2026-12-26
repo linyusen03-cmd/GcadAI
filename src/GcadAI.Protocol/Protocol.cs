@@ -41,6 +41,8 @@ internal sealed record Response(
 {
     public long? ActivationId { get; init; }
     public string? Space { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Replayed { get; init; }
     public int Version => Wire.Version;
     public string Channel => "dotnet";
     public bool Saved => false;
@@ -68,7 +70,7 @@ internal static class Wire
     public const int MaxBytes = 131072;
     public const int MaxOperations = 32;
     public static readonly string[] Actions = ["discover", "status", "documents", "capabilities",
-        "query", "verify", "prompt", "validate", "apply", "undo", "preview", "request_status", "cancel", "acknowledge"];
+        "query", "verify", "prompt", "validate", "apply", "undo", "preview", "request_status", "cancel", "acknowledge", "verification_failed"];
 
     public static readonly JsonSerializerOptions Json = new()
     {
@@ -110,7 +112,7 @@ internal static class Wire
             "prompt" => ["target", "kind"],
             "preview" => ["target", "coordinates", "window"],
             "request_status" or "cancel" => ["sessionId", "referenceId"],
-            "acknowledge" => ["sessionId", "referenceId", "receipt"],
+            "acknowledge" or "verification_failed" => ["sessionId", "referenceId", "receipt"],
             _ => []
         };
         foreach (var field in root.EnumerateObject())
@@ -138,7 +140,7 @@ internal static class Wire
         }
         if (request.Action == "prompt")
             Rejection.Require(request.Kind is "point" or "twoPoints", "UNSUPPORTED", "M1 支持单点或两点。");
-        if (request.Action == "acknowledge")
+        if (request.Action is "acknowledge" or "verification_failed")
             Rejection.Require(IsId(request.Receipt), "BAD_RECEIPT", "缺少写入回执。");
         if (request.Action == "apply")
             Rejection.Require(IsId(request.ValidationId), "NEED_VALIDATION", "需先完成预检。");

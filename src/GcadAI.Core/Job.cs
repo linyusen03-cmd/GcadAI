@@ -41,6 +41,15 @@ internal sealed class Job(Identity host, Request request)
         }
     }
 
+    public void RejectBeforeStart(string code, string message)
+    {
+        lock (_gate)
+        {
+            if (_phase != "queued") throw new InvalidOperationException("Job has already started.");
+            Finish(Host.Reply(Request, code: code, message: message));
+        }
+    }
+
     public void CheckCancellation()
     {
         lock (_gate)

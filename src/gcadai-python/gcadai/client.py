@@ -9,7 +9,8 @@ from .transport import Pipe, TransportError, endpoints
 
 
 _READ = ("capabilities", "discover", "documents", "status")
-_TARGET = ("query", "verify", "prompt", "preview", "validate", "apply", "undo")
+_BOUND_READ = ("read", "changes", "subscribe")
+_TARGET = ("query", "verify", "prompt", "preview", "validate", "apply", "undo", *_BOUND_READ)
 _WRITE = ("apply", "undo")
 
 
@@ -108,6 +109,7 @@ class Client:
         self._cap = None
         self._bound = None
         self._uncertain = None
+        self._verification_failed = False
 
     @classmethod
     def connect(cls, *, pid=None, session_id=None, timeout=12):
@@ -145,12 +147,18 @@ class Client:
 
     def _guard(self, request):
         action = request["action"]
+        if self._verification_failed and action in ("validate", "acknowledge", *_WRITE):
+            raise GcadError({"ok": False, "code": "WRITE_BLOCKED", "message": "独立复核失败，本会话已停写。"})
         if self._uncertain and action in ("validate", *_WRITE):
             raise TransportError("上次写入结果未核清，请先按原编号查询。",
                                  self._uncertain[0], self.endpoint.session_id)
         if action in _READ:
             return
-        if (self._cap.get("inspectionOnly") is not False or self._cap.get("sandboxOnly") is not True):
+        if action in _BOUND_READ:
+            actions = self._cap.get("actions")
+            if not isinstance(actions, list) or action not in actions:
+                raise GcadError({"ok": False, "code": "UNSUPPORTED", "message": "会话未声明此读取能力。"})
+        elif self._cap.get("inspectionOnly") is not False or self._cap.get("sandboxOnly") is not True:
             raise GcadError({"ok": False, "code": "INSPECTION_ONLY", "message": "此会话仅允许只读接入。",
                              "requestId": request["requestId"], "committed": False})
         if action not in _TARGET:
@@ -160,8 +168,8 @@ class Client:
             raise ValueError("要求本会话完整的 v2 target，禁止补填旧请求。")
         if self._bound is not None and self._bound != target:
             raise ValueError("请求与本任务已绑定的文档、激活序号或空间不符。")
-        if target["space"] != "model" or not any(_same_path(target["expectedPath"], p)
-                                                 for p in self._cap.get("testPaths", [])):
+        if action not in _BOUND_READ and (target["space"] != "model" or not any(
+                _same_path(target["expectedPath"], p) for p in self._cap.get("testPaths", []))):
             raise ValueError("此操作仅适用于会话明确授权的测试副本模型空间。")
         self._bound = target.copy()
 
@@ -189,6 +197,8 @@ class Client:
             raise OSError("历史记录的编号或阶段不一致。")
         if original is None:
             return None
+        if data.get("historical") is not True:
+            raise OSError("缺少历史结果标识。")
         pending = self._uncertain if self._uncertain and self._uncertain[0] == ref else None
         if not isinstance(original, dict) or original.get("action") not in (*_WRITE, "prompt", "preview"):
             raise OSError("历史记录格式错误。")
@@ -201,7 +211,10 @@ class Client:
         return original
 
     def send(self, request, *, timeout=None, verify=None):
-        """不自动重发。仅在收到与原请求相符的提交结果后确认其回执。"""
+        """首次提交成功可确认回执。查询和缓存重放始终不确认。"""
+        return self._send(request, timeout=timeout, verify=verify)
+
+    def _send(self, request, *, timeout=None, verify=None, recovery=False):
         if (not isinstance(request, dict) or not isinstance(request.get("requestId"), str)
                 or not isinstance(request.get("action"), str)
                 or type(request.get("version")) is not int or request["version"] != 2):
@@ -227,7 +240,19 @@ class Client:
                     if (result["data"].get("referenceId") != request.get("referenceId")
                             or result["data"].get("received") is not True):
                         raise OSError("回执编号或确认状态不符。")
-                original = self._history(request, result) if result["ok"] and action == "request_status" else result
+                if action == "request_status" and result["ok"]:
+                    original = self._history(request, result)
+                    if original and not recovery:
+                        original.pop("receipt", None)
+                    return result
+                if action == "cancel" and result["ok"]:
+                    original = result["data"].get("result")
+                    if isinstance(original, dict):
+                        original.pop("receipt", None)
+                    return result
+                if result.get("replayed") is True:
+                    result.pop("receipt", None)
+                    return result
             except (EOFError, OSError, UnicodeError, json.JSONDecodeError, RecursionError) as exc:
                 self.close()
                 if action in _WRITE:
@@ -235,29 +260,77 @@ class Client:
                 raise TransportError(f"连接异常，未自动重发。{exc}", ref, self.endpoint.session_id) from exc
             if action in _WRITE and result.get("committed") is not False:
                 self._uncertain = (ref, action, self._bound)
-            if not original or not original["ok"] or original["action"] not in _WRITE:
+            if not result["ok"] or action not in _WRITE:
                 return result
-            ref = original["requestId"]
-            receipt = original.pop("receipt", None)
-            if self._uncertain and self._uncertain[0] != ref:
-                return result
-            if verify is not None and action in _WRITE:
-                try:
-                    verify(original)
-                except Exception as exc:
-                    return {**original, "ok": False, "code": "CLIENT_CHECK_FAILED",
-                            "message": f"已提交，独立回读失败。已暂停写入，保留现场。{exc}"}
+            return self._confirm(result, verify)
+
+    def _confirm(self, original, verify):
+        ref = original["requestId"]
+        receipt = original.pop("receipt", None)
+        if not isinstance(receipt, str) or not receipt:
+            return {**original, "ok": False, "code": "RECEIPT_PENDING", "message": "原提交结果缺少有效回执。"}
+        fields = dict(sessionId=self.endpoint.session_id, referenceId=ref, receipt=receipt)
+        if verify is not None:
             try:
-                if not isinstance(receipt, str) or not receipt:
-                    raise TransportError("原提交结果缺少有效回执。")
-                self.call("acknowledge", sessionId=self.endpoint.session_id, referenceId=ref, receipt=receipt)
-                self._uncertain = None
-            except (TransportError, GcadError) as exc:
-                target = {k: original[k] for k in ("sessionId", "documentId", "activationId", "expectedPath", "space")}
-                self._uncertain = (ref, original["action"], target)
-                return {**result, "ok": False, "code": "RECEIPT_PENDING",
-                        "message": f"收到已提交结果，但回执核对失败。请按原编号 {ref} 查询。{exc}"}
-            return result
+                if verify(original) is False:
+                    raise ValueError("回读结果不符合预期。")
+            except Exception as exc:
+                self._verification_failed = True
+                try:
+                    blocked = self.call("verification_failed", **fields).get("blocked") is True
+                except (TransportError, GcadError):
+                    blocked = False
+                note = "宿主已停写。" if blocked else "本客户端已停写，宿主停写状态未知。"
+                return {**original, "ok": False, "code": "CLIENT_CHECK_FAILED",
+                        "message": f"已提交，独立回读失败。{note}请保留现场。{exc}"}
+        try:
+            self.call("acknowledge", **fields)
+        except (TransportError, GcadError) as exc:
+            return {**original, "ok": False, "code": "RECEIPT_PENDING",
+                    "message": f"已提交，回执未确认。请按原编号 {ref} 查询。{exc}"}
+        self._uncertain = None
+        return original
+
+    def reconcile(self, reference_id, *, verify):
+        """回到原文档后独立核实已提交结果，成功后显式确认。允许新激活序号。"""
+        if not callable(verify):
+            raise TypeError("必须提供独立回读函数。")
+        with self._lock:
+            if self._verification_failed:
+                raise GcadError({"ok": False, "code": "WRITE_BLOCKED", "message": "独立复核失败，本会话已停写。"})
+            if self._uncertain and self._uncertain[0] != reference_id:
+                raise TransportError("请先核清未决写入。", self._uncertain[0], self.endpoint.session_id)
+            request = make_request("request_status", sessionId=self.endpoint.session_id, referenceId=reference_id)
+            result = self._send(request, recovery=True)
+            if not result["ok"]:
+                raise GcadError(result)
+            original = result["data"].get("result")
+            if not original or not original["ok"] or original["action"] not in _WRITE:
+                raise GcadError({"ok": False, "code": "NOT_COMMITTED", "message": "未取得可核实的成功提交结果。"})
+            state = self.call("status")
+            if state.get("blocked") is True:
+                raise GcadError({"ok": False, "code": "WRITE_BLOCKED", "message": "宿主已停写。"})
+            try:
+                target = _verified(state, self.endpoint.session_id, original["expectedPath"])
+                if target["documentId"] != original["documentId"] or target["space"] != original["space"]:
+                    raise ValueError("原文档已重开或空间发生变化。")
+                if state.get("pendingWriteId") != reference_id and not (
+                        self._uncertain and state.get("pendingWriteId") is None):
+                    raise ValueError("待确认的写入编号与原请求不符。")
+            except ValueError as exc:
+                raise GcadError({"ok": False, "code": "UNVERIFIED_DOCUMENT", "message": str(exc)}) from exc
+            self._bound = target.copy()
+            self._uncertain = (reference_id, original["action"], {**target, "activationId": original["activationId"]})
+
+            def check(reply):
+                verified = verify(reply)
+                self.current(target["expectedPath"])
+                return verified
+
+            confirmed = self._confirm(original, check)
+            if not confirmed["ok"]:
+                raise GcadError(confirmed)
+            return confirmed
 
     def call(self, action, *, request_id=None, timeout=None, **fields):
         result = self.send(make_request(action, request_id=request_id, **fields), timeout=timeout)

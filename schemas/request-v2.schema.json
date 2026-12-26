@@ -24,7 +24,8 @@
         "preview",
         "request_status",
         "cancel",
-        "acknowledge"
+        "acknowledge",
+        "verification_failed"
       ]
     }
   },
@@ -234,7 +235,7 @@
     {
       "properties": {
         "action": {
-          "const": "acknowledge"
+          "enum": ["acknowledge", "verification_failed"]
         },
         "sessionId": {
           "$ref": "#/$defs/id"

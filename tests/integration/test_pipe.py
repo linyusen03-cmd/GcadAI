@@ -30,7 +30,7 @@ def payload(target):
             "operations": [line()]}
 
 
-class Loopback(unittest.TestCase):
+class PipeCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         runner = ROOT / "tests/GcadAI.Offline/bin/Release/net8.0-windows/GcadAI.Offline.dll"
@@ -59,6 +59,13 @@ class Loopback(unittest.TestCase):
         self.addCleanup(self.client.close)
         self.target = self.client.bind(ROOT / "sandbox/rack-demo.dwg")["target"]
 
+    def verify_line(self, client, original):
+        handle = original["data"]["results"][0]["handle"]
+        entity = client.call("verify", target=self.target, handles=[handle])["entities"][0]
+        self.assertEqual((entity["handle"], entity["start"], entity["end"]), (handle, [0, 0, 0], [5, 6, 0]))
+
+
+class Loopback(PipeCase):
     def test_no_site_packages_or_com(self):
         self.assertTrue(sys.flags.no_site and sys.flags.isolated)
         self.assertFalse(any(mod in sys.modules for mod in ("pythoncom", "win32com", "pywintypes")))
@@ -137,7 +144,7 @@ class Loopback(unittest.TestCase):
                 undo = make_request("undo", referenceId=changed["requestId"], target=target)
                 restored = client.send(undo)
                 self.assertTrue(restored["data"]["undone"])
-                self.assertEqual(restored, client.send(undo))
+                self.assertEqual({**restored, "replayed": True}, client.send(undo))
                 check = rack.execute(client, "after-undo", source=changed["requestId"], directory=directory)
                 self.assertTrue(check["matchesBefore"])
                 self.assertTrue(rack.execute(client, "check", source=first["requestId"],
@@ -166,7 +173,7 @@ class Loopback(unittest.TestCase):
         request = make_request("apply", validationId=pre["validationId"], **fields)
         first = self.client.send(request)
         self.assertTrue(first["ok"] and first["committed"] and not first["saved"])
-        self.assertEqual(first, self.client.send(request))
+        self.assertEqual({**first, "replayed": True}, self.client.send(request))
         self.assertEqual(self.client.send({**request, "validationId": "other"})["code"], "ID_CONFLICT")
         self.assertEqual(self.client.send({**request, "requestId": uuid4().hex})["code"], "STALE_PLAN")
         found = self.client.call("verify", target=self.target, handles=[first["data"]["results"][0]["handle"]])
@@ -189,7 +196,11 @@ class Loopback(unittest.TestCase):
                 break
             time.sleep(0.02)
         self.assertTrue(status["result"]["committed"])
-        self.assertEqual(self.client.send(req), status["result"])
+        self.assertTrue(status["historical"])
+        self.assertEqual(self.client.call("capabilities")["pendingWriteId"], req["requestId"])
+        self.assertEqual(self.client.reconcile(req["requestId"], verify=lambda r: self.verify_line(self.client, r)),
+                         status["result"])
+        self.assertEqual(self.client.send(req), {**status["result"], "replayed": True})
         self.assertEqual(self.client.call("query", target=self.target)["modelCount"], pre["modelCount"] + 1)
 
     def test_new_client_cannot_bypass_lost_write_receipt(self):
@@ -211,8 +222,43 @@ class Loopback(unittest.TestCase):
             self.assertEqual(new.call("capabilities")["pendingWriteId"], req["requestId"])
             self.assertEqual(new.send(make_request("validate", **fields))["code"], "RECEIPT_PENDING")
             self.assertEqual(new.request_status(req["requestId"])["result"], first)
+            self.assertEqual(new.send(req), {**first, "replayed": True})
+            self.assertEqual(self.client.call("capabilities")["pendingWriteId"], req["requestId"])
+            declined = make_request("apply", validationId=pre["validationId"], **fields)
+            rejection = new.send(declined)
+            self.assertEqual(rejection["code"], "RECEIPT_PENDING")
+            self.assertEqual(new.reconcile(req["requestId"], verify=lambda r: self.verify_line(new, r)), first)
             self.assertIsNone(new.call("capabilities")["pendingWriteId"])
+            self.assertEqual(new.send(declined), {**rejection, "replayed": True})
             self.assertEqual(new.call("validate", **fields)["modelCount"], pre["modelCount"] + 1)
+
+    def test_cancel_via_separate_connection(self):
+        fields = payload(self.target)
+        pre = self.client.call("validate", **fields)
+        blocked = make_request("apply", validationId=pre["validationId"], **fields)
+        req = make_request("prompt", target=self.target, kind="point")
+        with Client(self.endpoint) as other, concurrent.futures.ThreadPoolExecutor(1) as pool:
+            future = pool.submit(other.send, req)
+            for _ in range(60):
+                try:
+                    if self.client.request_status(req["requestId"])["phase"] == "running":
+                        break
+                except GcadError as e:
+                    self.assertEqual(e.response["code"], "UNKNOWN_REQUEST")
+                time.sleep(0.01)
+            refusal = self.client.send(blocked)
+            self.assertEqual(refusal["code"], "BUSY")
+            with Client(self.endpoint, timeout=0.4) as duplicate:
+                for _ in range(8):
+                    self.assertEqual(duplicate.send(req)["code"], "IN_PROGRESS")
+            self.assertTrue(self.client.cancel(req["requestId"])["cancelAccepted"])
+            self.assertEqual(future.result(timeout=3)["code"], "CANCELLED")
+            self.assertEqual(self.client.send(blocked), {**refusal, "replayed": True})
+            self.assertEqual(self.client.call("query", target=self.target)["modelCount"], pre["modelCount"])
+
+
+class BlockedLoopback(PipeCase):
+    """A failed independent readback stops this separate process permanently."""
 
     def test_client_check_failure_holds_receipt(self):
         def mismatch(reply):
@@ -224,27 +270,25 @@ class Loopback(unittest.TestCase):
         reply = self.client.send(req, verify=mismatch)
         self.assertTrue(reply["committed"])
         self.assertEqual(reply["code"], "CLIENT_CHECK_FAILED")
+        ref = req["requestId"]
         with Client(self.endpoint) as other:
-            self.assertEqual(other.send(make_request("validate", **fields))["code"], "RECEIPT_PENDING")
+            historical = self.client.request_status(ref)
+            self.assertEqual(historical, other.request_status(ref))
+            self.assertNotIn("receipt", historical["result"])
+            self.assertEqual(other.send(req), {**historical["result"], "replayed": True})
+            self.assertTrue(other.call("capabilities")["blocked"])
+            self.assertEqual(other.send(make_request("validate", **fields))["code"], "WRITE_BLOCKED")
+            with self.assertRaises(GcadError):
+                other.reconcile(ref, verify=lambda r: self.verify_line(other, r))
+            raw = Pipe(self.endpoint)
+            self.addCleanup(raw.close)
+            poll = make_request("request_status", sessionId=self.endpoint.session_id, referenceId=ref)
+            history = json.loads(raw.exchange(json.dumps(poll).encode(), 3))
+            ack = make_request("acknowledge", sessionId=self.endpoint.session_id, referenceId=ref,
+                               receipt=history["data"]["result"]["receipt"])
+            self.assertEqual(other.send(ack)["code"], "WRITE_BLOCKED")
+            self.assertEqual(other.call("capabilities")["pendingWriteId"], ref)
         self.assertEqual(self.client.call("query", target=self.target)["modelCount"], pre["modelCount"] + 1)
-        self.assertEqual(self.client.request_status(req["requestId"])["phase"], "done")
-
-    def test_cancel_via_separate_connection(self):
-        req = make_request("prompt", target=self.target, kind="point")
-        with Client(self.endpoint) as other, concurrent.futures.ThreadPoolExecutor(1) as pool:
-            future = pool.submit(other.send, req)
-            for _ in range(60):
-                try:
-                    if self.client.request_status(req["requestId"])["phase"] == "running":
-                        break
-                except GcadError as e:
-                    self.assertEqual(e.response["code"], "UNKNOWN_REQUEST")
-                time.sleep(0.01)
-            for _ in range(8):
-                with Client(self.endpoint, timeout=0.4) as duplicate:
-                    self.assertEqual(duplicate.send(req)["code"], "IN_PROGRESS")
-            self.assertTrue(self.client.cancel(req["requestId"])["cancelAccepted"])
-            self.assertEqual(future.result(timeout=3)["code"], "CANCELLED")
 
 
 if __name__ == "__main__":

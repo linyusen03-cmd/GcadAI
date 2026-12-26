@@ -27,6 +27,7 @@ internal sealed partial class CadDispatcher
     private readonly string? _justOne;
     private Document? _bound;
     private Document? _watched;
+    private Database? _watchedDatabase;
     private DocumentRegistry<Document>.Entry? _watchState;
     private bool _inside;
     private bool _eventFailure;
@@ -81,7 +82,13 @@ internal sealed partial class CadDispatcher
     {
         try
         {
-            if (args.Document != null) change(args.Document);
+            if (args.Document == null)
+            {
+                _documents.Reconcile([], null);
+                Invalidate();
+                return;
+            }
+            change(args.Document);
         }
         catch (Exception e)
         {
@@ -99,7 +106,11 @@ internal sealed partial class CadDispatcher
     private void OnLeaving(object sender, DocumentCollectionEventArgs e) =>
         Transition(e, _documents.Leave);
     private void OnClosing(object sender, DocumentCollectionEventArgs e) =>
-        Transition(e, _documents.Close);
+        Transition(e, doc =>
+        {
+            _slot.Closed(_documents.Open(doc).Id);
+            _documents.Close(doc);
+        });
 
     private void Invalidate()
     {
@@ -108,30 +119,34 @@ internal sealed partial class CadDispatcher
         _plans.Clear();
         _undo.Clear();
         var prior = _watched;
+        var previousDb = _watchedDatabase;
         _watched = null;
+        _watchedDatabase = null;
         _watchState = null;
-        if (prior == null) return;
-        try
+        if (prior == null || previousDb == null) return;
+        void Remove(Action detach)
         {
-            prior.CommandWillStart -= CommandStarting;
-            var db = prior.Database;
-            db.ObjectAppended -= Changed;
-            db.ObjectModified -= Changed;
-            db.ObjectErased -= Erased;
-            db.ObjectReappended -= Changed;
-            db.ObjectUnappended -= Changed;
+            try { detach(); }
+            catch (Exception e) { _eventFailure = true; LogError(e); }
         }
-        catch (Exception e) { _eventFailure = true; LogError(e); }
+        Remove(() => prior.CommandWillStart -= CommandStarting);
+        Remove(() => previousDb.ObjectAppended -= Changed);
+        Remove(() => previousDb.ObjectModified -= Changed);
+        Remove(() => previousDb.ObjectErased -= Erased);
+        Remove(() => previousDb.ObjectReappended -= Changed);
+        Remove(() => previousDb.ObjectUnappended -= Changed);
     }
 
     private void Changed(object sender, ObjectEventArgs e)
     {
-        if (_watchState != null) _watchState.Revision++;
+        if (_watchState != null && ReferenceEquals(sender, _watchedDatabase))
+            _watchState.Revision++;
     }
 
     private void Erased(object sender, ObjectErasedEventArgs e)
     {
-        if (_watchState != null) _watchState.Revision++;
+        if (_watchState != null && ReferenceEquals(sender, _watchedDatabase))
+            _watchState.Revision++;
     }
 
     private void CommandStarting(object sender, CommandEventArgs e)
@@ -150,6 +165,7 @@ internal sealed partial class CadDispatcher
         if (ReferenceEquals(_watched, doc)) return;
         var db = doc.Database;
         _watched = doc;
+        _watchedDatabase = db;
         _watchState = entry;
         try
         {
@@ -288,7 +304,8 @@ internal sealed partial class CadDispatcher
         Rejection.Require(Environment.CurrentManagedThreadId == _thread, "WRONG_THREAD", "拒绝在非宿主线程运行。");
         var doc = App.DocumentManager.MdiActiveDocument
             ?? throw new Rejection("NO_DOCUMENT", "没有活动图。");
-        Rejection.Require(!_eventFailure, "WRITE_BLOCKED", "文档事件状态异常。");
+        if (job.Request.Mutates || job.Request.Action == "validate")
+            Rejection.Require(!_eventFailure && !broker.Blocked, "WRITE_BLOCKED", "写入或文档事件状态异常。");
         Rejection.Require(_fixtures != null && ReferenceEquals(_watched, doc)
             && _documents.IsActive(doc), "WRONG_DOCUMENT", "活动图已变化，请重新绑定。");
         foreach (Document item in App.DocumentManager)
@@ -349,7 +366,7 @@ internal sealed partial class CadDispatcher
                 _plans.Check(job.Request, state.Revision);
             if (job.Request.Action == "undo")
                 _undo.Check(job.Request, state.Revision);
-            // Only fixed command names. Never include input data in a command string.
+            // Fixed command plus a generated dispatch ticket only. No user input.
             _slot.Schedule(job, command, name => doc.SendStringToExecute(name + " ", false, false, false));
         }
         catch (Exception error)
@@ -382,10 +399,14 @@ internal sealed partial class CadDispatcher
 
     public void ExecuteScheduled(string name)
     {
-        if (_slot.Take(name) is not { } job) return;
+        if (!_slot.HasCommand(name)) return;
         _inside = true;
         try
         {
+            var editor = App.DocumentManager.MdiActiveDocument?.Editor;
+            if (editor == null) return;
+            var answer = editor.GetString(new PromptStringOptions("\nGcadAI ") { AllowSpaces = false });
+            if (answer.Status != PromptStatus.OK || _slot.Take(name, answer.StringResult) is not { } job) return;
             job.Run(j =>
             {
                 var (doc, state) = Check(j, name);
