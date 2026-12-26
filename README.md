@@ -6,12 +6,12 @@
 
 **首次试用请优先阅读本节。** 本机已在 `26.2.0.1226` x64 独立测试进程完成同名图往返切换、关闭重开、无图恢复、会话重连和防跨图写入试验。详见[现场报告](reports/03-mdi.md)、[SDK 和 CLI](docs/api/python-sdk.md)及[整合大纲](docs/development/m2-integration-plan.md)。
 
-1. 从项目根目录核实 [M2.1.3 插件](artifacts/m2-ecce05383c56/GcadAI.Plugin.dll)和[清单](artifacts/m2-ecce05383c56/manifest.json)。在专用测试进程中 NETLOAD 一次，不要在已加载旧版本的进程中热替换。
+1. 从项目根目录核实 [M2.1.4 插件](artifacts/m2-98857aa24303/GcadAI.Plugin.dll)和[清单](artifacts/m2-98857aa24303/manifest.json)。在专用测试进程中 NETLOAD 一次，不要在已加载旧版本的进程中热替换。
 2. 选择普通发布目录的 DLL，默认只读。这个目录不需要 `inspect.local`。首次接入后，后续切图、开图、重新打开 DWG 或重新连接客户端，无需再次加载。重启浩辰或升级 DLL 后需要重新加载。
 3. 在项目根目录运行以下命令。`current` 读取并核对活动图及图层。出现多个候选时，用 `discover` 核对进程后指定 PID 和会话。同一次任务始终锁定一个文档实例及激活序号。
 
 ```powershell
-.\scripts\Check-Package.ps1 -Package .\artifacts\m2-ecce05383c56
+.\scripts\Check-Package.ps1 -Package .\artifacts\m2-98857aa24303
 & 'D:\Python\python.exe' -I -S -B -X utf8 .\scripts\gcad.py current
 & 'D:\Python\python.exe' -I -S -B -X utf8 .\scripts\gcad.py discover
 ```

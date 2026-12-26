@@ -254,13 +254,70 @@ class Case:
         self.reject(make_request("undo", target=back, referenceId=ref), {"STALE_UNDO"})
         require(self.expect("A")[1] == original, "Wrong undo")
 
+    def lost_reply(self):
+        """After disconnect(): abandon the connection before ever reading an apply reply."""
+        import _winapi
+        import struct
+        from gcadai.transport import _wait
+
+        a, baseline = self.expect("A")
+        state = self.cad.current(self.path("A"))
+        require(state["active"]["writeEnabled"] and len(baseline) == 1, "Need A marker")
+        marker = baseline[0]
+        require(marker["type"] == "line" and marker["layer"] == "0" and marker["start"] == [100, 100, 0]
+                and marker["end"] == [100, 820, 0], "Wrong initial marker")
+        fields = dict(target=a, coordinates={"frame": "WCS", "unit": "mm", "angleUnit": "deg"},
+                      operations=[dict(id="edit", op="setLine", handle=marker["handle"], layer="0",
+                                       expectedStart=marker["start"], expectedEnd=marker["end"],
+                                       start=marker["start"], end=[100, 840, 0])])
+        v = self.cad.call("validate", **fields)
+        req = make_request("apply", validationId=v["validationId"], **fields)
+        self.log("dispatch", req)
+        ref = req["requestId"]
+        body = json.dumps(req, ensure_ascii=False).encode("utf-8")
+        frame = struct.pack("<I", len(body)) + body
+        channel = Pipe(self.cad.endpoint)
+        try:
+            deadline = time.monotonic() + 4
+            channel._open(deadline)
+            sent = _wait(*_winapi.WriteFile(channel._handle, frame, overlapped=True), deadline)
+            require(sent == len(frame), "Incomplete frame")
+        finally:
+            channel.close()
+        self.log("disconnected", {"readBytes": 0, "sentBytes": sent})
+        deadline = time.monotonic() + 12
+        while True:
+            response = self.cad.send(make_request("request_status", sessionId=self.session, referenceId=ref))
+            if response["ok"] and response["data"]["phase"] == "done":
+                break
+            require(time.monotonic() < deadline, "Unknown outcome, do not resend")
+            time.sleep(0.05)
+        self.log("query-original", response)
+        require(response["data"]["result"]["committed"] is True, "Unknown commit")
+        s = self.cad.current(self.path("A"))
+        require(s["pendingWriteId"] == ref and not s["active"]["writeEnabled"], "Pending commit was unlocked")
+        changed = [{**marker, "end": [100, 840, 0]}]
+
+        def verify(result):
+            require(result["requestId"] == ref and result["documentId"] == a["documentId"], "Wrong commit")
+            require(self.cad.call("query", target=a)["entities"] == changed, "Geometry mismatch")
+            m = self.lab("status")["model"]
+            require(m["path"] == self.path("A") and m["count"] == 1 and m["dbmod"] & 1
+                    and m["entities"][0]["feature"]["end"] == [100, 840, 0], "Independent mismatch")
+
+        self.log("confirmed", self.cad.reconcile(ref, verify=verify))
+        require(self.cad.current(self.path("A"))["undoableRequestId"] == ref, "Wrong U")
+        self.log("reverted", self.cad.call("undo", target=a, referenceId=ref))
+        require(self.expect("A")[1] == baseline, "Unexpected model after U")
+
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
     ap.add_argument("--pid", required=True, type=int)
     ap.add_argument("--session", required=True)
-    ap.add_argument("case", choices=["across", "return_to_a", "reopen", "zero", "write_undo", "disconnect"])
+    ap.add_argument("case", choices=["across", "return_to_a", "reopen", "zero", "write_undo", "disconnect",
+                                     "lost_reply"])
     args = ap.parse_args()
     require(re.fullmatch(r"[\w-]{1,64}", args.run, flags=re.ASCII), "Bad fixture name")
     evidence = ROOT / "reports" / "runs" / f"mdi-{args.run}-{args.case}-{uuid4().hex}.jsonl"
