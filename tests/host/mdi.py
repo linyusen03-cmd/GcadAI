@@ -174,12 +174,14 @@ class Case:
 
     def write_undo(self):
         a, _ = self.expect("A", empty=True)
+        initial = self.cad.current(self.path("A"))["active"]["revision"]
         request = self.plan(a)
         original = self.cad.send(request)
         self.log("write", original)
         require(original["ok"] and original["committed"] and not original["saved"], f"Write failed {original}")
         state = self.cad.current(self.path("A"))
         self.log("dirty", state)
+        require(state["active"]["revision"] > initial, "Missing native object event for create")
         require(state["active"]["dbmod"] & 1 and state["undoableRequestId"] == request["requestId"], "Dirty bit or U")
         require(self.cad.send(request) == {**original, "replayed": True}, "Replay diverged")
         _, model = self.expect("A")
@@ -190,6 +192,8 @@ class Case:
         require(undo["ok"] and undo["data"]["verified"] and undo["data"]["modelCount"] == 0, f"Undo failed {undo}")
         require(self.cad.send(command) == {**undo, "replayed": True}, "Duplicate undo was not idempotent")
         self.expect("A", empty=True)
+        require(self.cad.current(self.path("A"))["active"]["revision"] > state["active"]["revision"],
+                "Missing native object event for undo")
 
     def disconnect(self):
         a, _ = self.expect("A", empty=True)

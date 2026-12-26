@@ -28,6 +28,8 @@ internal sealed partial class CadDispatcher
     private Document? _bound;
     private Document? _watched;
     private Database? _watchedDatabase;
+    private ObjectEventHandler? _changeHandler;
+    private ObjectErasedEventHandler? _eraseHandler;
     private DocumentRegistry<Document>.Entry? _watchState;
     private bool _inside;
     private bool _eventFailure;
@@ -120,6 +122,10 @@ internal sealed partial class CadDispatcher
         _undo.Clear();
         var prior = _watched;
         var previousDb = _watchedDatabase;
+        var changed = _changeHandler;
+        var erased = _eraseHandler;
+        _changeHandler = null;
+        _eraseHandler = null;
         _watched = null;
         _watchedDatabase = null;
         _watchState = null;
@@ -130,23 +136,11 @@ internal sealed partial class CadDispatcher
             catch (Exception e) { _eventFailure = true; LogError(e); }
         }
         Remove(() => prior.CommandWillStart -= CommandStarting);
-        Remove(() => previousDb.ObjectAppended -= Changed);
-        Remove(() => previousDb.ObjectModified -= Changed);
-        Remove(() => previousDb.ObjectErased -= Erased);
-        Remove(() => previousDb.ObjectReappended -= Changed);
-        Remove(() => previousDb.ObjectUnappended -= Changed);
-    }
-
-    private void Changed(object sender, ObjectEventArgs e)
-    {
-        if (_watchState != null && ReferenceEquals(sender, _watchedDatabase))
-            _watchState.Revision++;
-    }
-
-    private void Erased(object sender, ObjectErasedEventArgs e)
-    {
-        if (_watchState != null && ReferenceEquals(sender, _watchedDatabase))
-            _watchState.Revision++;
+        Remove(() => previousDb.ObjectAppended -= changed);
+        Remove(() => previousDb.ObjectModified -= changed);
+        Remove(() => previousDb.ObjectErased -= erased);
+        Remove(() => previousDb.ObjectReappended -= changed);
+        Remove(() => previousDb.ObjectUnappended -= changed);
     }
 
     private void CommandStarting(object sender, CommandEventArgs e)
@@ -167,14 +161,24 @@ internal sealed partial class CadDispatcher
         _watched = doc;
         _watchedDatabase = db;
         _watchState = entry;
+        // The 2026 event sender does not reliably share the managed Database wrapper.
+        // Bind each registration to its own activation, including A -> B -> A transitions.
+        long generation = entry.Activation;
+        void Changed()
+        {
+            if (generation == entry.Activation && ReferenceEquals(entry, _watchState))
+                entry.Revision++;
+        }
+        _changeHandler = (_, _) => Changed();
+        _eraseHandler = (_, _) => Changed();
         try
         {
             doc.CommandWillStart += CommandStarting;
-            db.ObjectAppended += Changed;
-            db.ObjectModified += Changed;
-            db.ObjectErased += Erased;
-            db.ObjectReappended += Changed;
-            db.ObjectUnappended += Changed;
+            db.ObjectAppended += _changeHandler;
+            db.ObjectModified += _changeHandler;
+            db.ObjectErased += _eraseHandler;
+            db.ObjectReappended += _changeHandler;
+            db.ObjectUnappended += _changeHandler;
         }
         catch
         {

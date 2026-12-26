@@ -26,7 +26,7 @@ internal static class Binding
         Rejection.Require(state.ActivationId > 0 && t.ActivationId == state.ActivationId,
             "STALE_ACTIVATION", "图纸曾失活或改名，请重新读取目标。");
         Rejection.Require(host.AllowsTest(state.FullName), "INSPECTION_ONLY", "该文档不在专用测试范围内。");
-        Rejection.Require(state.IsModelSpace && t.Space == "model", "WRONG_SPACE", "M1 仅支持模型空间。");
+        Rejection.Require(state.IsModelSpace && t.Space == "model", "WRONG_SPACE", "本次操作要求模型空间。");
         bool idle = state.CmdActive == 0 && string.IsNullOrEmpty(state.Command);
         bool executing = ownCommand.Length > 0 && state.CmdActive is 0 or 1
             && string.Equals(state.Command, ownCommand, StringComparison.OrdinalIgnoreCase);
