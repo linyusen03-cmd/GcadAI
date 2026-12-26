@@ -87,7 +87,7 @@ foreach($method in @('erase_markers','update_shared_definition')) {
     $null=Invoke-PortableTrial validate ($exact+@('--method',$method)) 'SCOPE_DENIED'
 }
 $null=Invoke-PortableTrial export_copy @() 'UNSUPPORTED'
-if ($ReadOnly) {Write-TrialStage 'pass-read' @{count=7};'PASS read-only';return}
+if ($ReadOnly) {Write-TrialStage 'pass-read' @{count=7};'PASS read-only';exit 0}
 $locked=@{updates=@(@{handle=$initial[1].handle;etag=$initial[1].etag;set=@{color_index=3}})}
 $null=Invoke-PortableTrial validate ($exact+@('--method','update_entities_batch','--input',(Write-TrialInput $locked))) 'PROTECTED_LAYER'
 $job = @{entities=@(

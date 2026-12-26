@@ -1,12 +1,12 @@
 # GcadAI · 浩辰 CAD 2026 本地接入插件
 
-**当前受控读写版 `0.2.0-m2.4.0`　｜　协议 v2　｜　Windows x64　｜　浩辰 CAD 2026 专业版 `26.2.0.1226`**
+**当前单 DLL 受控读写版 `0.2.0-m2.4.1`　｜　协议 v2　｜　Windows x64　｜　浩辰 CAD 2026 专业版 `26.2.0.1226`**
 
 在一个浩辰 CAD 进程里加载一次插件，随后可打开、切换、关闭和重开图纸。客户端按活动文档的完整路径、实例标识和图层确认目标。读图和绘图均经本机 .NET 接口，主通道不调用 CAD COM、pywin32、AutoLISP 或图面识别。
 
 **本版允许修改已打开的普通 DWG。** 按用户指令绑定当前图，预检通过后仅提交同一份计划，改动保留在 CAD 内存中。插件不保存、不另存、不删除图元、不修改共享块定义。自动加载仍关闭。普通使用不需要测试白名单或 Lab DLL。已有单图只读配置不自动扩大权限。
 
-[受控读写便携包](artifacts/delivery/GcadAI-0.2.0-m2.4.0-controlled-win-x64-b27f1453aa79.zip) · [直接加载 DLL](artifacts/m2-b27f1453aa79/GcadAI.Plugin.dll) · [发布清单](docs/deployment/verified-release.json) · [构建清单](artifacts/m2-b27f1453aa79/manifest.json) · [便携包指南](docs/deployment/controlled.md) · [本次读写实测](reports/07-controlled.md) · [跨图报告](reports/03-mdi.md) · [整合实测](reports/04-integration.md) · [52 项工作流](docs/migration/m2-validation.md)
+[只需复制 GcadAI.Plugin.dll](artifacts/delivery/M2.4.1/GcadAI.Plugin.dll) · [发布清单](docs/deployment/verified-release.json) · [构建清单](artifacts/m2-f7c2e17a24ca/manifest.json) · [单文件实测](reports/08-portable.md) · [前版读写实测](reports/07-controlled.md) · [跨图报告](reports/03-mdi.md) · [整合实测](reports/04-integration.md) · [52 项工作流](docs/migration/m2-validation.md)
 
 **大批量图块限制**　旧版的一次万块原生撤销导致试验进程退出。新版在落图前限制单批最多 1000 个块参照及 2000 个属性。超限整批拒绝，禁止直接重试。仅使用本页推荐的新版。[事件与处置](reports/06-block-undo.md)
 
@@ -18,16 +18,16 @@
 
 | 使用场景 | 使用内容 | 权限与前提 |
 |---|---|---|
-| 在这台电脑的项目目录中使用 | `artifacts\m2-b27f1453aa79\GcadAI.Plugin.dll`，搭配 `scripts\gcad.py` | 受控读写，保留所在目录层级，不需要 `inspect.local` |
-| 单独保留运行环境 | 上方 ZIP 的全部文件，解压后按内附 README 操作 | 同一受控读写 DLL，包含 Python 基础客户端、CLI、可选 MCP、协议 Schema 与摘要。未包含 Lab、样本、工程工作簿和日志 |
+| 换电脑或本机使用 | [GcadAI.Plugin.dll](artifacts/delivery/M2.4.1/GcadAI.Plugin.dll)，701440 字节 | 复制这个文件，放在浩辰允许加载的本地目录。无需原项目目录、Python 或开发工具即可执行基础读写 |
+| 历史回退 | [M2.4.0 ZIP](artifacts/delivery/GcadAI-0.2.0-m2.4.0-controlled-win-x64-b27f1453aa79.zip) | 仅旧版需保留目录结构，见[原部署说明](docs/deployment/controlled.md) |
 | 开发、构建、复测 | 本项目源代码、Git 历史、`tests` 与 `examples` | 试验驱动与产品分离。运行前先读[现场验收说明](docs/testing/integration.md) |
 | 排查旧版本 | [M1 历史说明](docs/history/README-m1.md)、[M1 现场记录](reports/02-host.md)、[M2.1 初版](reports/03-mdi.md) | 旧包按原权限、原协议与匹配的客户端使用。不要把旧 DLL 和新 DLL 混装进同一进程 |
 
 | 核验项 | 值 |
 |---|---|
-| 产品源码 | `a15e0aa54ac6aabb80601937e4f80a8aa79871c8` |
-| DLL SHA-256 | `B27F1453AA79E35098425FE49756258DAE59817FFC538A9921DC0F826FB9E151` |
-| ZIP SHA-256 | `9782D4EB36DB76FB8C2C2FDD45115018458D252940B6E40AE7B041553846AB79` |
+| 产品源码 | `63241f5320087f7eea2e6c6e500c069a9e05883c` |
+| DLL SHA-256 | `F7C2E17A24CA868E01B9981EC25A36557E9D41CAF41947FA41C8D505920D453F` |
+| 内嵌客户端 | Windows .NET Framework 控制台程序，Python SDK、CLI、MCP 源文件和协议文件 |
 | 本机环境 | Windows，浩辰 CAD 2026 专业版 x64，.NET 运行库 8.0.15，构建 SDK 8.0.424，CPython 3.13.9 |
 | 使用限制 | 面向本机已核验的 `gcad.exe` 文件版本，未对其他补丁、2025 宿主或其他 CAD 产品作兼容承诺 |
 
@@ -35,21 +35,41 @@
 
 ## 2. 首次接入与切换图纸
 
-在项目根目录打开 PowerShell 7。基础接入要求同一 Windows 登录会话、受支持的浩辰 CAD 和 CPython 3.11 或更新版本。使用现成包不需要安装 .NET SDK、MCP 客户端、Excel、WPS 或任何 Python 第三方库。
+在目标电脑使用同一 Windows 用户和登录会话。确认本机有浩辰 CAD 2026 专业版 x64 及其运行库，允许启动 .NET Framework 客户端。无需安装 SDK。插件不会为其他电脑配置 AI 工具，也不会自动运行客户端。
 
 ### 2.1 核验与加载
 
+1. 仅复制上方 DLL。用 `Get-FileHash -LiteralPath 'D:\CAD工具\GcadAI.Plugin.dll'` 核对 SHA-256，示例路径请替换为实际路径。
+2. 打开目标 DWG，空闲时执行 `NETLOAD`，选择 DLL。看到受控读写就绪和本机客户端路径后即可接入。遇到宿主限制应检查来源、版本和单位管理策略，保留原有安全设置。
+3. 同一浩辰进程切图及重开 DWG 无需重复加载，重启浩辰或升级需在新进程加载一次。切图后重新读取并核对完整路径与图层。不要沿用旧图的写入计划。
+4. 默认缓存位于 `%LOCALAPPDATA%\GcadAI\portable\<构建标识>`。首次加载释放资源，再次加载校验内容。若文件不一致，停止并保留现场核查。`logs`、`plans` 和 `sandbox\previews` 可能含图纸信息，不随 DLL 分发。测试可用进程级 `GCADAI_PORTABLE_HOME` 指向独立本地目录。
+
+### 2.2 无 Python 读写
+
+下例适用于本页列出的这一版。重建或升级后以 CAD 输出的客户端路径为准。
+
 ```powershell
-Set-Location -LiteralPath 'C:\Users\study\Desktop\工具\AI接入CAD插件'
-.\scripts\Check-Package.ps1 -Package .\artifacts\m2-b27f1453aa79
+$runtime = Join-Path $env:LOCALAPPDATA 'GcadAI\portable\1735aa17878447afb6593d8bb39abd89'
+$gc = Join-Path $runtime 'gcadai.exe'
+& $gc discover
+& $gc current
+$dwg = 'D:\图纸\示例.dwg'   # 替换为已核实的目标
+& $gc read --path $dwg --method get_layers
+& $gc read --path $dwg --method query_entities
 ```
 
-1. 确认输出版本、路径和完整 SHA-256 与上表相符，`LabOnly` 为 `False` 且 `ControlledWrite` 为 `True`。首次试用选择获准的专用图。已有工作图保持原状态。
-2. 确认目标浩辰窗口。若出现 Candela3D 的“检测到新版本”，选择“下次更新”即可。多屏或同名窗口需核对提示所属进程。无需更新第三方插件。
-3. 命令行空闲时输入 `NETLOAD`，选择上表中普通目录下的 DLL。等待“GcadAI M2 受控读写已就绪”提示。如果不允许加载，先核对来源、宿主和文件版本，保留原有安全设置。
-4. 插件跟随这一进程。新标签页、同一文件重开和客户端重启不必重复加载。重启浩辰、切换浩辰进程或升级 DLL 时，在新进程中各加载一次。本轮没有改变注册表、信任路径、启动组或用户配置。
+多个实例时，按 `discover` 的结果在动作名后补上 `--pid 进程号 --session 会话号`。只用当前用户有权访问的本机进程。
 
-### 2.2 第一次读取
+| 步骤 | 参数示例，接在 `& $gc` 后 |
+|---|---|
+| 预检已授权的绘制 | `validate --path $dwg --method create_entities_batch --input .\args.json`，文件为 UTF-8 业务参数对象，核对预检内容与 `commitRequestId` |
+| 提交一次 | `apply --path $dwg --plan $id`，`$id` 来自上一步 `data.validationId`。只提交核对过的原计划，随后独立读回对象 |
+| 受控撤销 | `undo --path $dwg --source $requestId`，仅对满足条件的最后一次提交执行 |
+| 异常恢复 | 保留原进程、会话及提交号，用 `request_status --pid $processId --session $sid --source $requestId` 查询，超时不要重发 |
+
+### 2.3 可选 Python 接口
+
+后续 Python 示例使用 PowerShell 7 与 Python 3.11+。可在项目根目录运行，也可以先 `Set-Location -LiteralPath $runtime` 使用已释放的客户端。需自行提供样例和输入数据。MCP 入口为 `adapters\gcadai-mcp\server.py`，需配置支持本地 stdio 的客户端。
 
 ```powershell
 $python = 'D:\Python\python.exe'
@@ -83,7 +103,7 @@ $dwg
 $reply.data.summary | Format-List
 ```
 
-### 2.3 新任务与原任务的区别
+### 2.4 新任务与原任务的区别
 
 - **新任务接入当前图**　切换到目标标签页，然后重新运行 `current` 或 `scripts/probe.py`。验证新的完整路径及图层。使用 Python 长连接时显式调用 `rebind_current`。
 - **继续同一任务**　保留原来的进程、会话、文档实例、激活序号、空间与数据版本。读取分页使用上一页完整响应。写入和撤销另核对冻结计划或原提交编号。
@@ -253,11 +273,9 @@ Invoke-ProjectDotnet format whitespace GcadAI.sln --no-restore --verify-no-chang
 ```powershell
 # 源码、协议与测试已提交后，生成带 Git 版本标识的普通候选包
 .\scripts\Package.ps1 -Controlled
-# 对已核实的普通包生成便携 ZIP，以下使用本次交付的目录名
-& $Python -I -S -B -X utf8 scripts/Bundle-Controlled.py m2-b27f1453aa79
 ```
 
-`Package.ps1` 会运行离线测试。`Bundle-Controlled.py` 只接受 `labOnly=false` 且 `controlledWrite=true` 的受控读写包，核对程序集摘要和配套源码版本，按清单打包并逐文件读回。已有同名但内容不同的文件不会覆盖。现场测试由独立步骤触发，编译和离线测试均不启动 CAD。
+`Package.ps1` 会运行离线测试。受控构建会编译并内嵌客户端。用 `Check-Package.ps1 -Package <构建目录>` 核对 SingleFile、ControlledWrite 和摘要，只分发经实测的 DLL。旧 ZIP 打包脚本不接受本版。现场测试由独立步骤触发，编译和离线测试均不启动 CAD。
 
 ### 项目布局
 
@@ -270,14 +288,14 @@ Invoke-ProjectDotnet format whitespace GcadAI.sln --no-restore --verify-no-chang
 | `src/gcadai-python`、`adapters/gcadai-mcp` | 基础 SDK、工程作业和 MCP 适配器 |
 | `schemas`、`examples` | 请求与响应规范、普通支架、参数组、样例表格 |
 | `tests` | 离线测试、真实宿主演练、独立 Lab 试验程序集 |
-| `artifacts` | 本地 SDK、编译输出、按摘要区分的普通包与便携 ZIP |
+| `artifacts` | 本地 SDK、编译输出、按摘要区分的构建、单文件交付与历史 ZIP |
 | `sandbox` | 合成图、试验目录和原生预览。不可放入业务图 |
 | `logs`、`reports/runs` | 本地会话日志、实测明细和失败证据，不随产品分发 |
 | `docs`、`reports` | 设计、部署、试验方法、迁移清单及验收报告 |
 
 ## 9. 验收与后续范围
 
-- 本次按用户决定先交付已验证范围。30 项 P0 中 25 项样例通过，P01 和 O01 部分验证。S08 另存重开、E03 指定图元删除及 B03 共享定义修改均在本轮暂缓。未操作业务图。
+- 下列数据为历次验收累计，本次便携性复测见[单文件报告](reports/08-portable.md)。30 项 P0 中 25 项样例通过，P01 和 O01 部分验证。S08 另存重开、E03 指定图元删除及 B03 共享定义修改均在本轮暂缓。未操作业务图。
 - 已完成 M2.1 的同进程跨图只读接入和防串图核心实测。受控版再次验证普通图纸写入、旧计划拒绝、只读保护及原生撤销。
 - M2.2～M2.5 采用同一插件、同一管道和同一客户端，按功能保留独立的实测证据。合成支架、块、坐标和桥架均为软件验收数据，不提供工程设计结论。
 - 生产写入、另存重开、真实删除、共享定义修改等权限和证据边界见[验收矩阵](docs/migration/m2-validation.md)。M2 完整退出须满足 V1.2 首版范围及全部 30 项 P0。M3 另核 22 项 P1、备用演练与跨通道性能。M4 另行审批自动加载和切换。

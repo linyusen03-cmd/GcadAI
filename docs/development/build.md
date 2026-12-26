@@ -43,10 +43,10 @@ $env:GCADAI_RUNTIME = 'C:\Program Files\dotnet\dotnet.exe'
 $env:GCADAI_RUNTIME = 'C:\Program Files\dotnet\dotnet.exe'
 .\scripts\Package.ps1 -Controlled
 # 使用本次实际生成的摘要目录名，以下是已验收的构建
-& $Python -I -S -B -X utf8 .\scripts\Bundle-Controlled.py m2-b27f1453aa79
+.\scripts\Check-Package.ps1 -Package .\artifacts\m2-f7c2e17a24ca
 ```
 
-`-Controlled` 在编译时启用普通图读写，与 `-LabIO` 互斥。默认不指定构建开关仍为只读。两种便携包脚本按发布清单核对实际模式，不能混用。SDK 与 DLL 版本须匹配。见[部署说明](../deployment/controlled.md)。
+`-Controlled` 在编译时启用普通图读写，与 `-LabIO` 互斥。默认不指定构建开关仍为只读。M2.4.1 用 SDK 编译器和 Windows .NET Framework 64 位程序集编译客户端并内嵌，单独分发核实过的 DLL。旧 ZIP 脚本不适用。见[部署说明](../../README.md)。
 
 ## 打包只读客户端
 

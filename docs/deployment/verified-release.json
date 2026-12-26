@@ -1,6 +1,6 @@
 {
   "product": "GcadAI",
-  "version": "0.2.0-m2.4.0",
+  "version": "0.2.0-m2.4.1",
   "date": "2026-12-26",
   "host": {
     "name": "GstarCAD 2026",
@@ -9,20 +9,15 @@
   },
   "protocol": 2,
   "scope": "controlled",
-  "sourceCommit": "a15e0aa54ac6aabb80601937e4f80a8aa79871c8",
+  "sourceCommit": "63241f5320087f7eea2e6c6e500c069a9e05883c",
   "artifact": {
-    "path": "artifacts/m2-b27f1453aa79/GcadAI.Plugin.dll",
-    "sha256": "B27F1453AA79E35098425FE49756258DAE59817FFC538A9921DC0F826FB9E151"
-  },
-  "archive": {
-    "path": "artifacts/delivery/GcadAI-0.2.0-m2.4.0-controlled-win-x64-b27f1453aa79.zip",
-    "sha256": "9782D4EB36DB76FB8C2C2FDD45115018458D252940B6E40AE7B041553846AB79",
-    "entries": 18
+    "path": "artifacts/delivery/M2.4.1/GcadAI.Plugin.dll",
+    "sha256": "F7C2E17A24CA868E01B9981EC25A36557E9D41CAF41947FA41C8D505920D453F",
+    "bytes": 701440
   },
   "validation": {
-    "report": "reports/07-controlled.md",
-    "evidence": "reports/runs/controlled-rw01-audit.json",
-    "archiveEvidence": "reports/runs/ordinary-rw-78db2e20027a48d89e1b6327bdcf70b1.jsonl",
+    "report": "reports/08-portable.md",
+    "evidence": "reports/runs/portable-10252-71c97dda22a74034bde8b2eb23847a8f.jsonl",
     "workflowTable": "docs/migration/m2-validation.csv",
     "p0": {
       "samplePassed": 25,
@@ -36,7 +31,9 @@
         "B03"
       ]
     },
-    "p1": 22
+    "p1": 22,
+    "previousReport": "reports/07-controlled.md",
+    "readEvidence": "reports/runs/portable-20168-6363b1845be7453fa38d1768709c6faf.jsonl"
   },
   "autoLoad": false,
   "productionWrites": true,
@@ -52,5 +49,12 @@
     "path": "artifacts/delivery/GcadAI-0.2.0-m2.3.6-readonly-win-x64-fa02541c0059.zip",
     "sha256": "424E70A41B187366BBA460A651F79E568297802972B2B56CC183AE1FC864E8BA",
     "entries": 18
-  }
+  },
+  "singleFile": true,
+  "previousControlledArchive": {
+    "path": "artifacts/delivery/GcadAI-0.2.0-m2.4.0-controlled-win-x64-b27f1453aa79.zip",
+    "sha256": "9782D4EB36DB76FB8C2C2FDD45115018458D252940B6E40AE7B041553846AB79",
+    "entries": 18
+  },
+  "clientDirectory": "%LOCALAPPDATA%\\GcadAI\\portable\\1735aa17878447afb6593d8bb39abd89"
 }
