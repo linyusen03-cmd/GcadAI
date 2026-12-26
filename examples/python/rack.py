@@ -90,8 +90,8 @@ def append(record, fields):
 
 
 def execute(client, stage, *, origin=None, height=3600, source=None, apply=False, pick=False,
-            directory=RUNS):
-    active = client.bind(DWG)
+            directory=RUNS, path=DWG):
+    active = client.bind(path)
     if (active.get("writeEnabled") is not True or active["target"]["space"] != "model"
             or active["unit"] != "mm" or active["isReadOnly"] or active["cmdActive"] != 0):
         raise ValueError("支架样例需要空闲、可写的毫米制模型空间。")
@@ -177,7 +177,8 @@ def execute(client, stage, *, origin=None, height=3600, source=None, apply=False
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    p = argparse.ArgumentParser(description="GcadAI v2 支架试画与回读，仅限获准的 rack-demo.dwg")
+    p = argparse.ArgumentParser(description="GcadAI v2 支架试画与回读，仅限获准的项目测试图")
+    p.add_argument("--path", type=Path, default=DWG, help="本次受控测试副本的完整路径")
     p.add_argument("stage", choices=["smoke", "draw", "raise", "check", "preview", "after-undo"])
     p.add_argument("--pid", required=True, type=int)
     p.add_argument("--session", required=True)

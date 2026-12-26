@@ -3,6 +3,7 @@ using GcadAI.Protocol;
 using Gssoft.Gscad.ApplicationServices;
 using Gssoft.Gscad.DatabaseServices;
 using Gssoft.Gscad.Geometry;
+using App = Gssoft.Gscad.ApplicationServices.Core.Application;
 
 namespace GcadAI.GstarCAD;
 
@@ -43,10 +44,27 @@ internal sealed class Drawing(Database db) : IDrawing
         // Invoked only inside the registered modal command, with the host's document lock.
         Rejection.Require(doc.Database.TransactionManager.NumberOfActiveTransactions == 0,
             "OUTER_TRANSACTION", "当前存在外层事务，无法保证独立提交。");
-        var result = Batch.Apply(new Drawing(doc.Database), job, confirmTarget, record);
+        var result = Batch.Apply(new Drawing(doc.Database), job, () =>
+        {
+            confirmTarget();
+            MarkGraphics(doc);
+        }, record);
         doc.Editor.Regen();
+        RequireDirty();
         return result;
     }
+
+    // A managed line can be present in a new read transaction yet DBMOD can still be zero.
+    // Verify the host's real database-modified flag instead of guessing from a successful Commit.
+    public static void MarkGraphics(Document doc)
+    {
+        doc.TransactionManager.QueueForGraphicsFlush();
+        RequireDirty();
+    }
+
+    public static void RequireDirty() =>
+        Rejection.Require((Convert.ToInt32(App.GetSystemVariable("DBMOD")) & 1) == 1, "DIRTY_FLAG_MISSING",
+            "浩辰未标记对象数据库修改，不能确认本批次的修改标记。");
 
     public Snapshot Read()
     {
