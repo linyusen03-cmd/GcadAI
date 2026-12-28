@@ -131,19 +131,21 @@ internal static class PlotPreview
             var manager = doc.GraphicsManager;
             using var device = manager.CreateAutoCADOffScreenDevice(kernel)
                 ?? throw new Rejection("NO_DEVICE", "原生离屏设备不可用。");
-            device.OnSize(new System.Drawing.Size(width, height));
             device.BackgroundColor = System.Drawing.Color.Black;
             using var model = manager.CreateAutoCADModel(kernel);
-            using var view = new Graphics.View();
-            view.SetView(center + Vector3d.ZAxis * 1000, center, Vector3d.YAxis, width * scale, height * scale);
+            using var view = manager.CreateView(device);
             using var tr = doc.Database.TransactionManager.StartTransaction();
             var space = (BlockTableRecord)tr.GetObject(doc.Database.CurrentSpaceId, OpenMode.ForRead);
-            Rejection.Require(device.Add(view), "NO_DEVICE", "离屏设备无法绑定视图。");
+            if (view.Device == null)
+                Rejection.Require(device.Add(view), "NO_DEVICE", "离屏设备无法绑定视图。");
             try
             {
+                device.OnSize(new System.Drawing.Size(width, height));
+                view.ViewportExtents = new Extents2d(0, 0, width, height);
+                view.SetView(center + Vector3d.ZAxis * 1000, center, Vector3d.YAxis, width * scale, height * scale);
                 Rejection.Require(view.Add(space, model), "NO_PREVIEW", "无法绑定原生模型。");
                 device.Update();
-                using var bitmap = device.GetSnapshot(new System.Drawing.Rectangle(0, 0, width, height));
+                using var bitmap = view.GetSnapshot(new System.Drawing.Rectangle(0, 0, width, height));
                 Rejection.Require(bitmap != null && bitmap.Width == width && bitmap.Height == height,
                     "NO_PREVIEW", "离屏图像无效。");
                 job.BeginExport();
