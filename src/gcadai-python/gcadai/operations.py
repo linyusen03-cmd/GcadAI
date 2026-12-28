@@ -16,7 +16,8 @@ WRITE_METHODS = ("create_entities_batch", "update_entities_batch", "create_layer
                  "isolate_block", "create_group", "update_group", "update_shared_definition", "erase_markers",
                  "erase_entities", "save", "save_as", *TABLE_WRITES,
                  "create_block", "copy_block", "switch_blocks", "reassociate_dimension", "rename_block", "export_selection",
-                 "update_viewport")
+                 "update_viewport",
+                 "export_dxf", "export_wmf")
 _RESERVED = {
     "pid", "document_id", "space", "if_revision", "expected_insunits", "target", "coordinates",
     "session_id", "activation_id", "dry_run", "plan_id", "reuse_plan", "validationId", "output",

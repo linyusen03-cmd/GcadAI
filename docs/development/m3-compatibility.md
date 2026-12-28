@@ -96,3 +96,17 @@
 - [m3mdi02 九步记录](../../reports/runs/dimension-m3mdi02-7e4271429f6f46ccb78485e84904455a.jsonl)中缩放系数为 51，目标线 2A8、邻线 2A9、标注 2AA，量测结果依次为 5100、5100、5355、5355、5355、5100、5100、5610、6630 mm。两次关联和一次解除关联均记录到对应命令的启动、结束事件。全程未保存。
 - 在另一独立实例 m3dim01 中，[初始未绑](../../sandbox/m2/m3dim01/lab/4.json)时三个对象均无持久反应器。[绑定邻线](../../sandbox/m2/m3dim01/lab/7.json)和[移动邻线右端](../../sandbox/m2/m3dim01/lab/10.json)后，标注扩展词典 2B8 的 `ACAD_DIMASSOC` 项、标注自身及邻线的持久反应器共同指向 2B9，其 RX 类为 `AcDbDimAssoc`，DXF 类名为 `DIMASSOC`。目标线没有持久反应器。
 - 单个持久反应器只证明关联到该对象，仍需核对两定义点，分别移动两端验证双端跟随。前文错误 3030 属于约束依赖查询，本试验不依赖该调用。
+
+### D05 产品端修正与撤销
+
+[受控版实现](../../src/GcadAI.GstarCAD/DimensionRepair.cs)与[试验程序](../../tests/host/dimension_repair.py)使用 `reassociate_dimension`。调用者提供 `dimension`、`original`、`target_line` 三个对象的句柄及最新 etag，预检冻结作用范围、关联项、预期测量值、视图和捕捉环境。实际执行需本次预检的单次授权。
+
+1. [m3fix01 直接重绑后的原生记录](../../sandbox/m2/m3fix01/lab/12.json)显示尺寸定义点已移到新线上，量测值 5100 mm 正确，但旧线、新线和标注的持久反应器均指向 2B9。该轮复核失败并停写。不能仅依据测量值或命令完成事件报告修复成功。
+2. 修正后在同一宿主命令内先单选解除关联，再独立读取标注扩展词典、三对象反应器、原图几何与捕捉环境。只在旧关联完全解除且其他检查通过后继续重绑。两个原生命令之间可能已发生部分修改。中途结果不明时停止写入，保留原编号、日志和现场，不自动重试。
+3. [m3fix02 单次撤销](../../reports/runs/dimrepair-m3fix02-040c6981c62146cbaa8bf854eeb8167e.jsonl)实测通过。预检前后[旧线关联 2B9](../../sandbox/m2/m3fix02/lab/10.json)。修复后[仅新线与标注共用 2BA](../../sandbox/m2/m3fix02/lab/11.json)，旧线反应器为空。执行一次原生 U 后[恢复旧线 2B9](../../sandbox/m2/m3fix02/lab/12.json)，目标线反应器为空。独立几何对照和 A 的磁盘摘要相符。
+
+## Q05 离线合成样本
+
+运行 `python -I -S -B -X utf8 tests/host/embedded_sample.py`。用本机 ezdxf 1.4.5 在内存内创建一份公制 R2007 文本 DXF，包含 `TEST-OLE` 层、一个 OLE2FRAME 和一条对照直线。重新读入后，ezdxf 审计 0 错误、0 修复。[离线读取器](../../src/gcadai-python/gcad_engineering/embedded_tables.py)从 310 组拼接 6144 字节，解析 CFB 的 Package 流，读出框角 (10,70,0)、(90,20,0)，试验表 A1“型材”、B1“数量”、A2“Q355C”、B2 数值 17。链接、缺少 CFB 和损坏容器各自返回诊断。
+
+文件接口 `inspect_embedded_tables(path)` 仅接收本机绝对路径的 UTF-8 文本 DXF，限制 64 MiB，识别实体段及块定义内记录。块定义中的位置仅为局部坐标。识别 Package 内的 OOXML 工作簿需要 olefile 和 openpyxl，公式只返回原文。未调用 Office、OLE 服务器或外部链接。该合成对象不含由真实宿主写出的应用专用包装。真实文件导出完整性、可渲染性、旧 BIFF、其他嵌入格式和原图对照仍待验证。

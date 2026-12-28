@@ -396,7 +396,12 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
             }
             catch (Exception e)
             {
-                reply = new { id, ok = false, error = e is InvalidDataException ? e.Message : e.GetType().Name };
+                reply = new
+                {
+                    id, ok = false, error = e is InvalidDataException ? e.Message : e.GetType().Name,
+                    detail = e is Gssoft.Gscad.Runtime.Exception native ? native.ErrorStatus.ToString() : e.Message,
+                    trace = e.StackTrace?.Split(Environment.NewLine).Take(6).ToArray()
+                };
             }
             WriteNew($"{id}.json", reply);
         }
@@ -472,6 +477,10 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 Check(target == "A" && opened.Count == 1 && active != null &&
                     ReferenceEquals(active, opened.GetValueOrDefault("A")), "PROBE_A_ONLY");
                 return VectorAudit(active!);
+            case "wmfselection" or "wmfmodel" or "wmfstatus":
+                Check(target == "A" && opened.Count == 1 && active != null &&
+                    ReferenceEquals(active, opened.GetValueOrDefault("A")), "WMF_A_ONLY");
+                return WmfTrial(active!, action);
             case "apiprobe":
                 Check(target == "A" && opened.Count == 1 && active != null &&
                     ReferenceEquals(active, opened.GetValueOrDefault("A")), "PROBE_A_ONLY");
@@ -511,7 +520,8 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 reviewed = null;
                 Check(active != null && ReferenceEquals(active, opened.GetValueOrDefault(target)) &&
                       Paths.Equals(active.Name, pathToActOn) && Paths.Equals(active.Database.Filename, pathToActOn)
-                      && !invoking && expectedCommand == null && queuedDim == null && !dimInside, "NOT_ACTIVE");
+                      && !invoking && expectedCommand == null && queuedDim == null && !dimInside &&
+                      pendingWmf == null && !wmfInside, "NOT_ACTIVE");
                 var state = target is "E" or "F" ? Audit(active!, target, false) : Inspect(active!, null);
                 string digest = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(state)));
                 if (action == "reviewclose")

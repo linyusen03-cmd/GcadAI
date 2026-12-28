@@ -21,7 +21,8 @@ internal static class Program
         "update_viewport"
     };
     private static readonly string[] Gated = { "erase_entities", "update_shared_definition", "save", "save_as", "trim_table",
-        "reassociate_dimension", "rename_block", "export_selection"};
+        "reassociate_dimension", "rename_block", "export_selection",
+        "export_dxf", "export_wmf"};
 
     private static readonly Dictionary<string, string> Options = new(StringComparer.Ordinal);
     private static readonly string Plans = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plans");
@@ -140,7 +141,7 @@ internal static class Program
         result.TryGetValue("receipt", out var token);
         result.Remove("receipt");
         if (!Equals(result["ok"], true)) return result;
-        bool saving = request.TryGetValue("method", out var method) && method is "save" or "save_as" or "export_selection";
+        bool saving = request.TryGetValue("method", out var method) && method is "save" or "save_as" or "export_selection" or "export_dxf" or "export_wmf";
         Check(Equals(result["committed"], true) && Equals(result["saved"], saving) &&
               result["data"] is Obj data && Equals(data["verified"], true), "Unverified result. Check the original ID.",
               "UNVERIFIED_COMMIT");

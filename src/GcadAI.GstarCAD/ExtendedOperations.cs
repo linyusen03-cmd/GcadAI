@@ -122,6 +122,7 @@ internal sealed partial class CadDispatcher
             object preview;
 #if GCADAI_CONTROLLED
             if (request.Method == "reassociate_dimension") preview = DimensionPreview(doc, state, request);
+            else if (request.Method == "export_wmf") preview = WmfPreview(doc, state, request);
             else
 #endif
                 preview = ReadTransaction(doc, tx => Prepare(doc, tx, request).Preview());
@@ -153,6 +154,7 @@ internal sealed partial class CadDispatcher
         RequireVersion(doc, state, request);
 #if GCADAI_CONTROLLED
         if (request.Method == "reassociate_dimension") return RepairDimension(doc, state, job, approvedDigest);
+        if (request.Method == "export_wmf") return ExportWmf(doc, state, job, approvedDigest);
 #endif
         IPreparedWrite? prepared = null;
         bool started = false, commitEntered = false;

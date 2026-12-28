@@ -214,7 +214,7 @@ def exercise(args, f):
             reject("update_table", dict(**prepared, edits=[dict(row=2,column=1,before="X",after="Q235B")]), {"STALE_CELL"})
             reject("update_table", dict(**prepared, edits=[dict(row=0,column=2,before="",after="X")]), {"MERGE_CONFLICT"})
             reject("trim_table", dict(**prepared, columns=[3,4,5]), {"MERGE_CONFLICT","NONEMPTY_COLUMN"})
-            if args.case in ("format", "all"):
+            if args.case in ("format", "all", "formatted"):
                 params = dict(**prepared, unmerges=SPEC["merges"], row_heights=[18,14,16,16],
                               column_widths=[52,38,38,32,30,30],
                               formats=[dict(row=2,column=2,height=4,alignment="MiddleCenter")])
@@ -224,7 +224,10 @@ def exercise(args, f):
                         and edited["row_heights"] == params["row_heights"]
                         and edited["column_widths"] == params["column_widths"], "Formatting mismatch")
                 reject("trim_table", dict(**pin(edited), columns=[3,4,5]), {"NONEMPTY_COLUMN"})
-                undo(ref, snapshot)
+                if args.case == "formatted":
+                    image([-8, 28, 229, 108])
+                else:
+                    undo(ref, snapshot)
             if args.case in ("trim", "all"):
                 ref, narrow, snapshot, _ = submit("trim_table", dict(**prepared,columns=[4,5]))
                 require(narrow["columns"] == 4 and [s for s in original["cells"] if s["column"] < 4] == narrow["cells"],
@@ -233,17 +236,24 @@ def exercise(args, f):
             if args.case in ("copy", "all", "preview"):
                 new_position = [255,100,0]
                 edit = dict(row=2, column=1, before="Q355C", after="Q355D")
-                ref, clone, snapshot, receipt = submit("copy_table", dict(**prepared,position=new_position,edits=[edit]))
+                fill = [dict(row=1, column=4, before="", after="批次"),
+                        dict(row=2, column=4, before="", after="A-01")]
+                ref, clone, snapshot, receipt = submit("copy_table", dict(**prepared, position=new_position,
+                                                                         edits=[edit, *fill]))
                 require(receipt["graphics_handle"] != receipt["source_graphics_handle"], "Shared graphics")
                 expected = matrix(original)
                 expected[13] = "Q355D"
+                expected[10], expected[16] = "批次", "A-01"
+                for i, (left, right) in enumerate(zip(original["cells"], clone["cells"], strict=True)):
+                    if i not in (10, 13, 16):
+                        require(left == right, "Unselected cell or format drifted")
                 require(matrix(clone) == expected and clone["position"] == new_position and clone["handle"] != handle
                         and read(handle) == original, "Copy drift")
                 if args.case == "preview":
                     image([-10, 25, 476, 115])
                 else:
                     undo(ref, snapshot)
-            if args.case != "preview":
+            if args.case not in ("preview", "formatted"):
                 require(read(handle) == original, "Template not restored")
                 image([-8, 32, 219, 108])
         require(disk() == expected_hash and not cad.current(str(path))["blocked"], "Source changed")
@@ -255,7 +265,7 @@ if __name__ == "__main__":
     parser.add_argument("--run", required=True)
     parser.add_argument("--pid", type=int, required=True)
     parser.add_argument("--session", required=True)
-    parser.add_argument("--case", choices=("all","paper","format","trim","copy","preview"), default="all")
+    parser.add_argument("--case", choices=("all","paper","format","trim","copy","preview","formatted"), default="all")
     args = parser.parse_args()
     require(re.fullmatch("m3[a-zA-Z0-9_-]{1,46}", args.run), "Project fixtures only")
     report = ROOT / "reports/runs" / f"table-{args.run}-{args.case}-{uuid4().hex}.jsonl"

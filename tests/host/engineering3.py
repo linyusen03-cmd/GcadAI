@@ -109,10 +109,13 @@ class Site:
         return table
 
     def image(self, window):
+        before = self.model()
         result = self.cad.call("preview", target=self.target, window=window,
                                coordinates=dict(frame="WCS", unit="mm", angleUnit="deg"))
         require(Path(result["path"]).read_bytes().startswith(b"\x89PNG"), "Missing native preview")
         self.log("preview_png", result)
+        self.d = self.d.refreshed()
+        require(self.model() == before, "Plot changed source model")
 
     def undo(self):
         ref, rows = self.undo_point
@@ -270,9 +273,11 @@ def clamps(s):
     check([values[1, i] for i in range(7)], expected)
     s.log("P02.errors", {k: float(values[1, i]) - float(expected[i]) for k, i in columns.items() if i}
           | dict(measurement=dim["measurement"]-50))
-    s.image([-8, -147, 320, -25])
-    s.undo()
-    require(s.read(handle) == table, "P02 restore failed")
+    if s.visual:
+        s.image([-8, -147, 320, -25])
+    else:
+        s.undo()
+        require(s.read(handle) == table, "P02 restore failed")
 
 
 def parcels(s):
@@ -301,8 +306,10 @@ def parcels(s):
     check(nets, dict(only_a=334, only_b=350, both=50))
     check(sum(nets.values()), 734)
     s.log("native_areas", nets)
-    s.image([547000, -3000, 588000, 33000])
-    s.undo()
+    if s.visual:
+        s.image([547000, -3000, 588000, 33000])
+    else:
+        s.undo()
 
 
 def run(args, stream):
@@ -331,6 +338,7 @@ def run(args, stream):
                 and cad.current(path)["pluginVersion"] == start["version"] and "create_table" in cap["methods"]
                 and (args.case != "ledger" or "create_block" in cap["methods"]), "Unexpected endpoint")
         site = Site(cad, path, log)
+        site.visual = args.visual
         if args.case == "ledger":
             ledger(site, Path(stream.name).with_suffix(".xlsx"))
             workflows = ["T05", "P05"]
@@ -339,7 +347,7 @@ def run(args, stream):
             clamps(site)
             parcels(site)
             workflows = ["T06", "P02", "P09"]
-        log("pass", dict(workflows=workflows, final=site.state(), disk=digest(path)))
+        log("pass", dict(workflows=workflows, visual=args.visual, final=site.state(), disk=digest(path)))
 
 
 if __name__ == "__main__":
@@ -348,6 +356,7 @@ if __name__ == "__main__":
     parser.add_argument("--pid", required=True, type=int)
     parser.add_argument("--session", required=True)
     parser.add_argument("--case", choices=("ledger", "pages"), required=True)
+    parser.add_argument("--visual", action="store_true", help="Separate plot pass without invalidating undo checks")
     args = parser.parse_args()
     require(re.fullmatch(r"m3[A-Za-z0-9_-]{1,61}", args.run), "Expected M3 Lab")
     report = ROOT / "reports/runs" / f"engineering3-{args.run}-{args.case}-{uuid4().hex}.jsonl"
