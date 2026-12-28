@@ -17,7 +17,7 @@ namespace GcadAI.GstarCAD;
 // part of the signed-off plan. Physical printers are never accepted.
 internal sealed partial class CadDispatcher
 {
-    private sealed record Sheet(string Code, string Layout, string LayoutHandle, string Kind, string Media,
+    private sealed record Sheet(string Code, string TitleHandle, string Layout, string LayoutHandle, string Kind, string Media,
         bool Landscape, string Style, double? Scale, double[] Bounds, string? Frame);
     private sealed record PrintPlan(string Source, string Destination, string Stage, string Device, int Dbmod,
         string SourceHash, string Settings, string Content, Sheet[] Sheets)
@@ -169,6 +169,49 @@ internal sealed partial class CadDispatcher
         return [xs[0], ys[0], xs[1], ys[1]];
     }
 
+    private static string SheetNumber(Transaction tx, Layout layout, string code, string? title, double[] bounds)
+    {
+        // Check the printed space and rectangle, not just a label supplied by the caller.
+        var paper = (BlockTableRecord)tx.GetObject(layout.BlockTableRecordId, OpenMode.ForRead);
+        var matches = new List<string>();
+        int count = 0;
+        bool Plottable(Entity entity)
+        {
+            var layer = (LayerTableRecord)tx.GetObject(entity.LayerId, OpenMode.ForRead);
+            return entity.Visible && layer.IsPlottable && !layer.IsOff && !layer.IsFrozen;
+        }
+        void Match(Entity e, string value)
+        {
+            if (value.Trim() != code || (title != null && title != e.Handle.ToString()) ||
+                e.HasFields || !Plottable(e)) return;
+            var ext = e.GeometricExtents;
+            if (ext.MinPoint.X >= bounds[0] - 1e-6 && ext.MinPoint.Y >= bounds[1] - 1e-6 &&
+                ext.MaxPoint.X <= bounds[2] + 1e-6 && ext.MaxPoint.Y <= bounds[3] + 1e-6)
+                matches.Add(e.Handle.ToString());
+        }
+        foreach (ObjectId id in paper)
+        {
+            if (id.IsNull || id.IsErased) continue;
+            Rejection.Require(++count <= 250000, "SCAN_LIMIT", "图号定位超出扫描上限。");
+            if (id.ObjectClass.DxfName is not ("TEXT" or "MTEXT" or "INSERT")) continue;
+            var e = (Entity)tx.GetObject(id, OpenMode.ForRead);
+            if (e is DBText text) Match(text, text.TextString);
+            else if (e is MText lines) Match(lines, lines.Text);
+            else if (e is BlockReference block && Plottable(block))
+            {
+                foreach (ObjectId att in block.AttributeCollection)
+                {
+                    if (att.IsNull || att.IsErased) continue;
+                    var a = (AttributeReference)tx.GetObject(att, OpenMode.ForRead);
+                    if (!a.Invisible) Match(a, a.TextString);
+                }
+            }
+        }
+        Rejection.Require(matches.Count == 1, "SHEET_NUMBER",
+            "出图区域内须唯一核实图号文字或可见属性。重号时请提供 title_handle。");
+        return matches[0];
+    }
+
     private PrintPlan PreparePdf(Document doc, DrawingState state, Request request)
     {
         RequireVersion(doc, state, request);
@@ -193,7 +236,7 @@ internal sealed partial class CadDispatcher
         {
             foreach (var row in p.Objects("sheets", 1, 50))
             {
-                row.Only("code", "layout", "media", "orientation", "style", "scale", "window", "frame");
+                row.Only("code", "title_handle", "layout", "media", "orientation", "style", "scale", "window", "frame");
                 string code = row.Str("code", null, 80);
                 Rejection.Require(labels.Add(code), "DUPLICATE_SHEET", "图号重复。");
                 var layout = FindSheet(db, tr, row.Str("layout"));
@@ -242,7 +285,9 @@ internal sealed partial class CadDispatcher
                 Rejection.Require(bounds.All(double.IsFinite) && bounds[0] < bounds[2] && bounds[1] < bounds[3],
                     "BAD_WINDOW", "无效的出图区域。");
                 double? scale = row.Get("scale") is "fit" ? null : row.Num("scale", null, 0.00001, 1e8);
-                var sheet = new Sheet(code, layout.LayoutName, layout.Handle.ToString(), kind, media,
+                string marker = SheetNumber(tr, layout, code,
+                    row.Has("title_handle") ? row.Str("title_handle", null, 16) : null, bounds);
+                var sheet = new Sheet(code, marker, layout.LayoutName, layout.Handle.ToString(), kind, media,
                     orientation == "landscape", style, scale, bounds, frame);
                 using var probe = new PlotSettings(layout.ModelType);
                 validator.SetPlotConfigurationName(probe, device, null);
@@ -323,6 +368,7 @@ internal sealed partial class CadDispatcher
         job.BeginCommit();
         // Preserve the host's pre-existing dirty flags around a file-only plot.
         // Configuration is applied entirely to disposable overrides.
+        Exception? plotFailure = null;
         doc.PushDbmod();
         try
         {
@@ -333,6 +379,7 @@ internal sealed partial class CadDispatcher
             try { PlotPages(doc, plan); }
             finally { guard.Abort(); }
         }
+        catch (Exception error) { plotFailure = error; }
         finally { doc.PopDbmod(); }
         var dbmod = Sys("DBMOD");
         var settings = PlotSeal(doc, false);
@@ -343,6 +390,7 @@ internal sealed partial class CadDispatcher
             FileHash(plan.Source) == plan.SourceHash && dbmod == plan.Dbmod && settings == plan.Settings &&
             geometry == plan.Content && PlotFactory.ProcessPlotState == ProcessPlotState.NotPlotting,
             "PLOT_SOURCE_CHANGED", "出图后状态、图元或原文件变化，请保留现场核查。");
+        if (plotFailure != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(plotFailure).Throw();
         var hash = FileHash(plan.Stage, ".pdf");
         var file = new FileInfo(plan.Stage);
         Rejection.Require(file.Length is > 512 and <= 134217728, "PDF_INVALID", "文件长度异常。");

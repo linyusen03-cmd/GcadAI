@@ -22,6 +22,7 @@ internal sealed class ViewportWorkflow : IPreparedWrite
     private Evidence? proof;
     private bool verified;
     public int AffectedCount => 1;
+    internal bool WritesSheetLink => link != null;
 
     private sealed record State(string Layout, string Topology, Obj Rows, string Digest)
     {
@@ -191,6 +192,8 @@ internal sealed class ViewportWorkflow : IPreparedWrite
         }
         else if (row.Has("sheet_link"))
             throw new Fault("SHEET_LINK_CONFLICT", "视口已关联图号，须核对原图号后再更新。");
+        else if ((Convert.ToInt32(App.GetSystemVariable("DBMOD")) & 1) == 0)
+            throw new Fault("VIEWPORT_NOT_PERSISTED", "浩辰不会单独标记视口视图的修改。请先确认是否绑定本布局图号，未修改视口。");
     }
 
     private Viewport Find(DrawingContext c) => c.Find(HandleValue(handle)) as Viewport

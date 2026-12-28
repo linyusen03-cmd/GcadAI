@@ -176,7 +176,12 @@ internal sealed partial class CadDispatcher
                 prepared.Check(doc, tx);
                 job.CheckCancellation();
                 Check(job, ApplyCommand);
-                Drawing.MarkGraphics(doc);
+                // GstarCAD 26.2 materializes the viewport Xrecord dirty flag
+                // when the transaction closes. All other operations must have
+                // marked the database dirty before entering Commit.
+                if (prepared is ViewportWorkflow { WritesSheetLink: true })
+                    doc.TransactionManager.QueueForGraphicsFlush();
+                else Drawing.MarkGraphics(doc);
                 job.BeginCommit();
                 commitEntered = true;
                 tx.Commit();
@@ -232,6 +237,8 @@ internal sealed partial class CadDispatcher
             return !proof.Restored(doc, read);
         });
         var receipt = writer.Receipt(request.ValidationId!);
+        if (writer is ViewportWorkflow)
+            log("viewport_checked", new { request.RequestId, dbmod = Sys("DBMOD") });
         Drawing.RequireDirty();
         if (changed)
         {

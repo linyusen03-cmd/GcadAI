@@ -59,6 +59,8 @@ def plot_check(args, path, bind, state, audit, pages, before, record, error):
     negative("BAD_MEDIA", sheets=[dict(sheets[0], media="missing-media")])
     negative("NO_PLOT_STYLE", sheets=[dict(sheets[0], style="missing.ctb")])
     negative("DUPLICATE_SHEET", sheets=[sheets[0], sheets[0]])
+    negative("SHEET_NUMBER", sheets=[dict(sheets[0], code="NO-TITLE")])
+    negative("SHEET_NUMBER", sheets=[dict(sheets[0], title_handle="F")])
     negative("BAD_WINDOW", sheets=[dict(sheets[-1], window=[5, 5, 1, 1])])
     other = pages[True]["name"] if args.case == "model" else "Model"
     negative("WRONG_PLOT_SPACE", sheets=[dict(sheets[0], layout=other)])
