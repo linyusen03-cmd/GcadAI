@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gcadai"
-version = "0.2.0a1"
+version = "0.3.0a1"
 description = "GcadAI local named-pipe client for GstarCAD 2026"
 requires-python = ">=3.11"
 dependencies = []
@@ -14,7 +14,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-engineering = ["openpyxl>=3.1,<4", "shapely>=2,<3"]
+engineering = ["openpyxl>=3.1,<4", "shapely>=2,<3", "olefile>=0.47,<1"]
 
 [project.scripts]
 gcadai = "gcadai.cli:main"

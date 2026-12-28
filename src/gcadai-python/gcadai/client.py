@@ -181,7 +181,7 @@ class Client:
         if action not in _BOUND_READ:
             if target["space"] != "model" and not (controlled and (
                     action in ("document", "undo") or request.get("method") in
-                    ("create_table", "update_table", "copy_table", "trim_table", "update_viewport"))):
+                    ("create_table", "update_table", "copy_table", "trim_table", "update_viewport", "plot_pdf"))):
                 raise ValueError("请核对当前图纸的模型空间。")
             if controlled:
                 if self._bound is None or PureWindowsPath(target["expectedPath"]).suffix.lower() != ".dwg":
@@ -189,7 +189,7 @@ class Client:
                 method = request.get("method")
                 if action == "export_copy" or method == "erase_markers":
                     raise ValueError("禁止在受控版中使用试验专用操作。")
-                if method in ("save", "save_as", "erase_entities", "update_shared_definition", "trim_table", "reassociate_dimension", "rename_block", "export_selection", "export_dxf", "export_wmf"):
+                if method in ("save", "save_as", "erase_entities", "update_shared_definition", "trim_table", "reassociate_dimension", "rename_block", "export_selection", "export_dxf", "export_wmf", "plot_pdf"):
                     if method not in self._cap.get("approvalMethods", ()):
                         raise ValueError("当前插件不支持这项单次授权。")
                     if action == "apply" and not isinstance(request.get("approval"), dict):
@@ -215,7 +215,7 @@ class Client:
             receipt = reply["data"].get("receipt")
             if history and isinstance(receipt, dict):
                 method = receipt.get("mode")
-            saving = action == "apply" and method in ("save", "save_as", "export_selection", "export_dxf", "export_wmf")
+            saving = action == "apply" and method in ("save", "save_as", "export_selection", "export_dxf", "export_wmf", "plot_pdf")
             if reply.get("committed") is not True or reply.get("saved") is not saving:
                 raise OSError("提交或保存状态异常。")
             if saving and (not isinstance(receipt, dict) or receipt.get("mode") != method
@@ -263,7 +263,7 @@ class Client:
                 raw = self._pipe.exchange(body, self.timeout if timeout is None else timeout)
                 result = json.loads(raw.decode("utf-8"))
                 self._check_response(result, ref, action, request.get("target"), method=request.get("method"))
-                if (result["ok"] and action == "apply" and request.get("method") in ("save", "save_as", "export_selection", "export_dxf", "export_wmf")
+                if (result["ok"] and action == "apply" and request.get("method") in ("save", "save_as", "export_selection", "export_dxf", "export_wmf", "plot_pdf")
                         and result["data"]["receipt"].get("destination") !=
                         request["args"].get("destination", request["target"]["expectedPath"])):
                     raise OSError("保存位置与预检不一致。")

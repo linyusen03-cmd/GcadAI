@@ -19,7 +19,7 @@ def require(value, reason):
         raise RuntimeError(reason)
 
 
-def exercise(args, stream):
+def exercise(args, stream, plot_check=None):
     base = ROOT / "sandbox/m2" / args.run
     path = base / "C/同名测试.dwg"
     first = base / "A/同名测试.dwg"
@@ -107,6 +107,10 @@ def exercise(args, stream):
             frame(before["model"], code, False)
             frame(pages[key], code, True)
         require(before["current"] == pages[True]["name"] == state()["layout"], "Wrong active sheet")
+        if plot_check:
+            plot_check(args, path, Operations(cad, path), state, audit, pages, before, record, GcadError)
+            require(digest() == checksum, "Source file changed")
+            return
         data = read()
         require(data["layout_handle"] == pages[True]["handle"] and len(data["viewports"]) == 2, "Topology")
         main, = (v for v in data["viewports"] if v["primary"])

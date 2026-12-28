@@ -33,9 +33,9 @@ internal sealed record Request(
     Approval? Approval = null)
 {
     public bool Mutates => Action is "apply" or "undo";
-    public bool FileOperation => Method is "save" or "save_as" or "export_selection" or "export_dxf" or "export_wmf";
+    public bool FileOperation => Method is "save" or "save_as" or "export_selection" or "export_dxf" or "export_wmf" or "plot_pdf";
     public bool Retain => Mutates || Action is "prompt" or "preview" or "export_copy" or "document";
-    public bool PaperWrite => Method is "create_table" or "update_table" or "copy_table" or "trim_table" or "update_viewport";
+    public bool PaperWrite => Method is "create_table" or "update_table" or "copy_table" or "trim_table" or "update_viewport" or "plot_pdf";
     public string Fingerprint() => Wire.Digest(this);
     public bool BoundRead => Action is "read" or "subscribe" or "changes";
     public string PlanDigest() => Wire.Digest(new { Target, Coordinates, Operations, Method, Args });
@@ -91,10 +91,12 @@ internal static class Wire
         "create_table", "update_table", "copy_table", "trim_table",
         "create_block", "copy_block", "switch_blocks", "reassociate_dimension", "rename_block", "export_selection",
         "update_viewport",
-        "export_dxf", "export_wmf"];
+        "export_dxf", "export_wmf",
+        "plot_pdf"];
     public static readonly string[] ApprovalMethods = ["erase_entities", "update_shared_definition", "save", "save_as", "trim_table",
         "reassociate_dimension", "rename_block", "export_selection",
-        "export_dxf", "export_wmf"];
+        "export_dxf", "export_wmf",
+        "plot_pdf"];
     public static readonly string[] Prompts = ["point", "twoPoints", "two_points", "angle", "distance",
         "integer", "real", "string", "keyword", "entity", "selection"];
     public static readonly string[] Actions = ["discover", "status", "documents", "capabilities",

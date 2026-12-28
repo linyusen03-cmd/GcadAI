@@ -57,7 +57,7 @@ def check_dxf(path, selected, point, unit):
     return expected
 
 
-def run(case, fmt, lab_wmf, arm_wmf):
+def run(case, fmt, lab_wmf, arm_wmf, cn_style):
     path = Path(case.path("A"))
     cad = case.cad
     cap = cad.call("capabilities")
@@ -73,6 +73,12 @@ def run(case, fmt, lab_wmf, arm_wmf):
             require(observation["filedia"] == 1, "Use the ordinary path when dialogs are already disabled")
     elif fmt == "wmf":
         require(observation["filedia"] == 0, "FILEDIA is enabled, refusing interactive export")
+    style = "Standard"
+    if cn_style:
+        require(lab_wmf or arm_wmf, "Dedicated WMF trial required")
+        created = case.lab("wmffont", "A")
+        style = created["style"]
+        require(style == "M3_WMF_CN" and created["CharacterSet"] == 134, "Chinese font not available")
     view = case.lab("inspectselection", "A")["view"]
     unit = int(min(view["width"]/180, view["height"]/100))
     require(unit >= 1 and not view["perspective"] and abs(view["twist"]) < 1e-9, "Need a plan view")
@@ -123,6 +129,7 @@ def run(case, fmt, lab_wmf, arm_wmf):
                 case.log("wmf", records)
                 require(records["vectors"] and sum(records["vectors"].values()) == r["records"]["vector"],
                         "No confirmed vector output")
+                require([item["value"] for item in records["strings"]] == ["材料表 M3"], "WMF text loss")
 
         reply = ops.apply(plan["validationId"], request_id=ref, verify=verify, approval=approval)
         require(reply["ok"] and reply["requestId"] == ref, str(reply))
@@ -140,7 +147,7 @@ def run(case, fmt, lab_wmf, arm_wmf):
     submit("create_block", dict(name="M3_VECTOR", targets=targets(items[:1]), base_point=point(-60, -30)))
     subset = create([
         dict(type="Arc", center=point(-35, 0), radius=unit*10, start_angle=0, end_angle=90),
-        dict(type="Text", text_style="Standard", position=point(-40, 20), text="材料表 M3", height=unit*4),
+        dict(type="Text", text_style=style, position=point(-40, 20), text="材料表 M3", height=unit*4),
         dict(type="BlockReference", name="M3_VECTOR", position=point(10, 0)),
         dict(type="Leader", arrow=True,
              vertices=[point(20, -10), point(30, 0), point(50, 0)])])
@@ -171,6 +178,7 @@ def run(case, fmt, lab_wmf, arm_wmf):
             records = inventory(output.read_bytes())
             case.log("wmf_records", records)
             require(records["vectors"], "No vector records")
+            require([item["value"] for item in records["strings"]] == ["材料表 M3"], "WMF text loss")
             continue
         fields = dict(destination=str(output), scope=scope, targets=targets(chosen))
         if arm_wmf:
@@ -212,6 +220,7 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--lab-wmf", action="store_true")
     modes.add_argument("--arm-wmf", action="store_true")
+    parser.add_argument("--cn-style", action="store_true")
     args = parser.parse_args()
     require(re.fullmatch("[a-zA-Z0-9_-]{1,64}", args.run), "Invalid run")
     log = ROOT / "reports/runs" / f"vector-{args.run}-{uuid4().hex}.jsonl"
@@ -220,7 +229,7 @@ if __name__ == "__main__":
         test = DimensionCase(args, stream)
         with test.cad:
             try:
-                run(test, args.format, args.lab_wmf, args.arm_wmf)
+                run(test, args.format, args.lab_wmf, args.arm_wmf, args.cn_style)
             except Exception as exc:
                 test.log("stop", getattr(exc, "response", str(exc)))
                 raise

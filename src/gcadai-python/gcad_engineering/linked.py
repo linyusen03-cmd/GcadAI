@@ -121,7 +121,7 @@ def partition(a, b, *, holes_a, holes_b, layers, unit, area_unit, tolerance, are
             center = shape.representative_point()
             value = part["area"] * scale
             label = dict(type="Text", text=f"{value:.{decimals}f} {area_unit}",
-                         height=text_height, position=[center.x, center.y, z], **style)
+                         alignment="MiddleCenter", height=text_height, position=[center.x, center.y, z], **style)
             pieces.append(dict(zone=name, area=value, holes=part["hole_count"], entities=[*part["entities"], label]))
     total = x.union(y).area * scale
     if abs(sum(r["area"] for r in pieces) - total) > area_tolerance:

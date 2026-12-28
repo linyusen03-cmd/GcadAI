@@ -17,7 +17,8 @@ WRITE_METHODS = ("create_entities_batch", "update_entities_batch", "create_layer
                  "erase_entities", "save", "save_as", *TABLE_WRITES,
                  "create_block", "copy_block", "switch_blocks", "reassociate_dimension", "rename_block", "export_selection",
                  "update_viewport",
-                 "export_dxf", "export_wmf")
+                 "export_dxf", "export_wmf",
+                 "plot_pdf")
 _RESERVED = {
     "pid", "document_id", "space", "if_revision", "expected_insunits", "target", "coordinates",
     "session_id", "activation_id", "dry_run", "plan_id", "reuse_plan", "validationId", "output",
@@ -68,7 +69,7 @@ class Operations:
             raise ValueError("图纸单位未知、不支持或已改变，禁止自动换算。")
 
     def _fields(self, method, args, *, write):
-        if self._target["space"] != "model" and write and method not in (*TABLE_WRITES, "update_viewport"):
+        if self._target["space"] != "model" and write and method not in (*TABLE_WRITES, "update_viewport", "plot_pdf"):
             raise ValueError("布局仅支持明确绑定到当前纸空间的表格或视口写入。")
         if method not in (WRITE_METHODS if write else READ_METHODS) or method not in self._methods:
             raise ValueError("方法与操作类型不符，或宿主未声明支持该方法。")

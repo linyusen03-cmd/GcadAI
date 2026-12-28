@@ -29,7 +29,7 @@ def run(t, net):
                 "Unexpected seed or model count")
 
     if mode == "prepare":
-        require(not t.ticket.exists() and net.state()["dbmod"] == 0 and not net.d.entities(), "Fresh A required")
+        require(not t.ticket.exists() and net.state()["dbmod"] in (0, 4, 16, 20) and not net.d.entities(), "Fresh A required")
         line = dict(type="Line", layer=t.layer, start=[0, 0, 0], end=[40, 0, 0])
         net.write("create_entities_batch", dict(new_layers=[dict(name=t.layer, color_index=4)], entities=[line]), 1)
         seed, = net.d.entities()

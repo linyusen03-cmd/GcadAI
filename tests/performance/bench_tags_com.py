@@ -5,7 +5,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bench_common import clock, fingerprint, require
-from bench_com import single_host
+from bench_com import single_host, raw_items, get_raw
 from bench_tags import expected, trial, N
 
 
@@ -37,13 +37,15 @@ def run(t):
         model = state()
         start = clock()
         result = {}
-        for obj in model:
-            h = str(obj.Handle).upper()
+        for obj in raw_items(model):
+            h = get_raw(obj, "Handle").upper()
             if h == baseline["seed"]["handle"]:
                 continue
-            require(h not in result and obj.ObjectName == "AcDbBlockReference", "Unexpected model entry")
-            attrs = tuple(sorted((a.TagString, a.TextString, tuple(a.InsertionPoint)) for a in obj.GetAttributes()))
-            result[h] = (obj.Name, obj.Layer, tuple(obj.InsertionPoint), attrs)
+            require(h not in result and get_raw(obj, "ObjectName") == "AcDbBlockReference", "Unexpected model entry")
+            attrs = tuple(sorted((get_raw(a, "TagString", "att"), get_raw(a, "TextString", "att"),
+                                  tuple(get_raw(a, "InsertionPoint", "att"))) for a in
+                                 obj.Invoke(obj.GetIDsOfNames("GetAttributes"), 0, 1, True)))
+            result[h] = (get_raw(obj, "Name"), get_raw(obj, "Layer"), tuple(get_raw(obj, "InsertionPoint")), attrs)
         elapsed = clock() - start
         fp = fingerprint(result, target, handles=True)
         require(fp == baseline["full"], "Changed handles, block names, positions or attributes")

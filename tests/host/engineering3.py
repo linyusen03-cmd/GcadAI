@@ -243,7 +243,8 @@ def clamps(s):
     items = {}
     for name, x, w, t in (("K1", 0, 40, 4), ("K2", 175, 60, 6)):
         items[name+"section"] = rect(x, -50, w, t)
-        items[name+"arc"] = dict(type="Arc", layer="0", center=[x+90, -70, 0], radius=30+t, start_angle=0, end_angle=180)
+        items[name+"arc"] = dict(type="Arc", layer="0", center=[x+(90 if name == "K1" else 110), -70, 0],
+                                 radius=30+t, start_angle=0, end_angle=180)
         items[name+"dim"] = dimension(x, -50, w)
     rows = s.create(items)
     columns = dict(id=0, width=1, thickness=2, quantity=3, length=4, mass=5, subtotal=6)
@@ -274,7 +275,7 @@ def clamps(s):
     s.log("P02.errors", {k: float(values[1, i]) - float(expected[i]) for k, i in columns.items() if i}
           | dict(measurement=dim["measurement"]-50))
     if s.visual:
-        s.image([-8, -147, 320, -25])
+        s.image([-8, -147, 335, -25])
     else:
         s.undo()
         require(s.read(handle) == table, "P02 restore failed")
@@ -291,9 +292,13 @@ def parcels(s):
     check(report["pieces"], [dict(zone="only_a", holes=1, area=334), dict(zone="only_b", holes=0, area=350),
                              dict(zone="both", holes=0, area=50)])
     items = {f"{p['zone']}.{i}": e for p in report["pieces"] for i, e in enumerate(p["entities"])}
-    out = s.create(items, new_layers=[dict(name=name, color_index=i) for i, name in enumerate(layers.values(), 1)])
+    out = s.create(items, new_layers=[dict(name=name, color_index=i)
+                                     for name, i in zip(layers.values(), [1, 5, 7], strict=True)])
     for name, spec in items.items():
-        check(out[name], spec, name)
+        expected = dict(spec)
+        if expected.get("alignment") == "MiddleCenter":
+            expected["alignment_point"] = expected.pop("position")
+        check(out[name], expected, name)
     nets = {}
     for piece in report["pieces"]:
         zone = piece["zone"]

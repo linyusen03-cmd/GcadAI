@@ -22,7 +22,8 @@ internal static class Program
     };
     private static readonly string[] Gated = { "erase_entities", "update_shared_definition", "save", "save_as", "trim_table",
         "reassociate_dimension", "rename_block", "export_selection",
-        "export_dxf", "export_wmf"};
+        "export_dxf", "export_wmf",
+        "plot_pdf"};
 
     private static readonly Dictionary<string, string> Options = new(StringComparer.Ordinal);
     private static readonly string Plans = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plans");
@@ -141,7 +142,7 @@ internal static class Program
         result.TryGetValue("receipt", out var token);
         result.Remove("receipt");
         if (!Equals(result["ok"], true)) return result;
-        bool saving = request.TryGetValue("method", out var method) && method is "save" or "save_as" or "export_selection" or "export_dxf" or "export_wmf";
+        bool saving = request.TryGetValue("method", out var method) && method is "save" or "save_as" or "export_selection" or "export_dxf" or "export_wmf" or "plot_pdf";
         Check(Equals(result["committed"], true) && Equals(result["saved"], saving) &&
               result["data"] is Obj data && Equals(data["verified"], true), "Unverified result. Check the original ID.",
               "UNVERIFIED_COMMIT");
@@ -219,7 +220,7 @@ internal static class Program
             bool writable = model ? Equals(active["writeEnabled"], true) :
                 active.TryGetValue("tableWriteEnabled", out var table) && Equals(table, true)
                 && (action is "apply" or "undo" || (action == "validate" &&
-                    Option("method") is "create_table" or "update_table" or "copy_table" or "trim_table" or "update_viewport"));
+                    Option("method") is "create_table" or "update_table" or "copy_table" or "trim_table" or "update_viewport" or "plot_pdf"));
             Check(Equals(cap["controlledWrite"], true) && Equals(cap["sandboxOnly"], false) &&
                   Equals(cap["inspectionOnly"], false) && Equals(cap["autoSave"], false) &&
                   writable && Equals(active["isReadOnly"], false) && Equals(status["blocked"], false) &&

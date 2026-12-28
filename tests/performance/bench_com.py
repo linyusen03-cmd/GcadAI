@@ -26,6 +26,30 @@ def single_host(pid):
             "The selected Lab must be the only GstarCAD in this user session")
 
 
+def raw_items(collection):
+    """Request a new cursor each time. A cursor cached by pywin32 is exhausted after the first pass."""
+    import pythoncom
+    source = getattr(collection, "_oleobj_", collection)
+    enum = source.InvokeTypes(pythoncom.DISPID_NEWENUM, 0, 2, (pythoncom.VT_UNKNOWN, 0), ())
+    iterator = enum.QueryInterface(pythoncom.IID_IEnumVARIANT)
+    iterator.Reset()
+    while True:
+        batch = iterator.Next(128)
+        if not batch:
+            break
+        yield from batch
+
+
+_ids = {}
+
+
+def get_raw(dispatch, name, group="entity"):
+    key = (group, name)
+    if key not in _ids:
+        _ids[key] = dispatch.GetIDsOfNames(name)
+    return dispatch.Invoke(_ids[key], 0, 2, True)
+
+
 def run(t):
     args = t.args
     baseline = t.load()
@@ -88,20 +112,22 @@ def run(t):
     def inspect(collection):
         rows = {}
         reads = 0
-        for item in collection:
-            name, h, current_layer = item.ObjectName, str(item.Handle).upper(), item.Layer
+        for item in raw_items(collection):
+            name, h, current_layer = get_raw(item, "ObjectName"), str(get_raw(item, "Handle")).upper(), get_raw(item, "Layer")
             reads += 3
             require(h not in rows, "Repeated handle")
             if name == "AcDbLine":
-                value = ("Line", current_layer, tuple(item.StartPoint), tuple(item.EndPoint))
+                value = ("Line", current_layer, tuple(get_raw(item, "StartPoint")), tuple(get_raw(item, "EndPoint")))
                 reads += 2
             elif writing and name == "AcDbText":
-                value = ("Text", current_layer, tuple(item.InsertionPoint), item.Height, item.TextString, item.StyleName)
+                value = ("Text", current_layer, tuple(get_raw(item, "InsertionPoint")), get_raw(item, "Height"),
+                         get_raw(item, "TextString"), get_raw(item, "StyleName"))
                 reads += 4
             else:
                 raise RuntimeError("Unexpected entity in controlled fixture")
             if writing:
-                value = (*value, int(item.Color), item.Linetype.lower(), item.LinetypeScale, int(item.Lineweight))
+                value = (*value, int(get_raw(item, "Color")), get_raw(item, "Linetype").lower(),
+                         get_raw(item, "LinetypeScale"), int(get_raw(item, "Lineweight")))
                 reads += 4
             rows[h] = value
         return rows, reads

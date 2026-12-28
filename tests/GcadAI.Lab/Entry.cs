@@ -482,6 +482,10 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 Check(target == "A" && opened.Count == 1 && active != null &&
                     ReferenceEquals(active, opened.GetValueOrDefault("A")), "PROBE_A_ONLY");
                 return VectorAudit(active!);
+            case "wmffont":
+                Check(target == "A" && opened.Count == 1 && active != null &&
+                    ReferenceEquals(active, opened.GetValueOrDefault("A")), "WMF_A_ONLY");
+                return WmfFont(active!);
             case "wmfarm" or "wmfrestore":
                 Check(target == "A" && opened.Count == 1 && active != null &&
                     ReferenceEquals(active, opened.GetValueOrDefault("A")) && !dimInside && queuedDim == null &&

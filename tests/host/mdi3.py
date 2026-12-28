@@ -11,9 +11,6 @@ import time
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src/gcadai-python"))
-from gcadai import Client, GcadError
-from gcadai.documents import comparing_document, select_document
 
 
 def require(ok, message):
@@ -25,7 +22,15 @@ def exercise(args, stream):
     base = ROOT / "sandbox/m2" / args.run
     require(base.resolve(strict=True) == base, "Unexpected run directory")
     ready = json.loads((base / "lab/ready.json").read_text(encoding="utf-8"))
-    require(ready["pid"] == args.pid, "Lab PID mismatch")
+    start = json.loads((base / "start.json").read_text("utf8"))
+    require(ready["pid"] == args.pid == start["pid"] and start["controlled"] and
+            str(ready["startTicks"]) == start["start"], "Lab PID mismatch")
+    executable, = (base / "clients").glob("*/gcadai.exe")
+    sdk = executable.parent / "src/gcadai-python"
+    require(sdk.resolve(strict=True) == sdk and sys.flags.no_site, "Unexpected client")
+    sys.path.insert(0, str(sdk))
+    from gcadai import Client, GcadError
+    from gcadai.documents import comparing_document, select_document
     paths = {k: base / k / "同名测试.dwg" for k in "ABC"}
     a, b, c = paths.values()
 
@@ -113,7 +118,7 @@ def exercise(args, stream):
     with Recorded.connect(pid=args.pid, session_id=args.session, timeout=40) as cad:
         cap = cad.call("capabilities")
         log("capabilities", cap)
-        require(cap["controlledWrite"] and "document" in cap["actions"] and not cap["inspectionOnly"]
+        require(cap["controlledWrite"] and cap["clientDirectory"] == str(executable.parent) and "document" in cap["actions"] and not cap["inspectionOnly"]
                 and not cap["sandboxOnly"] and not cap["autoSave"] and not cap["testPaths"], "Wrong endpoint")
         first, _ = inspect("A", "A")
         lab("open", "C")

@@ -19,7 +19,7 @@ def main():
                                          "dimprobestart", "dimprobeend", "dimprobeunbind", "dimprobestatus",
                                          "dimprobeaudit", "dimproberepaired",
                                          "wmfselection", "wmfmodel", "wmfstatus",
-                                         "wmfarm", "wmfrestore",
+                                         "wmfarm", "wmfrestore", "wmffont",
                                          "fixtureviewports", "auditviewports",
                                          "fixturestandards", "fixturelayout", "fixturebounds", "auditstandards", "auditlayout",
                                          "openreadonly", "inspectselection", "pickfirst", "clearfirst", "abort",

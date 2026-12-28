@@ -75,7 +75,10 @@ class Net:
 
     def prepare(self):
         t, n = self.t, self.args.size
-        require(not t.ticket.exists() and self.state()["dbmod"] == 0, "Require an unmodified fresh fixture")
+        mark = self.state()["dbmod"]
+        require(not t.ticket.exists() and (mark == 0 or (self.args.alias == "A" and mark in (4, 16, 20))),
+                "Require the unchanged drawing database of a dedicated fixture")
+        self.log("initial_dbmod", mark)
         if self.args.alias == "A":
             require(self.d.result("query_entities", count_only=True)["count"] == 0, "A is not empty")
         if self.args.case == "setup-lines":

@@ -407,7 +407,7 @@ internal sealed partial class CadDispatcher
                 throw new Rejection("WRONG_THREAD", "Idle 与 NETLOAD 不在同一线程。");
             string? command = job.Request.Action switch
             {
-                "apply" when !job.Request.FileOperation || job.Request.Method == "export_wmf" => ApplyCommand,
+                "apply" when !job.Request.FileOperation || job.Request.Method is "export_wmf" or "plot_pdf" => ApplyCommand,
                 "undo" => UndoCommand,
                 "prompt" => InputCommand,
                 "preview" => PreviewCommand,
