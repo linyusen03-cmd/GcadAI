@@ -148,6 +148,7 @@ internal static class PlotPreview
             try
             {
                 device.OnSize(new System.Drawing.Size(width, height));
+                view.ViewportExtents = new Extents2d(0, 0, width, height);
                 view.SetView(center + Vector3d.ZAxis * 1000, center, Vector3d.YAxis, width * scale, height * scale);
                 Rejection.Require(view.Add(space, model), "NO_PREVIEW", "无法绑定原生模型。");
                 view.Invalidate();
