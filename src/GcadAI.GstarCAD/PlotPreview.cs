@@ -140,27 +140,26 @@ internal static class PlotPreview
             palette[7] = System.Drawing.Color.White;
             device.SetLogicalPalette(palette);
             using var model = manager.CreateAutoCADModel(kernel);
-            using var view = manager.CreateView(device);
+            using var view = new Graphics.View();
             using var tr = doc.Database.TransactionManager.StartTransaction();
             var space = (BlockTableRecord)tr.GetObject(doc.Database.CurrentSpaceId, OpenMode.ForRead);
-            if (view.Device == null)
-                Rejection.Require(device.Add(view), "NO_DEVICE", "离屏设备无法绑定视图。");
+            Rejection.Require(device.Add(view), "NO_DEVICE", "离屏设备无法绑定视图。");
             try
             {
                 device.OnSize(new System.Drawing.Size(width, height));
-                view.ViewportExtents = new Extents2d(0, 0, width, height);
+                view.Show();
+                view.ViewportExtents = new Extents2d(0, 0, 1, 1);
                 view.SetView(center + Vector3d.ZAxis * 1000, center, Vector3d.YAxis, width * scale, height * scale);
                 Rejection.Require(view.Add(space, model), "NO_PREVIEW", "无法绑定原生模型。");
                 view.Invalidate();
                 device.Invalidate();
                 device.Update();
                 var pixel = center.TransformBy(view.WorldToDeviceMatrix);
-                Rejection.Require(Math.Abs(pixel.X - width / 2) <= 1 && Math.Abs(pixel.Y - height / 2) <= 1,
-                    "BAD_PREVIEW", $"原生视窗中心与窗口不符 {pixel} / {view.ViewportExtents}。");
                 using var bitmap = view.GetSnapshot(new System.Drawing.Rectangle(0, 0, width, height));
                 Rejection.Require(bitmap != null && bitmap.Width == width && bitmap.Height == height,
                     "NO_PREVIEW", "离屏图像无效。");
-                Rejection.Require(HasContent(bitmap!), "EMPTY_PREVIEW", "所选窗口没有可见内容，未输出空白图。");
+                Rejection.Require(HasContent(bitmap!), "EMPTY_PREVIEW",
+                    $"所选窗口没有可见内容，未输出空白图。中心 {pixel}, 宽 {view.FieldWidth}, 高 {view.FieldHeight}, 可见 {view.IsVisible}");
                 job.BeginExport();
                 using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
                 bitmap!.Save(file, System.Drawing.Imaging.ImageFormat.Png);

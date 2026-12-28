@@ -28,7 +28,7 @@ namespace GcadAI.Operations
         private readonly ObjectId blockTableId;
         private readonly string filename;
         public readonly Dictionary<string, LayerTableRecord> LayerCache = new Dictionary<string, LayerTableRecord>(StringComparer.OrdinalIgnoreCase);
-#if GCADAI_LAB_IO
+#if GCADAI_LAB_IO || GCADAI_CONTROLLED
         // Read-only model inspection in a standalone database. Never borrow the
         // active document's owner, symbol tables, cache or transaction.
         internal DrawingContext(Database side, Transaction tx)

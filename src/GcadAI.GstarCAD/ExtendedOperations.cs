@@ -75,6 +75,9 @@ internal sealed partial class CadDispatcher
         {
             "create_group" or "update_group" => GroupEngine.Prepare(doc, tx, request.Method, request.Args!.Value),
             "update_shared_definition" => SharedBlockBatch.Prepare(doc, tx, request.Args!.Value),
+#if GCADAI_CONTROLLED
+            "erase_entities" => new RemovalBatch(doc, tx, request.Args!.Value),
+#endif
 #if GCADAI_ERASE_TEST
             "erase_markers" => EraseBatch.Prepare(doc, tx, request.Args!.Value),
 #endif
