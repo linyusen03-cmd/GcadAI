@@ -12,7 +12,7 @@ from gcadai import make_request
 from gcadai.operations import Operations
 
 
-def exercise(test):
+def exercise(test, *, erase=False):
     t, _ = test.expect("A", empty=True)
     path = test.path("A")
     cad = test.cad
@@ -25,8 +25,12 @@ def exercise(test):
     handles = []
     before = []
     mismatches = []
-    for stage, (action, origin) in enumerate([("externaladd", "manual"), ("externaledit", "manual"),
-                                              ("externalundo", "undo"), ("externalredo", "redo")], 1):
+    stages = [("externaladd", "manual"), ("externaledit", "manual"),
+              ("externalundo", "undo"), ("externalredo", "redo")]
+    if erase:
+        require((test.base / "lab/erase.local").is_file(), "Separate deletion grant required")
+        stages.extend([("externalerase", "manual"), ("externalrestore", "undo"), ("externalreerase", "redo")])
+    for stage, (action, origin) in enumerate(stages, 1):
         prior = cad.current(path)["active"]
         require(prior["target"] == t and prior["cmdActive"] == 0 and prior["writeEnabled"], "Changed target")
         response = test.lab(action, "A")
@@ -48,6 +52,21 @@ def exercise(test):
         ops = Operations(cad, path)
         rows = ops.read("query_entities")["result"]["entities"]
         test.log("full", {"state": now, "rows": rows})
+        if stage >= 5:
+            require(observed["handles"] == handles and rows == (before[1] if stage == 6 else before[1][:1]),
+                    "External removal, undo or redo did not preserve handles and data")
+            delta = cad.call("changes", target=t, since=cursor)
+            test.log("delta", delta)
+            cursor = delta["sequence"]
+            expected = "added" if stage == 6 else "deleted"
+            events = delta["changes"]
+            print(action, now["revision"], cursor, events, flush=True)
+            if not (not delta["requiresReread"] and len(events) == 1 and events[0]["source"] == origin
+                    and not events[0]["requestId"] and len(events[0]["objects"]) == 1
+                    and events[0]["objects"][0]["handle"] == handles[1]
+                    and events[0]["objects"][0]["kind"] == expected):
+                mismatches.append((action, delta["reason"]))
+            continue
         require([r["handle"] for r in rows] == handles == observed["handles"], "Replaced entity")
         line, text = rows
         y = 180 if stage in (2, 4) else 100
@@ -82,6 +101,16 @@ def exercise(test):
         if stage == 2:
             test.reject(stale, {"STALE_PLAN", "STALE_READ"})
             require(ops.read("query_entities")["result"]["entities"] == rows, "Stale plan changed drawing")
+    if erase:
+        test.command("open", "B", "B")
+        test.expect("B")
+        test.command("activate", "A", "A")
+        active = cad.rebind_current(path)["active"]
+        require(active["target"]["documentId"] == t["documentId"] and
+                active["target"]["activationId"] != t["activationId"], "Reactivation not detected")
+        test.reject(make_request("changes", target=t, since=cursor), {"STALE_ACTIVATION", "WRONG_DOCUMENT"})
+        require(Operations(cad, path).read("query_entities")["result"]["entities"] == before[1][:1], "Switch drift")
+        test.log("reactivated", active)
     test.log("completed", {"mismatches": mismatches, "handles": handles})
     require(not mismatches, f"Review change source and re-read reasons: {mismatches}")
     test.log("pass", "external")

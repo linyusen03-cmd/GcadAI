@@ -28,10 +28,10 @@ internal sealed class EraseBatch : IPreparedWrite
         expected = selected.ToDictionary(pair => pair.Key, pair => pair.Value.Str("etag"));
     }
 
-    internal static EraseBatch Prepare(Document doc, Transaction tx, JsonElement args)
+    internal static IPreparedWrite Prepare(Document doc, Transaction tx, JsonElement args)
     {
         var p = Json.Import(args);
-        p.Only("document_id", "space", "expected_insunits", "if_revision", "targets", "confirm_count", "mode");
+        p.Only("document_id", "space", "expected_insunits", "if_revision", "targets", "confirm_count", "mode", "abort_after_first");
         if (p.Str("space") != "Model" || p.Str("mode") != "erase_markers" ||
             p.Get("if_revision") is not long revision || revision < 0)
             throw Fault.Invalid("Require model space, erase_markers and a nonnegative source revision.");
@@ -57,6 +57,14 @@ internal sealed class EraseBatch : IPreparedWrite
         }
 
         long[] handles = selected.Keys.ToArray();
+        if (p.Bool("abort_after_first"))
+        {
+            if (handles.Length != 2 || baseline.Rows.Count != 3 || selected.Values.Any(x => x.Num("radius") != 25))
+                throw Fault.Invalid("Fault injection requires the two known circles in the sole test model.");
+            p.Remove("abort_after_first");
+            p["mode"] = "erase_entities";
+            return new RemovalBatch(doc, tx, Json.Export(p));
+        }
         var survivors = baseline.Rows.Where(pair => !selected.ContainsKey(pair.Key)).Select(pair => pair.Value);
         var evidence = new Proof(path, c.DocId, handles, baseline.LayerTag, baseline.Rows.Count,
             Digest(baseline.Rows.Values), Digest(survivors));

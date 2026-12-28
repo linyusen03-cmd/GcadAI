@@ -1,4 +1,4 @@
-#if GCADAI_CONTROLLED
+#if GCADAI_CONTROLLED || GCADAI_ERASE_TEST
 using System.Text.Json;
 using Gssoft.Gscad.ApplicationServices;
 using Gssoft.Gscad.DatabaseServices;
@@ -131,6 +131,12 @@ internal sealed class RemovalBatch : IPreparedWrite
             var writable = (Entity)original.Tx.GetObject(entity.ObjectId, OpenMode.ForWrite);
             writable.Erase(true);
             if (!writable.IsErased) throw new Fault("VERIFY_FAILED", "Target still present.");
+#if GCADAI_ERASE_TEST
+            // Compiled only into the process-bound test binary. Reached only after
+            // matching the complete fixed A fixture, never in a controlled build.
+            if (targets.Count == 2 && h == targets.First().Key)
+                throw new Fault("TEST_ABORT_AFTER_ERASE", $"Injected after erasing {h:X}, before the second target.");
+#endif
         }
         foreach (var part in parts) part.Apply();
         applied = true;

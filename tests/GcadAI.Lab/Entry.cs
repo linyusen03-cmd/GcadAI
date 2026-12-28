@@ -483,7 +483,8 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 active!.CloseAndDiscard();
                 return new { target, path = pathToActOn, digest, closed = true };
             }
-            case "externaladd" or "externaledit" or "externalundo" or "externalredo" or "externalstatus":
+            case "externaladd" or "externaledit" or "externalundo" or "externalredo" or "externalstatus"
+                or "externalerase" or "externalrestore" or "externalreerase":
                 Check(target == "A" && opened.Count == 1 && active != null &&
                       ReferenceEquals(active, opened.GetValueOrDefault("A")), "EXTERNAL_A_ONLY");
                 return External(active!, action);

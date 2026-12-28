@@ -252,6 +252,27 @@ def erase(t):
     ops = t.ops()
     before = read()
     require(before == created_rows, "New fixture changed before erase preflight")
+    if t.args.abort_after_first:
+        cursor = t.cad.call("subscribe", target=t.target)["sequence"]
+        pinned = [{"handle": key, "etag": row["etag"]} for key, row in before.items() if row["type"] == "Circle"]
+        require(len(pinned) == 2, "Require two test circles")
+        aborted = ops.validate("erase_markers", dict(mode="erase_markers", targets=pinned, confirm_count=2,
+                                                      abort_after_first=True))
+        t.log("injection_preview", aborted)
+        require(aborted["preview"]["targets"] == list(before.values())[:2] and read() == before,
+                "Incorrect failure-injection plan")
+        t.state(True)
+        rid = uuid4().hex
+        t.log("injection_request", {"requestId": rid})
+        rejected = ops.apply(aborted["validationId"], request_id=rid)
+        t.log("injected", rejected)
+        require(rejected["code"] == "TEST_ABORT_AFTER_ERASE" and rejected["committed"] is False
+                and not rejected["saved"] and read() == before, "Removal did not roll back")
+        changes = t.cad.call("changes", target=t.target, since=cursor)
+        t.log("rollback_changes", changes)
+        require(not changes["changes"] and t.state(True)["active"]["writeEnabled"],
+                "Phantom changes after rollback or host locked")
+        ops = t.ops()
     victim = next(iter(created_rows))
     remaining = {h: row for h, row in before.items() if h != victim}
     args = {"mode": "erase_markers", "confirm_count": 1, "targets": [{"handle": victim, "etag": before[victim]["etag"]}]}
@@ -312,6 +333,8 @@ def main():
     parser.add_argument("--pid", type=int, required=True)
     parser.add_argument("--session", required=True)
     parser.add_argument("case", choices=tuple(PROFILES))
+    parser.add_argument("--abort-after-first", action="store_true",
+                        help="Lab-only removal failure and independent rollback verification")
     args = parser.parse_args()
     require(re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", args.run) and re.fullmatch(r"[0-9a-f]{32}", args.session)
             and args.pid > 0, "Expected exact run, PID and session")

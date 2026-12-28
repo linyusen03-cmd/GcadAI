@@ -1,0 +1,294 @@
+"""V1.2 F/J/K/E/O. Disposable drawings only. Requires the explicit test grants."""
+import argparse
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+from uuid import uuid4
+
+ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
+TEMPLATE = "7B84A7298D7798465015FD8AEDC5214A056B885D93C7FA2F748FBDAA5706FF54"
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest().upper()
+
+
+def run(args, out):
+    if not re.fullmatch(r"p0c[a-z0-9_-]{1,32}", args.run):
+        raise ValueError("Only a new controlled acceptance instance")
+    base = ROOT / "sandbox/m2" / args.run
+    start = json.loads((base / "start.json").read_text(encoding="utf8"))
+    ready = json.loads((base / "lab/ready.json").read_text(encoding="utf8"))
+    if not (sys.flags.isolated and sys.flags.no_site and importlib.util.find_spec("win32com") is None
+            and base.resolve(strict=True) == base and start["controlled"] is True
+            and start["pid"] == ready["pid"] == args.pid and start["start"] == str(ready["startTicks"])
+            and Path(start["plugin"]) == base / "lab/GcadAI.Plugin.dll" and digest(Path(start["plugin"])) == start["sha"]
+            and start["version"].startswith("0.2.0-m2.6.") and digest(base / "A/同名测试.dwg") == TEMPLATE
+            and (base / "lab/export.local").read_text(encoding="ascii") == f"{args.pid}:{start['start']}:G"):
+        raise ValueError("Incorrect process, fixture, binary or isolated environment")
+    runtime, = (base / "clients").glob("*/gcadai.exe")
+    if runtime.resolve(strict=True) != runtime:
+        raise ValueError("Redirected client")
+    sys.path[:0] = [str(runtime.parent / "src/gcadai-python"), str(HERE), str(ROOT / "examples/python")]
+    from gcadai import Client, GcadError, make_request
+    from gcadai.operations import Operations
+    from mdi import require
+    from controlled import Controlled, ControlledBlocks
+    from parameters import Case as FrameCase, Frame, model
+    from privileged_cases import Trial, shared
+    from standards import standards
+
+    class Site(Controlled):
+        def __init__(self):
+            self.run, self.pid, self.session, self.out = args.run, args.pid, args.session, out
+            self.base = base
+            self.cad = Client.connect(pid=self.pid, session_id=self.session, timeout=60)
+            cap = self.cad.call("capabilities")
+            self.log("capabilities", cap)
+            require(cap["controlledWrite"] and not cap["testPaths"] and not cap["autoSave"] and
+                    not cap["inspectionOnly"] and not cap["sandboxOnly"] and
+                    set(cap["approvalMethods"]) == {"save", "save_as", "erase_entities", "update_shared_definition"}
+                    and not set(cap["approvalMethods"]).intersection(cap["methods"]) and
+                    Path(cap["clientDirectory"]) == runtime.parent, "Wrong edition")
+            docs = self.cad.call("documents")["documents"]
+            require(all(d["path"] in [self.path(k) for k in "ABCDEFG"] for d in docs), "Foreign drawing")
+            self.lab("status")
+
+    site = Site()
+    c, log = site.cad, site.log
+    alias = {"standards": "B", "shared": "E", "isolate": "E", "attributes": "E",
+             "erase": "A", "observe": "A", "reopen": "G"}.get(args.case, "D")
+    path = Path(site.path(alias))
+    require(path.resolve(strict=True) == path and path.stat().st_nlink == 1, "Redirected file")
+    first = c.current(str(path))
+    log("initial", first)
+    target = first["active"]["target"]
+    require(first["active"]["writeEnabled"] and first["active"]["unit"] == "mm" and
+            first["active"]["cmdActive"] == 0 and not first["active"]["isReadOnly"] and
+            first["pluginVersion"] == start["version"], "Unverified target")
+
+    def approval(method, plan):
+        require(plan["approvalRequired"] and plan["preview"]["dry_run"] and len(plan["previewDigest"]) == 64,
+                "No approval challenge")
+        return dict(decision="approve_once", method=method, expectedPath=str(path),
+                    validationId=plan["validationId"], previewDigest=plan["previewDigest"])
+
+    def negative(op, method, params, plan):
+        # Exercise the server with an independent transport, not just the SDK guard.
+        fields = op._fields(method, params, write=True)
+        grant = approval(method, plan)
+        request = make_request("apply", validationId=plan["validationId"], **fields)
+        site.reject(request, {"APPROVAL_REQUIRED"})
+        for bad in (dict(grant, expectedPath=site.path("C")), dict(grant, previewDigest="0" * 64)):
+            site.reject(make_request("apply", validationId=plan["validationId"], approval=bad, **fields),
+                        {"APPROVAL_MISMATCH"})
+
+    class FrameTrial(FrameCase):
+        def __init__(self):
+            self.cad, self.path, self.log, self.target = c, str(path), log, target
+
+    def write_file(name, value):
+        file = base / (name + "-" + uuid4().hex + ".json")
+        with file.open("x", encoding="utf8") as output:
+            json.dump(value, output, ensure_ascii=False)
+        return str(file)
+
+    def cli(action, *options, code="OK"):
+        result = subprocess.run([str(runtime), action, "--pid", str(args.pid), "--session", args.session,
+                                 "--path", str(path), *options], capture_output=True, timeout=75, encoding="utf8")
+        reply = json.loads(result.stdout)
+        log("native." + action, reply)
+        require(reply.get("code") == code and (result.returncode == 0) == (code == "OK"),
+                f"Unexpected client reply {reply.get('code')}: {reply.get('message')}. Stop; do not replay.")
+        return reply
+
+    def persist():
+        require(digest(path) == TEMPLATE and path.parent.name == "D", "Source is not fresh D")
+        original = FrameTrial().read(Operations(c, str(path)), Frame())
+        before = first["active"]["dbmod"]
+        require(before & 1, "No unsaved changes")
+        copy = args.case == "copy"
+        method = "save_as" if copy else "save"
+        destination = Path(site.path("G")) if copy else path
+        if copy:
+            require(not destination.exists() and not Path(str(destination) + ".sha256").exists(), "Existing target")
+            params = dict(confirm_all_changes=True, destination=str(destination))
+        else:
+            params = dict(confirm_all_changes=True, confirm_replace=True)
+        op = Operations(c, str(path))
+        if copy:
+            try:
+                op.validate(method, dict(params, destination=site.path("A")))
+            except GcadError as exc:
+                log("occupied", exc.response)
+                require(exc.response["code"] == "OUTPUT_EXISTS", "Expected non-overwrite refusal")
+            else:
+                raise RuntimeError("Occupied output accepted")
+        else:
+            require(Path(site.path("G")).is_file(), "Verify the copy first")
+        # The native client persists the exact serialized plan and never grants consent itself.
+        plan = cli("validate", "--method", method, "--input", write_file("args", params))["data"]
+        preview = plan["preview"]
+        require(preview["source"] == str(path) and preview["destination"] == str(destination)
+                and preview["source_sha256"] == TEMPLATE and preview["source_dbmod"] == before
+                and preview["affected_count"] == 4 and preview["groups"] == {"rack-01": original[0]["group_etag"]},
+                "Incorrect file preflight")
+        grant = approval(method, plan)
+        options = ["--plan", plan["validationId"]]
+        cli("apply", *options, code="APPROVAL_REQUIRED")
+        require(digest(path) == TEMPLATE and FrameTrial().read(Operations(c, str(path)), Frame()) == original,
+                "Unapproved change")
+        reply = cli("apply", *options, "--approval", write_file("approval", grant))
+        receipt = reply["data"]["receipt"]
+        require(reply["committed"] and reply["saved"] and reply["data"]["verified"] and receipt["disk_verified"]
+                and receipt["source_saved"] is not copy and receipt["sha256"] == digest(destination)
+                and receipt["model_digest"] == preview["model_digest"] and receipt["groups"] == preview["groups"],
+                "Missing verified disk copy")
+        if copy:
+            require(digest(path) == TEMPLATE and receipt["dbmod_after"] == before, "Source changed on copy")
+        else:
+            require(not (receipt["dbmod_after"] & 1) and digest(Path(receipt["backup"])) == TEMPLATE, "Backup mismatch")
+        with Path(str(destination) + ".sha256").open("x", encoding="ascii") as f:
+            f.write(receipt["sha256"])
+        native = site.lab("register" if copy else "registersave", "G" if copy else "D")
+        require(native["sha256"] == receipt["sha256"] and
+                FrameTrial().read(Operations(c, str(path)), Frame()) == original, "Independent readback failed")
+        history = c.request_status(reply["requestId"])["result"]
+        require(history["saved"] and history["data"]["receipt"] == receipt, "Lost saved status")
+        log("verified_disk", native)
+
+    class SharedTrial(Trial):
+        def __init__(self):
+            self.cad, self.log, self.path, self.target = c, log, path, target
+            self.source = ControlledBlocks(site)
+
+        def state(self, write=False):
+            return self.source.state(write)
+
+        def submit(self, ops, method, payload, count, review, check):
+            require(method == "update_shared_definition" and path.parent.name == "E", "Unapproved block scope")
+            original = self.state(True)["active"]
+            plan = ops.validate(method, payload)
+            log("shared_preview", plan)
+            review(plan["preview"])
+            require(plan["preview"]["affected_count"] == count, "Affected block count")
+            negative(ops, method, payload, plan)
+            require(self.state(True)["active"] == original, "Negative requests changed drawing")
+            rid = uuid4().hex
+            log("pending", dict(method=method, requestId=rid))
+            result = ops.apply(plan["validationId"], request_id=rid, approval=approval(method, plan),
+                               verify=lambda r: check(r["data"]["receipt"]))
+            log("shared_commit", result)
+            require(result["ok"] and result["data"]["verified"] and not result["saved"], "Shared commit failed")
+            return rid
+
+    def removal():
+        require(digest(path) == TEMPLATE and path.parent.name == "A", "Not disposable A")
+        layer = "M2_ERASE_TEST"
+
+        def read():
+            rows = model(Operations(c, str(path)))
+            status = site.lab("status")["model"]
+            log("rows", rows)
+            require(status["path"] == str(path) and len(rows) == status["count"] and
+                    [row["handle"] for row in rows] == [row["handle"] for row in status["entities"]],
+                    "Independent model differs")
+            return rows
+
+        require(not read(), "Expect empty A")
+        op = Operations(c, str(path))
+        entities = [dict(type="Circle", layer=layer, center=[x, 100, 0], radius=25) for x in (100, 300)]
+        entities.append(dict(type="Line", layer="0", start=[0, 0, 0], end=[400, 0, 0]))
+        create = op.validate("create_entities_batch", dict(entities=entities, new_layers=[dict(name=layer, color_index=3)]))
+        require(create["preview"]["affected_count"] == 3, "Unexpected marks")
+        setup = op.apply(create["validationId"])
+        log("setup", setup)
+        require(setup["ok"], "Creation failed")
+        initial = read()
+        for row, expected in zip(initial, entities, strict=True):
+            require(all(row[k] == v for k, v in expected.items()), "Unapproved mark")
+        pin = lambda row: dict(handle=row["handle"], etag=row["etag"])
+        method = "erase_entities"
+        payload = dict(mode=method, confirm_count=1, targets=[pin(initial[0])],
+                       updates=[dict(**pin(initial[1]), set={"color_index": 5})],
+                       entities=[dict(type="Polyline", layer=layer, closed=True, elevation=0,
+                                      vertices=[[260, 60], [340, 60], [340, 140], [260, 140]])])
+        op = Operations(c, str(path))
+        for invalid in (dict(payload, confirm_count=2), dict(payload, targets=[pin(initial[1])])):
+            try:
+                op.validate(method, invalid)
+            except GcadError as exc:
+                log("refused_plan", exc.response)
+                require(exc.response["committed"] is False, "Invalid change")
+            else:
+                raise RuntimeError("Accepted conflicting targets")
+        cursor = c.call("subscribe", target=target)["sequence"]
+        plan = op.validate(method, payload)
+        log("removal_preview", plan)
+        p = plan["preview"]
+        require(p["affected_count"] == 3 and p["confirm_count"] == 1 and p["targets"] == initial[:1]
+                and p["model_count_after"] == 3, "Unexpected deletion scope")
+        negative(op, method, payload, plan)
+        require(read() == initial, "Preflight or refused apply changed model")
+        ref = uuid4().hex
+        log("pending", dict(method=method, requestId=ref))
+        result = op.apply(plan["validationId"], request_id=ref, approval=approval(method, plan))
+        log("removed", result)
+        require(result["ok"] and result["data"]["verified"] and not result["saved"]
+                and result["data"]["receipt"]["handles"] == [initial[0]["handle"]], "Unexpected receipt")
+        after = read()
+        require(len(after) == 3 and after[0]["handle"] == initial[1]["handle"] and after[0]["color_index"] == 5
+                and after[1] == initial[2] and after[2]["type"] == "Polyline" and after[2]["closed"]
+                and after[2]["area"] == 6400, "Unexpected companion changes")
+        delta = c.call("changes", target=target, since=cursor)
+        log("removal_delta", delta)
+        require(not delta["requiresReread"] and len(delta["changes"]) == 1 and
+                {i["handle"]: i["kind"] for i in delta["changes"][0]["objects"]} ==
+                {initial[0]["handle"]: "deleted", initial[1]["handle"]: "modified",
+                 after[2]["handle"]: "added"}, "Removal change set")
+        result = c.call("undo", target=target, referenceId=ref)
+        log("restored", result)
+        require(result["verified"] and read() == initial, "One undo did not restore the model")
+
+    with c:
+        if args.case in ("create", "reopen"):
+            if alias == "D":
+                require(digest(path) == TEMPLATE, "Not a clean sandbox D")
+            FrameTrial().run("create" if alias == "D" else "reopened")
+        elif args.case in ("copy", "save"):
+            persist()
+        elif args.case == "standards":
+            standards(site)
+        elif args.case == "observe":
+            from observer import exercise
+            exercise(site, erase=True)
+        elif args.case == "erase":
+            removal()
+        elif args.case == "shared":
+            shared(SharedTrial())
+        elif args.case in ("isolate", "attributes"):
+            from block_cases import run_blocks
+            run_blocks(ControlledBlocks(site), args.case)
+        log("pass", args.case)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--run", required=True)
+    parser.add_argument("--pid", type=int, required=True)
+    parser.add_argument("--session", required=True)
+    parser.add_argument("case", choices=("create", "copy", "save", "reopen", "standards", "erase", "shared",
+                                         "isolate", "attributes", "observe"))
+    args = parser.parse_args()
+    if not re.fullmatch("p0c[a-z0-9_-]{1,32}", args.run):
+        parser.error("Unexpected trial name")
+    report = ROOT / "reports/runs" / f"first-{args.run}-{args.case}-{uuid4().hex}.jsonl"
+    print(report, flush=True)
+    with report.open("x", encoding="utf8") as stream:
+        run(args, stream)
+    print("PASS", args.case)

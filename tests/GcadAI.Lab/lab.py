@@ -17,7 +17,8 @@ def main():
                                          "reviewclose", "discardreviewed", "registersave",
                                          "fixturestandards", "fixturelayout", "fixturebounds", "auditstandards", "auditlayout",
                                          "openreadonly", "inspectselection", "pickfirst", "clearfirst", "abort",
-                                         "externaladd", "externaledit", "externalundo", "externalredo", "externalstatus"))
+                                         "externaladd", "externaledit", "externalundo", "externalredo", "externalstatus",
+                                         "externalerase", "externalrestore", "externalreerase"))
     parser.add_argument("alias", nargs="?")
     args = parser.parse_args()
     if os.name != "nt" or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", args.run):

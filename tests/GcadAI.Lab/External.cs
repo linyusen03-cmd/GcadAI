@@ -7,7 +7,7 @@ using App = Gssoft.Gscad.ApplicationServices.Core.Application;
 namespace GcadAI.Lab;
 
 // Acts as an independent editor for the change-listener test. No product references
-// or user command strings. The four steps are single-use and restricted to sole, new A.
+// or user command strings. Removal of the one synthetic M2-B label requires a separate grant.
 public sealed partial class Entry
 {
     private static Entry? executing;
@@ -19,6 +19,17 @@ public sealed partial class Entry
     private bool invoking;
     private string? expectedCommand;
     private long scheduled;
+    private bool eraseExercise;
+    private const string RemoveLabel = "GCADAILABREMOVELABEL";
+
+    private bool HasEraseGrant()
+    {
+        var file = Path.Combine(folder, "erase.local");
+        if (!File.Exists(file)) return false;
+        Plain(file);
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        return File.ReadAllText(file) == FormattableString.Invariant($"{process.Id}:{process.StartTime.ToUniversalTime().Ticks}:A");
+    }
     private const string Add = "GCADAILABADD", Edit = "GCADAILABEDIT", Undo = "GCADAILABUNDO", Redo = "GCADAILABREDO";
     private const CommandFlags SourceFlags = CommandFlags.Modal | CommandFlags.NoHistory | CommandFlags.NoBlockEditor;
 
@@ -41,6 +52,9 @@ public sealed partial class Entry
             "externaledit" => 2,
             "externalundo" => 3,
             "externalredo" => 4,
+            "externalerase" => 5,
+            "externalrestore" => 6,
+            "externalreerase" => 7,
             _ => throw new InvalidDataException("EXTERNAL_STEP")
         };
         Check(stage == externalStage + 1, "EXTERNAL_ORDER");
@@ -48,11 +62,12 @@ public sealed partial class Entry
         {
             Check(externalDoc == null && Sys("DBMOD") == 0, "FRESH_A_REQUIRED");
             externalDoc = doc;
+            eraseExercise = HasEraseGrant();
             doc.CommandWillStart += UnexpectedCommand;
         }
         ExternalGuard(doc, stage - 1);
         scheduled = Environment.TickCount64;
-        expectedCommand = stage switch { 1 => Add, 2 => Edit, 3 => Undo, _ => Redo };
+        expectedCommand = stage switch { 1 => Add, 2 => Edit, 3 or 6 => Undo, 5 => RemoveLabel, _ => Redo };
         executing = this;
         // Only these registered callbacks can run. In particular U/REDO are never
         // queued as raw commands that could outlive a change of document.
@@ -72,6 +87,9 @@ public sealed partial class Entry
 
     [CommandMethod(Edit, SourceFlags)]
     public static void LabEdit() => Invoke(Edit);
+
+    [CommandMethod(RemoveLabel, SourceFlags)]
+    public static void LabRemoveLabel() => Invoke(RemoveLabel);
 
     [CommandMethod(Undo, SourceFlags | CommandFlags.NoUndoMarker)]
     public static void LabUndo() => Invoke(Undo);
@@ -102,7 +120,8 @@ public sealed partial class Entry
         finally
         {
             lab.invoking = false;
-            if (lab.externalStage == 4 || lab.externalError != null) doc.CommandWillStart -= lab.UnexpectedCommand;
+            if (lab.externalStage == (lab.eraseExercise ? 7 : 4) || lab.externalError != null)
+                doc.CommandWillStart -= lab.UnexpectedCommand;
         }
     }
 
@@ -124,6 +143,8 @@ public sealed partial class Entry
               Sys("PICKFIRST") == 1 && Selection(doc, out _).Length == 0 && (Sys("UNDOCTL") & 11) == 1,
               "EXTERNAL_STATE");
         if (stage == 0) Check(Sys("DBMOD") == 0, "FRESH_A_REQUIRED");
+        if (stage > 4 || externalStage >= 4)
+            Check(eraseExercise && HasEraseGrant(), "ERASE_NOT_GRANTED");
         using var tx = db.TransactionManager.StartTransaction();
         CheckExternalModel(db, tx, stage);
         tx.Commit();
@@ -136,15 +157,19 @@ public sealed partial class Entry
               !layer.IsDependent && !layer.IsHidden, "LAYER_ZERO");
         var model = (BlockTableRecord)tx.GetObject(db.CurrentSpaceId, OpenMode.ForRead);
         var ids = model.Cast<ObjectId>().Where(id => !id.IsErased).Take(3).ToArray();
-        Check(ids.Length == (stage == 0 ? 0 : 2), "EXTERNAL_COUNT");
+        bool erased = stage is 5 or 7;
+        Check(ids.Length == (stage == 0 ? 0 : erased ? 1 : 2), "EXTERNAL_COUNT");
         if (stage == 0) return;
         var line = (Line)tx.GetObject(ids[0], OpenMode.ForRead);
-        var label = (DBText)tx.GetObject(ids[1], OpenMode.ForRead);
-        bool moved = stage is 2 or 4;
-        Check(externalHandles.SequenceEqual(ids.Select(id => id.Handle.ToString())) &&
-              line.LayerId == db.Clayer && label.LayerId == db.Clayer &&
+        bool moved = stage == 2 || stage >= 4;
+        Check(externalHandles.Take(ids.Length).SequenceEqual(ids.Select(id => id.Handle.ToString())) &&
+              line.LayerId == db.Clayer &&
               line.StartPoint == new Point3d(100, moved ? 180 : 100, 0) &&
-              line.EndPoint == new Point3d(900, moved ? 180 : 100, 0) &&
+              line.EndPoint == new Point3d(900, moved ? 180 : 100, 0), "EXTERNAL_LINE");
+        if (erased) return;
+        var label = (DBText)tx.GetObject(ids[1], OpenMode.ForRead);
+        Check(
+              label.LayerId == db.Clayer &&
               label.Height == 30 && label.Position == new Point3d(100, 220, 0) &&
               label.TextString == (moved ? "M2-B" : "M2-A"), "EXTERNAL_GEOMETRY");
     }
@@ -170,6 +195,14 @@ public sealed partial class Entry
             model.AppendEntity(text);
             tx.AddNewlyCreatedDBObject(text, true);
             externalHandles = [line.Handle.ToString(), text.Handle.ToString()];
+        }
+        else if (externalStage == 4)
+        {
+            Check(eraseExercise && HasEraseGrant(), "ERASE_NOT_GRANTED");
+            var id = model.Cast<ObjectId>().Single(x => !x.IsErased && x.Handle.ToString() == externalHandles[1]);
+            var label = (DBText)tx.GetObject(id, OpenMode.ForWrite);
+            Check(label.TextString == "M2-B" && label.OwnerId == model.ObjectId, "WRONG_LABEL");
+            label.Erase(true);
         }
         else
         {

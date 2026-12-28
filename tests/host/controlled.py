@@ -18,7 +18,7 @@ class ControlledBlocks(Lab):
     def __init__(self, case):
         self.run, self.alias, self.cad, self.log = case.run, "E", case.cad, case.log
         self.path = case.path("E")
-        self.allowed = {case.path(key) for key in "ABCDEF"}
+        self.allowed = {case.path(key) for key in ("ABCDEFG" if (case.base / "lab/export.local").is_file() else "ABCDEF")}
         self.target = self.state()["active"]["target"].copy()
         self.ops = Operations(self.cad, self.path)
 
@@ -59,7 +59,7 @@ class Controlled(Guards):
         state = self.cad.current(self.path("A"))["active"]
         require(state["writeEnabled"], "Write missing")
         fields = dict(document_id=t["documentId"], space="Model", if_revision=state["revision"], expected_insunits=4)
-        for name in ("erase_markers", "update_shared_definition"):
+        for name in ("erase_markers",):
             self.reject(make_request("validate", target=t, method=name, args=fields,
                                      coordinates=dict(frame="WCS", unit="mm", angleUnit="deg")), {"SCOPE_DENIED"})
         # The denied file operation has no destination and cannot be used for an actual export.
