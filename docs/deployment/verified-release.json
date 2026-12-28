@@ -1,7 +1,7 @@
 {
   "product": "GcadAI",
-  "version": "0.2.0-m2.4.1",
-  "date": "2026-12-26",
+  "version": "0.2.0-m2.6.0",
+  "date": "2026-12-28",
   "host": {
     "name": "GstarCAD 2026",
     "fileVersion": "26.2.0.1226",
@@ -9,41 +9,33 @@
   },
   "protocol": 2,
   "scope": "controlled",
-  "sourceCommit": "63241f5320087f7eea2e6c6e500c069a9e05883c",
+  "sourceCommit": "2694acb5f9ffe3525d7c010cbcea9791e355e9b0",
   "artifact": {
-    "path": "artifacts/delivery/M2.4.1/GcadAI.Plugin.dll",
-    "sha256": "F7C2E17A24CA868E01B9981EC25A36557E9D41CAF41947FA41C8D505920D453F",
-    "bytes": 701440
+    "path": "artifacts/delivery/M2.6.0/GcadAI.Plugin.dll",
+    "sha256": "39E2CFE0C30F77A2B33151A54301E88E835A197A2C0B57C60F4DA34B2CD4116C",
+    "bytes": 757760
   },
   "validation": {
-    "report": "reports/08-portable.md",
-    "evidence": "reports/runs/portable-10252-71c97dda22a74034bde8b2eb23847a8f.jsonl",
+    "report": "reports/09-first-release.md",
+    "evidence": "reports/runs/m26-acceptance-audit.json",
     "workflowTable": "docs/migration/m2-validation.csv",
     "p0": {
-      "samplePassed": 25,
-      "partial": [
-        "P01",
-        "O01"
-      ],
-      "deferred": [
-        "S08",
-        "E03",
-        "B03"
-      ]
+      "samplePassed": 30,
+      "partial": [],
+      "deferred": [],
+      "basis": "Cumulative GstarCAD 2026 synthetic scenarios. Current release exercised on the five remaining workflows and related regression cases."
     },
     "p1": 22,
-    "previousReport": "reports/07-controlled.md",
-    "readEvidence": "reports/runs/portable-20168-6363b1845be7453fa38d1768709c6faf.jsonl"
+    "previousReport": "reports/08-portable.md",
+    "standalone": "reports/runs/standalone-3792-704aed96cf4145b88fc0aa8ee58560aa.jsonl"
   },
   "autoLoad": false,
   "productionWrites": true,
   "controlledWrite": true,
   "autoSave": false,
   "disabled": [
-    "save",
     "export_copy",
-    "erase_markers",
-    "update_shared_definition"
+    "erase_markers"
   ],
   "readOnlyFallback": {
     "path": "artifacts/delivery/GcadAI-0.2.0-m2.3.6-readonly-win-x64-fa02541c0059.zip",
@@ -56,5 +48,18 @@
     "sha256": "9782D4EB36DB76FB8C2C2FDD45115018458D252940B6E40AE7B041553846AB79",
     "entries": 18
   },
-  "clientDirectory": "%LOCALAPPDATA%\\GcadAI\\portable\\1735aa17878447afb6593d8bb39abd89"
+  "clientDirectory": "%LOCALAPPDATA%\\GcadAI\\portable\\6d2f9cba295d4ac19483e419eadb20e1",
+  "approvalMethods": [
+    "erase_entities",
+    "save",
+    "save_as",
+    "update_shared_definition"
+  ],
+  "approvalDefaults": "deny",
+  "previousControlledDll": {
+    "path": "artifacts/delivery/M2.4.1/GcadAI.Plugin.dll",
+    "sha256": "F7C2E17A24CA868E01B9981EC25A36557E9D41CAF41947FA41C8D505920D453F",
+    "bytes": 701440
+  },
+  "cliSha256": "0611E408FF2322502D17293D265E56AEACD9642A91F8F17FD33EACE530700960"
 }

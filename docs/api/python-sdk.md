@@ -2,7 +2,7 @@
 
 M2 整合版 · `gcadai 0.2.0a1` · 协议 v2 · Windows CPython 3.11 及以上。基础客户端仅使用标准库，连接同一 Windows 登录会话已加载的插件。不会启动 CAD、切图或调用 COM。
 
-受控读写版请使用 `Operations(client, dwg)` 明确传入已核对的完整路径。`current` 可读取普通活动图的 `writeEnabled`，需要同时核对 `controlledWrite` 和实际读写状态。见[使用示例](../deployment/controlled.md)。
+受控读写版请使用 `Operations(client, dwg)` 明确传入已核对的完整路径。`current` 可读取普通活动图的 `writeEnabled`，需要同时核对 `controlledWrite` 和实际读写状态。普通调用见[方法示例](operations-python.md)。M2.6.0 需要逐项授权的操作见[专项说明](../deployment/approved-operations.md)。
 
 ## 接入当前图
 
@@ -61,14 +61,14 @@ except TransportError as exc:
 | `client.reconnect()` | 仅重新握手原端点，不清除任务绑定和未决编号 |
 | `client.call(action, **fields)` | 返回响应的 `data`，业务失败抛出 `GcadError` |
 | `client.send(request, verify=None)` | 返回完整响应。使用 `make_request` 构造 v2 请求，提交成功时可在确认回执前执行独立复核 |
-| `client.request_status(reference_id)`、`client.cancel(reference_id)` | 仅限获准测试会话。查询和取消均不会确认回执。运行中查询或取消使用同一会话的另一条连接 |
+| `client.request_status(reference_id)`、`client.cancel(reference_id)` | 仅限声明该能力的受控或隔离测试会话。查询和取消均不会确认回执。运行中查询或取消使用同一会话的另一条连接 |
 | `client.reconcile(reference_id, *, verify)` | 在原会话、原文档的当前激活中独立复核，再确认待收回执。成功返回原提交响应，不包含回执凭据 |
 
 原始 `status`、`documents` 和 `discover` 可观察当前状态，不改变任务绑定。文档标识在同一打开实例中保持不变。切出再切回将改变 `activationId`，关闭重开将改变 `documentId`。任务按会话、文档实例、激活序号、完整路径和空间固定目标。旧目标失效后，新任务需重新读取及预检。不得替换旧请求的目标继续提交。
 
 ## 权限、恢复与兼容
 
-默认 `inspectionOnly=true`，可使用 `capabilities`、`discover`、`documents` 和 `status`。如握手的 `actions` 另行列出 `read`、`changes` 或 `subscribe`，可对绑定目标使用相应只读操作。即使图纸本身可写，也不构成改图授权。写入只对明确获准的测试会话开放，目标必须在 `capabilities.data.testPaths` 内并位于模型空间。宿主会再次校验权限、激活序号和操作条件。
+只读版 `inspectionOnly=true`，可使用 `capabilities`、`discover`、`documents` 和 `status`。如握手的 `actions` 另行列出 `read`、`changes` 或 `subscribe`，可对绑定目标使用相应只读操作。即使图纸本身可写，也不构成改图授权。专项测试构建要求完整路径在 `testPaths` 内。普通受控版须核对 `controlledWrite=true` 和活动图 `writeEnabled=true`，写入仍限用户已指定的已命名模型空间。保存、另存、删除和改共享定义还要验证一次性授权。宿主会再次校验权限、激活序号和操作条件。
 
 - `send 文件名.json` 发送完整 v2 请求。所有图纸操作必须携带原始 `target`，包括正整数 `activationId`，范围为 1 至 9007199254740991。预检和提交必须保留相同目标。
 - [支架样例](../../examples/python/rack.py)仅用于已获准的 `sandbox/rack-demo.dwg` 毫米制模型空间。默认只预检。后续修改、回读、预览及撤销后核对要求原记录的编号、目标和激活序号全部匹配。不得把旧记录转给重新打开的副本。

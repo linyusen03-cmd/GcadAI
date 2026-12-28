@@ -1,5 +1,7 @@
 # M2.4 受限共享定义编辑后端
 
+> **2026-12-28 更新**　本页保留早期限定试验设计。M2.6.0 已在含未指定原生标注的二级嵌套定义上完成共享写入、独立回读及一次撤销。 [专项操作](../deployment/approved-operations.md) · [首版报告](../../reports/09-first-release.md)
+
 **写入默认关闭。** [SharedBlockBatch.cs](../../src/GcadAI.Operations/SharedBlockBatch.cs) 已接入主插件的受限路由。普通包只提供影响范围的读取。共享编辑会使直接和间接参照一起变化，只改选中实例时使用单独授权的 `isolate_block`。
 
 ## 入口与授权边界

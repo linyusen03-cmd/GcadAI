@@ -1,6 +1,8 @@
 # Python 批量查询与预检计划
 
-本页说明协议 v2 的 Python 方法适配。基础连接见[客户端说明](python-sdk.md)。**宿主是否开放某个方法，须同时核对当前会话的 `capabilities.actions`、`capabilities.methods` 和当前图权限。** 未声明方法的 M2.1 包只支持原有接口。下列示例展示调用方式，不能作为 2026 宿主验收记录。
+**M2.6.0**　普通方法与专项方法分列。调用 `save`、`save_as`、`erase_entities` 或 `update_shared_definition` 时，先核对预检，再根据用户明确同意传入 `op.apply(validation_id, approval=consent, request_id=ref, verify=verify)`。详见[作用范围与回执](../deployment/approved-operations.md)。
+
+本页说明协议 v2 的 Python 方法适配。基础连接见[客户端说明](python-sdk.md)。**宿主是否开放某个方法，须同时核对当前会话的 `capabilities.actions`、`capabilities.methods` 或 `capabilities.approvalMethods`，以及当前图权限。** 未声明方法的 M2.1 包只支持原有接口。下列示例展示调用方式，不能作为 2026 宿主验收记录。
 
 ## 以同一变化序号读取
 

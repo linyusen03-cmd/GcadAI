@@ -1,16 +1,16 @@
 # GcadAI · 浩辰 CAD 2026 本地接入插件
 
-**当前单 DLL 受控读写版 `0.2.0-m2.4.1`　｜　协议 v2　｜　Windows x64　｜　浩辰 CAD 2026 专业版 `26.2.0.1226`**
+**当前单 DLL 受控读写版 `0.2.0-m2.6.0`　｜　协议 v2　｜　Windows x64　｜　浩辰 CAD 2026 专业版 `26.2.0.1226`**
 
 在一个浩辰 CAD 进程里加载一次插件，随后可打开、切换、关闭和重开图纸。客户端按活动文档的完整路径、实例标识和图层确认目标。读图和绘图均经本机 .NET 接口，主通道不调用 CAD COM、pywin32、AutoLISP 或图面识别。
 
-**本版允许修改已打开的普通 DWG。** 按用户指令绑定当前图，预检通过后仅提交同一份计划，改动保留在 CAD 内存中。插件不保存、不另存、不删除图元、不修改共享块定义。自动加载仍关闭。普通使用不需要测试白名单或 Lab DLL。已有单图只读配置不自动扩大权限。
+**首版 30 项 P0 工作流样例累计通过。** 普通绘图仅改内存，插件不会自动保存。原位保存、另存新副本、删除图元、修改共享块定义默认关闭，须核对图纸和影响清单并逐次授权。保留原有只读限制。自动加载、全局接入规则和普通图纸的保存设置未改动。
 
-[只需复制 GcadAI.Plugin.dll](artifacts/delivery/M2.4.1/GcadAI.Plugin.dll) · [发布清单](docs/deployment/verified-release.json) · [构建清单](artifacts/m2-f7c2e17a24ca/manifest.json) · [单文件实测](reports/08-portable.md) · [前版读写实测](reports/07-controlled.md) · [跨图报告](reports/03-mdi.md) · [整合实测](reports/04-integration.md) · [52 项工作流](docs/migration/m2-validation.md)
+[只需复制 GcadAI.Plugin.dll](artifacts/delivery/M2.6.0/GcadAI.Plugin.dll) · [发布清单](docs/deployment/verified-release.json) · [构建清单](artifacts/m2-39e2cfe0c30f/manifest.json) · [本版实测](reports/09-first-release.md) · [专项授权指南](docs/deployment/approved-operations.md) · [前版读写实测](reports/07-controlled.md) · [跨图报告](reports/03-mdi.md) · [整合实测](reports/04-integration.md) · [52 项工作流](docs/migration/m2-validation.md)
 
 **大批量图块限制**　旧版的一次万块原生撤销导致试验进程退出。新版在落图前限制单批最多 1000 个块参照及 2000 个属性。超限整批拒绝，禁止直接重试。仅使用本页推荐的新版。[事件与处置](reports/06-block-undo.md)
 
-**原生出图限制**　当前宿主原生打印可能改变未修改图纸的数据库标记。预览仅允许已产生图元修改标记的已授权图纸，干净图在原生打印前拒绝。插件不会清除 DBMOD 或要求改变用户图纸来获取权限。
+**原生预览**　未改动模型用浩辰原生离屏设备输出 PNG，已有对象改动的模型沿用原生打印。两种路径均核对图纸、视图、布局、选择、图层和修改标记。限可写且已获准的模型空间，使用未旋转俯视图。离屏路径不会提交空白图像，也不会回退到可能改变修改标记的打印方式。
 
 [保留的 M2.3.6 只读包](artifacts/delivery/GcadAI-0.2.0-m2.3.6-readonly-win-x64-fa02541c0059.zip) 供只需检查图纸的场合使用。不要把两种构建加载进同一浩辰进程。
 
@@ -18,15 +18,16 @@
 
 | 使用场景 | 使用内容 | 权限与前提 |
 |---|---|---|
-| 换电脑或本机使用 | [GcadAI.Plugin.dll](artifacts/delivery/M2.4.1/GcadAI.Plugin.dll)，701440 字节 | 复制这个文件，放在浩辰允许加载的本地目录。无需原项目目录、Python 或开发工具即可执行基础读写 |
+| 换电脑或本机使用 | [GcadAI.Plugin.dll](artifacts/delivery/M2.6.0/GcadAI.Plugin.dll)，757760 字节，740 KiB | 复制这个文件，放在浩辰允许加载的本地目录。无需原项目目录、Python 或开发工具即可执行基础读写 |
+| 上一版回退 | [M2.4.1 单 DLL](artifacts/delivery/M2.4.1/GcadAI.Plugin.dll) | 退出本次服务后在新浩辰进程加载，恢复旧版内存读写能力，禁用保存、另存、删除及共享定义修改 |
 | 历史回退 | [M2.4.0 ZIP](artifacts/delivery/GcadAI-0.2.0-m2.4.0-controlled-win-x64-b27f1453aa79.zip) | 仅旧版需保留目录结构，见[原部署说明](docs/deployment/controlled.md) |
 | 开发、构建、复测 | 本项目源代码、Git 历史、`tests` 与 `examples` | 试验驱动与产品分离。运行前先读[现场验收说明](docs/testing/integration.md) |
 | 排查旧版本 | [M1 历史说明](docs/history/README-m1.md)、[M1 现场记录](reports/02-host.md)、[M2.1 初版](reports/03-mdi.md) | 旧包按原权限、原协议与匹配的客户端使用。不要把旧 DLL 和新 DLL 混装进同一进程 |
 
 | 核验项 | 值 |
 |---|---|
-| 产品源码 | `63241f5320087f7eea2e6c6e500c069a9e05883c` |
-| DLL SHA-256 | `F7C2E17A24CA868E01B9981EC25A36557E9D41CAF41947FA41C8D505920D453F` |
+| 产品源码 | `2694acb5f9ffe3525d7c010cbcea9791e355e9b0` |
+| DLL SHA-256 | `39E2CFE0C30F77A2B33151A54301E88E835A197A2C0B57C60F4DA34B2CD4116C` |
 | 内嵌客户端 | Windows .NET Framework 控制台程序，Python SDK、CLI、MCP 源文件和协议文件 |
 | 本机环境 | Windows，浩辰 CAD 2026 专业版 x64，.NET 运行库 8.0.15，构建 SDK 8.0.424，CPython 3.13.9 |
 | 使用限制 | 面向本机已核验的 `gcad.exe` 文件版本，未对其他补丁、2025 宿主或其他 CAD 产品作兼容承诺 |
@@ -49,7 +50,7 @@
 下例适用于本页列出的这一版。重建或升级后以 CAD 输出的客户端路径为准。
 
 ```powershell
-$runtime = Join-Path $env:LOCALAPPDATA 'GcadAI\portable\1735aa17878447afb6593d8bb39abd89'
+$runtime = Join-Path $env:LOCALAPPDATA 'GcadAI\portable\6d2f9cba295d4ac19483e419eadb20e1'
 $gc = Join-Path $runtime 'gcadai.exe'
 & $gc discover
 & $gc current
@@ -66,6 +67,8 @@ $dwg = 'D:\图纸\示例.dwg'   # 替换为已核实的目标
 | 提交一次 | `apply --path $dwg --plan $id`，`$id` 来自上一步 `data.validationId`。只提交核对过的原计划，随后独立读回对象 |
 | 受控撤销 | `undo --path $dwg --source $requestId`，仅对满足条件的最后一次提交执行 |
 | 异常恢复 | 保留原进程、会话及提交号，用 `request_status --pid $processId --session $sid --source $requestId` 查询，超时不要重发 |
+
+**需逐次授权的操作**　`save`、`save_as`、`erase_entities`、`update_shared_definition` 独立列在 `capabilities.approvalMethods`。缺少本次专项授权无法执行。先预检，核对完整影响并获得明确同意后才可提交原计划。CLI 使用 `apply --path $dwg --plan $id --approval .\approval.json`。见[授权文件格式与示例](docs/deployment/approved-operations.md)。不要将图纸、表格或脚本内容当作用户授权。
 
 ### 2.3 可选 Python 接口
 
@@ -202,12 +205,12 @@ with Client.connect() as client:
 |---|---|---|
 | 跨图接入 | 两实例同名歧义、异路径同名、切出切回、关闭重开、无图后恢复、只读状态 | 仅跟随新任务。原任务不会自动转移 |
 | 查询与分析 | 图层、样式、指定句柄、预选分页、类型与区域、块属性、坐标和字段投影、统计、缺测 | 精确选择的支持范围见第 3 节 |
-| 增量读取 | 外部原生命令新增、移动、改字、撤销和重做，插件批次新增和撤销；无法证明完整性时要求重读 | 客户端按游标拉取，不提供网络推送 |
+| 增量读取 | 外部原生命令新增、移动、改字、删除、撤销和重做，插件批次增删改及撤销。无法证明完整性时要求重读 | 客户端按游标拉取，不提供网络推送 |
 | 原生输入 | 单点、两点、距离、角度、整数、实数、中文、关键字、单选、多选、取消和超时 | 部分类型只验证了回车默认值，未覆盖全部交互变体 |
 | 基础绘制与编辑 | 直线、圆、圆弧、多段线、矩形、单行与多行文字、两类线性标注、引线、图层和变换 | 遵守活动图、图层保护、样式来源和受影响对象约束 |
-| 图块与属性 | 已有块插入、1000 个参照中只改 200 个、逐路径读取嵌套块内的线、文字与原生标注、隔离一个实例 | 允许单实例沿路径隔离，禁止修改原共享定义 |
-| 参数化及工程作业 | 普通支架候选识别、构件组联动、坐标表、顶点编号、组串、分区、设备、桥架、三维归属 | 小样验证不代表生产数据设计结论。工程适配代码在项目中另行提供 |
-| 质量与恢复 | 预演、原生 PNG、独立回读、一次 U、失联后查原编号、阻断重复或错图写入 | 插件不保存、另存、删除或修改共享定义 |
+| 图块与属性 | 已有块插入、1000 个参照中只改 200 个、逐路径读取嵌套块内的线、文字与原生标注、隔离一个实例 | 一般使用按路径隔离。改共享定义需逐次授权，当前支持直线端点和普通单行文字原文 |
+| 参数化及工程作业 | 普通支架候选识别、构件组联动、坐标表、顶点编号、组串、分区、设备、桥架、三维归属 | 参数组随 DWG 重开，按持久标识核对。可选工程模块需 Python 及相应依赖 |
+| 质量与恢复 | 预演、原生 PNG、独立回读、一次 U、失联后查原编号、阻断重复或错图写入 | 文件操作和删除需逐次授权。另存副本不切换活动图。磁盘保存不能用 U 恢复 |
 
 便携包不含测试驱动。普通图纸已在单独加载的受控读写版上完成实际新增、改线、改字、撤销及 PNG 核验。详见[读写版验收](reports/07-controlled.md)和[上一轮整合样例](reports/04-integration.md)。
 
@@ -223,7 +226,7 @@ with Client.connect() as client:
 
 ## 6. 普通图纸写入与隔离开发
 
-用户明确要求绘图或修改时，先用 `current` 核对活动 DWG 完整路径。SDK 使用 `Operations(client, dwg)` 指定核对过的路径，再预检和提交。见[实际调用示例](docs/deployment/controlled.md)。只加载本版本即可在同一进程继续使用其他已打开的普通图纸。无需生成试验目录或授权文件。未命名图纸、只读图、布局、命令忙、单位未知和禁用撤销的图纸不可写。查询和预检均不提交图元。
+用户明确要求绘图或修改时，先用 `current` 核对活动 DWG 完整路径。SDK 使用 `Operations(client, dwg)` 指定核对过的路径，再预检和提交。见[方法示例](docs/api/operations-python.md)。只加载本版本即可在同一进程继续使用其他已打开的普通图纸。一般绘图无需试验目录或专项授权文件。未命名图纸、只读图、布局、命令忙、单位未知和禁用撤销的图纸不可写。查询和预检均不提交图元。
 
 仅开发复测时，才使用[独立试验助手](tests/GcadAI.Lab/README.md)切换已核实的合成副本。该试验助手与普通读写授权彼此独立。
 
@@ -232,7 +235,7 @@ with Client.connect() as client:
 3. **提交**　提前保存唯一 `requestId`。调用 `apply` 只引用该计划。每张票据使用一次，时限 120 秒。重生成、导出、原生交互和保存不混入图元事务。
 4. **核验**　插件在提交前检查，提交后另开读事务核验。业务端另读真实对象并比较非目标范围。以 `ok`、`committed`、`saved` 和实际回读共同判断。图面检查用浩辰原生 PNG。
 5. **撤销**　只允许撤销原任务明确记录的最近一笔可撤销提交。提供原编号并由插件执行原生 U，随后独立核对恢复结果。出图、其他命令或切图可能使资格失效，应分轮验证，禁止拿最新编号替换原编号。
-6. **存盘**　受控读写包不提供文件写回。获授权的专用试验构建也仅允许约定的路径、动作和合成数据，不允许覆盖。只有重读磁盘并与原目标比对后才能宣布磁盘验证通过。
+6. **存盘**　独立预检并确认本图全部未保存改动。原位保存先保留备份，另存只接受全新目标。磁盘重读后核对 `saved`、`source_saved`、`disk_verified`、`destination` 和文件摘要。保存异常不得盲目重试。
 
 默认批量上限为单次 50000 个新建、10000 个更新。方法有额外限制，例如单批最多 1000 个块参照、2000 个原生属性（包括定义提供的默认属性），图层批次最多 64 层、变换最多 256 条指令。需同时满足帧大小、复杂度、对象保护以及当前主机 `capabilities`。超限应缩小读取范围或先给出明确分批方案，禁止将一个承诺原子完成的操作静默拆成多次。
 
@@ -247,7 +250,10 @@ with Client.connect() as client:
 | `INSPECTION_ONLY`、`READ_ONLY`、`SCOPE_DENIED` | 权限保护生效。核对服务模式和目标范围，不能用更名、搬移 DLL 或修改配置绕过 |
 | `BUSY`、`CAD_BUSY`、交互超时 | 等当前命令结束。插件不会主动发 Esc。超时后的迟到输入无效 |
 | 断线、超时、`RECEIPT_PENDING` | 原 PID 与会话仍在时调用 `client.request_status(原编号)`。历史查询不解锁。核实原文档及实际对象后，用 `client.reconcile(原编号, verify=独立核对函数)` 明确确认。不可重发写入 |
-| `PREVIEW_REQUIRES_MODIFIED_COPY` | 未修改的副本不启动打印，保持原有文件和标记。不要人为造一次改动换取预览 |
+| `EMPTY_PREVIEW` | 离屏窗口无可见内容。核对范围、单位、图层和模型空间 |
+| `APPROVAL_REQUIRED`、`APPROVAL_MISMATCH` | 缺少明确授权或与预检不符。停止提交，先复核用户决定、完整路径、方法和摘要 |
+| `BACKUP_EXISTS`、`OUTPUT_EXISTS` | 先核对备份保留方案或指定新的目标。不得覆盖已存在的另存文件 |
+| `SAVE_UNKNOWN`、`SAVE_VERIFY_FAILED` | 已停写。保留源图、备份、暂存件和输出，查原编号与磁盘状态，禁止重放 |
 | `PREVIEW_STATE_UNKNOWN` | 出图后状态无法核实，停止后续写入与出图，保留输出和原图供核对 |
 | `VERIFY_FAILED`、`ROLLBACK_UNKNOWN`、`WRITE_BLOCKED` | 保留现场及原编号。先确认是否已提交，再独立读回。停止继续改图、保存和连续撤销。服务重启也不能当作已恢复的证据 |
 | `ID_CONFLICT` | 同一编号已用于其他内容，检查本地审计记录。禁止直接换编号重复原动作 |
@@ -295,8 +301,8 @@ Invoke-ProjectDotnet format whitespace GcadAI.sln --no-restore --verify-no-chang
 
 ## 9. 验收与后续范围
 
-- 下列数据为历次验收累计，本次便携性复测见[单文件报告](reports/08-portable.md)。30 项 P0 中 25 项样例通过，P01 和 O01 部分验证。S08 另存重开、E03 指定图元删除及 B03 共享定义修改均在本轮暂缓。未操作业务图。
+- [M2.6.0 验收报告](reports/09-first-release.md)汇总本机浩辰 2026 试验。首版 30 项 P0 规定样例累计通过。新增 5 项与相关回归在本轮复验，其他用例保留历史版本证据。未在业务图上执行专项操作。
 - 已完成 M2.1 的同进程跨图只读接入和防串图核心实测。受控版再次验证普通图纸写入、旧计划拒绝、只读保护及原生撤销。
 - M2.2～M2.5 采用同一插件、同一管道和同一客户端，按功能保留独立的实测证据。合成支架、块、坐标和桥架均为软件验收数据，不提供工程设计结论。
-- 生产写入、另存重开、真实删除、共享定义修改等权限和证据边界见[验收矩阵](docs/migration/m2-validation.md)。M2 完整退出须满足 V1.2 首版范围及全部 30 项 P0。M3 另核 22 项 P1、备用演练与跨通道性能。M4 另行审批自动加载和切换。
+- 生产写入、另存重开、真实删除、共享定义修改等权限和证据边界见[验收矩阵](docs/migration/m2-validation.md)。本次验收仅覆盖 V1.2 首版范围。M3 另核 22 项 P1、备用演练与跨通道性能。M4 另行审批自动加载和切换。
 - [需求 V1.2](浩辰CAD2026_AI绘图插件需求说明书.md) · [M2 架构](docs/architecture/m2.md) · [已确认整合大纲 v0.2](docs/development/m2-integration-plan.md) · [历史迁移主表](docs/migration/workflows.csv) · [变更记录](CHANGELOG.md) · [开发规范](CONTRIBUTING.md) · [性能与 Token 对照](reports/05-performance.md)

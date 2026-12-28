@@ -1,5 +1,7 @@
 # E03 专用标记删除的离线候选实现
 
+> **2026-12-28 更新**　本页保留早期试验构建的设计。M2.6.0 已完成指定标记删除和失败回滚。当前产品使用 `erase_entities`，不接受试验命令 `erase_markers`。 [专项操作](../deployment/approved-operations.md) · [首版报告](../../reports/09-first-release.md)
+
 ## 当前状态
 
 `EraseBatch.cs` 仅在 `GCADAI_ERASE_TEST` 条件编译符生效时参与编译。专用构建须匹配 Lab 身份、实际授权及特定图层。普通发布包剔除删除实现。在未授权测试会话中，独立预检返回 `SCOPE_DENIED`，未执行图元删除。

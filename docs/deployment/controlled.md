@@ -1,4 +1,6 @@
-# GcadAI 受控读写版
+# GcadAI 受控读写版 M2.4.0 历史说明
+
+当前单 DLL 版本见[项目首页](../../README.md)和[专项权限说明](approved-operations.md)。下文中的 ZIP 及禁用范围仅适用于 M2.4.0。
 
 **浩辰 CAD 2026 专业版 26.2.0.1226 x64 · GcadAI 0.2.0-m2.4.0 · 协议 v2**
 

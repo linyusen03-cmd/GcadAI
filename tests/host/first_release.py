@@ -62,7 +62,7 @@ def run(args, out):
     site = Site()
     c, log = site.cad, site.log
     alias = {"standards": "B", "shared": "E", "isolate": "E", "attributes": "E",
-             "erase": "A", "observe": "A", "reopen": "G"}.get(args.case, "D")
+             "erase": "A", "observe": "A", "mdi": "A", "reopen": "G"}.get(args.case, "D")
     path = Path(site.path(alias))
     require(path.resolve(strict=True) == path and path.stat().st_nlink == 1, "Redirected file")
     first = c.current(str(path))
@@ -284,6 +284,35 @@ def run(args, out):
         elif args.case == "observe":
             from observer import exercise
             exercise(site, erase=True)
+        elif args.case == "mdi":
+            require(len(first["documents"]) == 1 and digest(path) == TEMPLATE, "Require sole test A")
+            site.readonly()
+            site.across()
+            site.return_to_a()
+            site.reopen()
+            site.zero()
+            site.command("activate", "B", "B")
+            site.command("close", "B", "A")
+            site.command("activate", "C", "C")
+            site.command("close", "C", "A")
+            site.expect("A", empty=True)
+            op = Operations(c, str(path))
+            unused = base / "G/试验旧计划.dwg"
+            payload = dict(confirm_all_changes=True, destination=str(unused))
+            plan = op.validate("save_as", payload)
+            log("frozen_copy", plan)
+            req = make_request("apply", validationId=plan["validationId"], approval=approval("save_as", plan),
+                               **op._fields("save_as", payload, write=True))
+            site.command("open", "B", "B")
+            site.command("activate", "A", "A")
+            back, _ = site.expect("A", empty=True)
+            require(back["documentId"] == req["target"]["documentId"] and
+                    back["activationId"] != req["target"]["activationId"], "Unchanged copy activation")
+            site.reject(req, {"STALE_PLAN", "STALE_ACTIVATION"})
+            require(not unused.exists(), "Revoked copy executed")
+            site.command("activate", "B", "B")
+            site.command("close", "B", "A")
+            site.expect("A", empty=True)
         elif args.case == "erase":
             removal()
         elif args.case == "shared":
@@ -300,7 +329,7 @@ if __name__ == "__main__":
     parser.add_argument("--pid", type=int, required=True)
     parser.add_argument("--session", required=True)
     parser.add_argument("case", choices=("create", "copy", "save", "reopen", "standards", "erase", "shared",
-                                         "isolate", "attributes", "observe"))
+                                         "isolate", "attributes", "observe", "mdi"))
     args = parser.parse_args()
     if not re.fullmatch("p0c[a-z0-9_-]{1,32}", args.run):
         parser.error("Unexpected trial name")

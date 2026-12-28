@@ -1,5 +1,7 @@
 # 参数支架专用 DWG 副本导出（仅 Lab 编译）
 
+> **2026-12-28 更新**　本页记录原方案。现场发现 `Wblock` 不保留组字典，已改用整库非改名保存并独立重读。新方案已完成 G 重开与持久标识联动。下文的 Wblock 流程不能用于当前交付。 [专项操作](../deployment/approved-operations.md) · [首版报告](../../reports/09-first-release.md)
+
 [FrameExport.cs](../../src/GcadAI.Parameters/FrameExport.cs) 和 [DrawingContext 的独立数据库构造](../../src/GcadAI.Operations/DrawingContext.cs) 仅在定义 `GCADAI_LAB_IO` 时编译。未在本模块注册插件、命令、协议端点或权限。普通编译不包含这条导出路径。
 
 **验证状态**　2026-12-26 使用项目 SDK 8.0.424、浩辰 CAD 2026 26.2.0.1226 的 GcCoreMgd、GcDbMgd，net8.0-windows x64 Release 离线编译通过，0 警告、0 错误。未运行 CAD、未执行 Wblock、未保存或读取任何 DWG、未生成 G 图或摘要。编译只能确认公开接口及签名可用。

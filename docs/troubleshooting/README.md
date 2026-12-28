@@ -18,7 +18,10 @@
 | `DISPATCH_PENDING` | `dispatchStalled`、旧命令是否返回 | 不复用槽位。退出并重新隔离测试前先核对原请求 |
 | `RECEIPT_PENDING` | `capabilities.pendingWriteId` 和原始业务回执 | 查历史不会确认接收。回原文档后先独立回读，再用 `reconcile` 明确核对，禁止跨图确认或重发 |
 | `BATCH_LIMIT` | 当前权限、`maxBlockReferences`、`maxBlockAttributes` 及任务总量 | 试验每批最多 1000 个块参照、2000 个属性。超限整批拒绝，不自动拆分。[事件记录](../../reports/06-block-undo.md) |
-| `PREVIEW_REQUIRES_MODIFIED_COPY` | DBMOD 对象位 | 保持原始标记，未启动打印。不得通过人为修改获得预览 |
+| `EMPTY_PREVIEW` | 离屏输出无可见图形 | 检查 WCS 窗口、单位和可见层，不人为修改图纸 |
+| `APPROVAL_REQUIRED`、`APPROVAL_MISMATCH` | 单次操作授权 | [核对预检与授权](../deployment/approved-operations.md)，不要复用授权 |
+| `BACKUP_EXISTS`、`OUTPUT_EXISTS` | 旧备份或预期输出已存在 | 核实备份归档方案或另选全新目标，不强制覆盖 |
+| `SAVE_UNKNOWN`、`SAVE_VERIFY_FAILED` | 保存结果、磁盘状态、备份与暂存位置 | 保留文件和原请求号。仅查状态，禁止自动重放、切换写入通道或拿撤销代替磁盘恢复 |
 | `PREVIEW_STATE_UNKNOWN` | 图层、预选、视图、布局、UCS、DBMOD | 停止后续写入和预览，不主动清除状态。先核实原图与已有输出 |
 | `UNVERIFIED_DOCUMENT`、`STALE_ACTIVATION`、`STALE_READ` | 两条完整路径、激活序号、版本号 | 新任务重新绑定，旧分页重取，已发送的写入查询原编号 |
 | `COMMIT_UNKNOWN`、`ROLLBACK_UNKNOWN`、`VERIFY_FAILED` | 实际对象、原始请求、本地错误及命令日志 | 禁止再写、保存或自动撤销。保留现场并由用户决定恢复 |
