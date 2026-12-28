@@ -130,7 +130,7 @@ def exercise(args, stream, plot_check=None):
         title, = (o["handle"] for o in pages[True]["objects"] if o["shape"].get("text") == "M3-01")
         edits = dict(view_center=[220, 145], custom_scale=0.8)
         payload = dict(layout_handle=data["layout_handle"], topology_etag=data["topology_etag"],
-                       handle=vp["handle"], etag=vp["etag"], bind_sheet=dict(code="M3-01", title_handle=title),
+                       handle=vp["handle"], etag=vp["etag"], sheet=dict(code="M3-01", title_handle=title),
                        before={k: vp[k] for k in ("view_center", "custom_scale", "locked")}, set=edits)
 
         def reject(code, **override):
@@ -143,7 +143,7 @@ def exercise(args, stream, plot_check=None):
                 raise RuntimeError("Unsafe viewport plan accepted")
             require(prior == state() and read() == data, "Rejected request changed viewport")
 
-        reject("WRONG_SHEET", bind_sheet=dict(code="M3-02", title_handle=title))
+        reject("WRONG_SHEET", sheet=dict(code="M3-02", title_handle=title))
         reject("PRIMARY_VIEWPORT", handle=main["handle"], etag=main["etag"])
         reject("VIEWPORT_TOPOLOGY", layout_handle=pages[False]["handle"])
         reject("VIEWPORT_TOPOLOGY", topology_etag="0" * 64)
@@ -166,14 +166,14 @@ def exercise(args, stream, plot_check=None):
             current = read()
             after = audit()
             changed = {p["active"]: p for p in after["pages"]}
-            require(after["dbmod"] & 1 and after["model"] == before["model"] and changed[False] == pages[False]
+            require(after["dbmod"] & 5 and after["dbmod"] == receipt["dbmod_after"] and
+                    receipt["dbmod_before"] == before["dbmod"] and after["model"] == before["model"] and changed[False] == pages[False]
                     and after["current"] == before["current"] and current["topology_etag"] == data["topology_etag"],
                     "Non-target sheet, model or layout changed")
             new, = (v for v in current["viewports"] if v["handle"] == vp["handle"])
             require(new["etag"] == receipt["after_etag"] != vp["etag"] and new["locked"]
                     and new["center"] == vp["center"] and new["view_center"] == edits["view_center"]
-                    and new["sheet_link"]["code"] == "M3-01" and new["sheet_link"]["title_handle"] == title
-                    and preview["writes_sheet_link"] and receipt["writes_sheet_link"]
+                    and preview["sheet"] == receipt["sheet"] == payload["sheet"]
                     and math.isclose(new["custom_scale"], 0.8)
                     and math.isclose(new["view_height"], vp["height"] / 0.8), "Viewport or lock drift")
             actual = {o["handle"]: o for o in changed[True]["objects"]}

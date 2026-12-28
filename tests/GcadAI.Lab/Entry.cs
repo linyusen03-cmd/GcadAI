@@ -539,6 +539,14 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 Check(target == "C" && active != null && ReferenceEquals(active, opened.GetValueOrDefault("A")),
                     "NEED_A");
                 return CreateViewportFixture(pathToActOn, active!, action == "fixtureplotmodel");
+            case "testlock" or "lockstatus":
+                Check(target == "C" && opened.Count == 2 && active != null && ReferenceEquals(active, opened.GetValueOrDefault("C")),
+                    "NEED_C");
+                return TrialLock(active!, action == "lockstatus");
+            case "viewportsignals":
+                Check(target == "C" && opened.Count == 2 && active != null && ReferenceEquals(active, opened.GetValueOrDefault("C")),
+                    "NEED_C");
+                return TrialViewportSignals(active!);
             case "auditviewports":
                 Check(target == "C" && active != null && ReferenceEquals(active, opened.GetValueOrDefault("C")),
                     "NEED_C");

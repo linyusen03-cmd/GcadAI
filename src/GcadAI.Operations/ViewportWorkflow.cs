@@ -13,16 +13,14 @@ internal sealed class ViewportWorkflow : IPreparedWrite
     private readonly State before;
     private readonly string handle;
     private readonly Obj expected;
+    private readonly Obj sheet;
+    private readonly int originalDbmod;
     private readonly Point2d center;
     private readonly Point3d paperCenter;
     private readonly double scale;
-    private readonly Obj? link;
-    private const string LinkKey = "GCADAI_VIEWPORT_SHEET_V1";
-    private static readonly string[] Fields = ["layout_handle", "viewport_handle", "title_handle", "code", "view_digest"];
     private Evidence? proof;
     private bool verified;
     public int AffectedCount => 1;
-    internal bool WritesSheetLink => link != null;
 
     private sealed record State(string Layout, string Topology, Obj Rows, string Digest)
     {
@@ -37,7 +35,7 @@ internal sealed class ViewportWorkflow : IPreparedWrite
     }
 
     // Public view_center is DCS, not the center of the viewport rectangle in paper coordinates.
-    private static Obj Row(DrawingContext c, Viewport vp)
+    private static Obj Row(Viewport vp)
     {
         var row = new Obj
         {
@@ -49,22 +47,6 @@ internal sealed class ViewportWorkflow : IPreparedWrite
             ["view_target"] = vp.ViewTarget.ToArray(), ["twist_angle"] = vp.TwistAngle * Angles.Degrees,
             ["clipped"] = vp.NonRectClipOn, ["perspective"] = vp.PerspectiveOn
         };
-        if (!vp.ExtensionDictionary.IsNull)
-        {
-            var dictionary = c.Read<DBDictionary>(vp.ExtensionDictionary);
-            if (dictionary.Contains(LinkKey))
-            {
-                var record = c.Read<Xrecord>(dictionary.GetAt(LinkKey));
-                using var payload = record.Data;
-                var values = payload?.AsArray();
-                if (values == null || values.Length != Fields.Length ||
-                    values.Any(v => v.TypeCode != (int)DxfCode.Text || v.Value is not string))
-                    throw new Fault("SHEET_LINK_CONFLICT", "视口图号记录异常，未修改。");
-                var stored = new Obj();
-                for (int i = 0; i < values.Length; i++) stored[Fields[i]] = values[i].Value;
-                row["sheet_link"] = stored;
-            }
-        }
         row["etag"] = row.Digest();
         return row;
     }
@@ -90,7 +72,7 @@ internal sealed class ViewportWorkflow : IPreparedWrite
             if (vp.OwnerId != c.Owner.ObjectId || rows.Count >= 256)
                 throw new Fault("VIEWPORT_TOPOLOGY", "视口归属异常或超过 256 个。");
             string h = Hex(vp.Handle);
-            rows.Add(h, Row(c, vp));
+            rows.Add(h, Row(vp));
             topology.Add(h, vp.Number);
         }
         if (topology.Values.Count(n => (int)n == 1) != 1)
@@ -125,7 +107,7 @@ internal sealed class ViewportWorkflow : IPreparedWrite
     private ViewportWorkflow(Document doc, Transaction tx, Obj p)
     {
         p.Only("document_id", "space", "if_revision", "expected_insunits", "layout_handle",
-            "topology_etag", "handle", "etag", "before", "set", "bind_sheet");
+            "topology_etag", "handle", "etag", "before", "set", "sheet");
         original = new DrawingContext(doc, tx, p);
         if (doc.IsReadOnly || p.Get("if_revision") is not long revision || revision < 0 ||
             p.Int("expected_insunits", 1, 255) != (int)original.Db.Insunits)
@@ -142,6 +124,14 @@ internal sealed class ViewportWorkflow : IPreparedWrite
             !double.IsFinite(vp.CustomScale) || vp.CustomScale <= 0 || vp.Height <= 0 || vp.Width <= 0)
             throw new Fault("PROTECTED_VIEWPORT", "仅支持已启用的矩形正俯视浮动视口。");
         original.WritableLayer(vp.Layer);
+        originalDbmod = Convert.ToInt32(App.GetSystemVariable("DBMOD"));
+        var selected = doc.Editor.SelectImplied();
+        using var implied = selected.Value;
+        if (implied != null || selected.Status is not (Gssoft.Gscad.EditorInput.PromptStatus.None or Gssoft.Gscad.EditorInput.PromptStatus.Error))
+            throw new Fault("SELECTION_ACTIVE", "请清空预选集后再修改视口。");
+        sheet = p.Map("sheet");
+        sheet.Only("title_handle", "code");
+        CheckSheet(original);
         var prior = p.Map("before");
         prior.Only("view_center", "custom_scale", "locked");
         if (prior.Count != 3 || p.Str("etag") != row.Str("etag") ||
@@ -169,31 +159,22 @@ internal sealed class ViewportWorkflow : IPreparedWrite
         expected["center"] = paperCenter.ToArray();
         expected["custom_scale"] = scale;
         expected["view_height"] = vp.Height / scale;
-        if (p.Has("bind_sheet"))
-        {
-            var sheet = p.Map("bind_sheet");
-            sheet.Only("title_handle", "code");
-            string code = sheet.Str("code", null, 80);
-            var title = original.Find(HandleValue(sheet.Str("title_handle"))) as DBText;
-            if (title == null || title.GetType() != typeof(DBText) || title.HasFields || !title.Visible ||
-                code != title.TextString || string.IsNullOrWhiteSpace(code) || code.Any(char.IsControl))
-                throw new Fault("WRONG_SHEET", "图号文字不在本布局或原值不符。");
-            var view = new Obj { ["center"] = paperCenter.ToArray(), ["view_center"] = center.ToArray(),
-                ["custom_scale"] = scale };
-            link = new Obj { ["layout_handle"] = before.Layout, ["viewport_handle"] = handle,
-                ["title_handle"] = Hex(title.Handle), ["code"] = code, ["view_digest"] = view.Digest() };
-            if (row.Has("sheet_link"))
-            {
-                var stored = row.Map("sheet_link");
-                if (Fields.Take(4).Any(field => stored.Str(field) != link.Str(field)))
-                    throw new Fault("SHEET_LINK_CONFLICT", "图号绑定与视口现有记录不符。");
-            }
-            expected["sheet_link"] = link;
-        }
-        else if (row.Has("sheet_link"))
-            throw new Fault("SHEET_LINK_CONFLICT", "视口已关联图号，须核对原图号后再更新。");
-        else if ((Convert.ToInt32(App.GetSystemVariable("DBMOD")) & 1) == 0)
-            throw new Fault("VIEWPORT_NOT_PERSISTED", "浩辰不会单独标记视口视图的修改。请先确认是否绑定本布局图号，未修改视口。");
+    }
+
+    private void CheckSheet(DrawingContext c)
+    {
+        var code = sheet.Str("code", null, 80);
+        var title = c.Find(HandleValue(sheet.Str("title_handle"))) as DBText;
+        if (title == null || title.GetType() != typeof(DBText) || title.HasFields || !title.Visible ||
+            code != title.TextString || string.IsNullOrWhiteSpace(code) || code.Any(char.IsControl))
+            throw new Fault("WRONG_SHEET", "图号文字不在本布局或原值不符。");
+    }
+
+    internal void VerifyModification()
+    {
+        int current = Convert.ToInt32(App.GetSystemVariable("DBMOD"));
+        if ((current & originalDbmod) != originalDbmod || (current & 5) == 0)
+            throw new Fault("DIRTY_FLAG_MISSING", "视口修改后未保留原状态或主数据库与数据库变量均未标记修改。");
     }
 
     private Viewport Find(DrawingContext c) => c.Find(HandleValue(handle)) as Viewport
@@ -203,7 +184,8 @@ internal sealed class ViewportWorkflow : IPreparedWrite
     {
         var row = original.Envelope();
         row["method"] = "update_viewport";
-        row["writes_sheet_link"] = link != null;
+        row["sheet"] = sheet;
+        row["dbmod_before"] = originalDbmod;
         row["affected_count"] = 1;
         row["layout_handle"] = before.Layout;
         row["topology_etag"] = before.Topology;
@@ -235,42 +217,79 @@ internal sealed class ViewportWorkflow : IPreparedWrite
             vp.ViewCenter = center;
             if (vp.CenterPoint != paperCenter) vp.CenterPoint = paperCenter;
             vp.RecordGraphicsModified(true);
+            vp.UpdateDisplay();
+            var id = vp.ObjectId;
+            vp.DowngradeOpen();
+            RestoreLock(original.Doc, id, locked);
         }
         finally
         {
-            if (vp.Locked != locked) vp.Locked = locked;
-            if (vp.Locked != locked) throw new Fault("VIEWPORT_LOCK", "未恢复视口显示锁。");
-        }
-        if (link != null)
-        {
-            // Explicit per-viewport sheet identity. No named dictionary, new
-            // drawing object or application registration is needed.
-            if (vp.ExtensionDictionary.IsNull) vp.CreateExtensionDictionary();
-            var dict = original.Read<DBDictionary>(vp.ExtensionDictionary);
-            using var buffer = new ResultBuffer(Fields.Select(k =>
-                new TypedValue((int)DxfCode.Text, link.Str(k))).ToArray());
-            if (dict.Contains(LinkKey))
-                ((Xrecord)original.Tx.GetObject(dict.GetAt(LinkKey), OpenMode.ForWrite)).Data = buffer;
-            else
+            if (vp.Locked != locked)
             {
-                var x = new Xrecord();
-                try
-                {
-                    x.Data = buffer;
-                    ((DBDictionary)original.Tx.GetObject(dict.ObjectId, OpenMode.ForWrite)).SetAt(LinkKey, x);
-                    original.Tx.AddNewlyCreatedDBObject(x, true);
-                }
-                finally { if (x.ObjectId.IsNull) x.Dispose(); }
+                var restore = (Viewport)original.Tx.GetObject(vp.ObjectId, OpenMode.ForWrite);
+                restore.Locked = locked;
+                throw new Fault("VIEWPORT_LOCK", "恢复视口显示锁后中止本次操作。");
             }
         }
-        vp.UpdateDisplay();
-        vp.DowngradeOpen();
+    }
+
+    private static void RestoreLock(Document doc, ObjectId id, bool locked)
+    {
+        const string command = "MVIEW";
+        using var selection = Gssoft.Gscad.EditorInput.SelectionSet.FromObjectIds([id]);
+        if (selection.Count != 1 || selection.GetObjectIds().Single() != id)
+            throw new Fault("VIEWPORT_SELECTION", "未能单独选定目标视口。");
+        int starts = 0, ends = 0;
+        bool unexpected = false;
+        void Start(object sender, CommandEventArgs e)
+        {
+            if (!string.Equals(e.GlobalCommandName, command, StringComparison.OrdinalIgnoreCase)) unexpected = true;
+            starts++;
+        }
+        void End(object sender, CommandEventArgs e)
+        {
+            if (!string.Equals(e.GlobalCommandName, command, StringComparison.OrdinalIgnoreCase)) unexpected = true;
+            ends++;
+        }
+        void Stop(object sender, CommandEventArgs e) => unexpected = true;
+        doc.CommandWillStart += Start;
+        doc.CommandEnded += End;
+        doc.CommandFailed += Stop;
+        doc.CommandCancelled += Stop;
+        try
+        {
+            try
+            {
+                doc.Editor.Command("_.MVIEW", "_Lock", locked ? "_On" : "_Off", selection, "");
+            }
+            finally
+            {
+                if (starts == 1 && ends == 0 && !unexpected && doc.IsActive &&
+                    ReferenceEquals(doc, App.DocumentManager.MdiActiveDocument) &&
+                    string.Equals(doc.CommandInProgress, command, StringComparison.OrdinalIgnoreCase))
+                {
+                    unexpected = true;
+                    doc.Editor.Command();
+                }
+            }
+            if (unexpected || starts != 1 || ends != 1)
+                throw new InvalidOperationException($"未能确认 {command} 已正常结束，开始 {starts} 次、结束 {ends} 次。");
+        }
+        finally
+        {
+            doc.CommandWillStart -= Start;
+            doc.CommandEnded -= End;
+            doc.CommandFailed -= Stop;
+            doc.CommandCancelled -= Stop;
+        }
     }
 
     public void Check(Document doc, Transaction tx)
     {
         if (!original.Matches(doc)) throw new Fault("WRONG_DOCUMENT", "视口操作后原图不符。");
-        var after = Capture(new DrawingContext(doc, tx, original.Envelope()));
+        var c = new DrawingContext(doc, tx, original.Envelope());
+        CheckSheet(c);
+        var after = Capture(c);
         var actual = after.Find(handle);
         string? field = Verification.Difference(expected, actual, 1e-7);
         if (field != null || Math.Abs(actual.Num("custom_scale") - scale) > scale * 1e-10 ||
@@ -296,6 +315,7 @@ internal sealed class ViewportWorkflow : IPreparedWrite
         result["plan_id"] = planId;
         result["after_etag"] = proof.Tag;
         result["lock_restored"] = true;
+        result["dbmod_after"] = Convert.ToInt32(App.GetSystemVariable("DBMOD"));
         result["committed"] = true;
         return Json.Export(result);
     }

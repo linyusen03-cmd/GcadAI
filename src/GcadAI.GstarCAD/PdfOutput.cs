@@ -109,7 +109,9 @@ internal sealed partial class CadDispatcher
                 l.LayoutName, l.TabOrder, l.ModelType, l.PlotConfigurationName, l.CanonicalMediaName,
                 l.CurrentStyleSheet, l.PlotPlotStyles, l.PlotPaperUnits, l.PlotRotation,
                 paper = l.PlotPaperSize.ToArray(),
-                l.PlotCentered, l.PlotType, l.UseStandardScale, l.StdScaleType, origin = l.PlotOrigin.ToArray()
+                l.PlotCentered, l.PlotType, l.UseStandardScale, l.StdScaleType, origin = l.PlotOrigin.ToArray(),
+                custom = new[] { l.CustomPrintScale.Numerator, l.CustomPrintScale.Denominator },
+                window = new[] { l.PlotWindowArea.MinPoint.ToArray(), l.PlotWindowArea.MaxPoint.ToArray() }
             }));
             if (!geometry) continue;
             var c = new DrawingContext(doc, tr, new Obj { ["document_id"] = "pdf",
@@ -121,7 +123,8 @@ internal sealed partial class CadDispatcher
                 var e = c.Read<Entity>(id);
                 data.Add(id.Handle.Value, e is Viewport v ? Wire.Digest(new
                 {
-                    v.Layer, v.Locked, v.TwistAngle, center = v.ViewCenter.ToArray(),
+                    v.Layer, v.Locked, v.TwistAngle, v.On, v.ViewHeight, center = v.ViewCenter.ToArray(),
+                    anchor = v.CenterPoint.ToArray(), direction = v.ViewDirection.ToArray(),
                     target = v.ViewTarget.ToArray(), v.CustomScale, v.Height, v.Width
                 }) : Operations.Snapshot.EntityData(c, e).Str("etag"));
             }
