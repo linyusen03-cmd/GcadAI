@@ -3,6 +3,7 @@ using System.Text.Json;
 using GcadAI.Core;
 using GcadAI.Protocol;
 using Gssoft.Gscad.ApplicationServices;
+using Gssoft.Gscad.DatabaseServices;
 using App = Gssoft.Gscad.ApplicationServices.Core.Application;
 
 namespace GcadAI.GstarCAD;
@@ -13,6 +14,49 @@ internal sealed partial class CadDispatcher
     private sealed record Visit(string Id, DrawingState Origin, int OriginMod,
         DrawingState Selected, int SelectedMod, bool Temporary);
     private Visit? _visit;
+
+    // GstarCAD writes the active viewport record while leaving a document. Keep the
+    // real registry revision, and distinguish these events from actual entity edits.
+    private (long Revision, string[] Events) ObserveDeparture(Document source, DrawingState before, Action switchDocument)
+    {
+        var db = _watchedDatabase ?? throw new Rejection("NO_STATE", "缺少原图事件监视。");
+        var events = new HashSet<string>(StringComparer.Ordinal);
+        int viewportEvents = 0;
+        bool suspect = false;
+        void Observe(DBObject? obj, string kind)
+        {
+            events.Add(kind + ":" + (obj?.GetType().Name ?? "unknown"));
+            if (kind == "modified" && obj is ViewportTableRecord) viewportEvents++;
+            else suspect = true;
+        }
+        void Changed(object sender, ObjectEventArgs e) => Observe(e.DBObject, "modified");
+        void Added(object sender, ObjectEventArgs e) => Observe(e.DBObject, "membership");
+        void Erased(object sender, ObjectErasedEventArgs e) => Observe(e.DBObject, "erased");
+        try
+        {
+            db.ObjectModified += Changed;
+            db.ObjectAppended += Added;
+            db.ObjectUnappended += Added;
+            db.ObjectReappended += Added;
+            db.ObjectErased += Erased;
+            switchDocument();
+        }
+        finally
+        {
+            db.ObjectModified -= Changed;
+            db.ObjectAppended -= Added;
+            db.ObjectUnappended -= Added;
+            db.ObjectReappended -= Added;
+            db.ObjectErased -= Erased;
+        }
+        var entry = _documents.Open(source);
+        long delta = entry.Revision - before.Revision;
+        string[] observed = events.ToArray();
+        log("document_departure", new { before.DocumentId, before.Revision, after = entry.Revision, viewportEvents, observed });
+        Rejection.Require(!suspect && entry.Id == before.DocumentId && delta >= 0 && delta <= viewportEvents,
+            "DEPARTURE_CHANGED", "切图时原图发生未确认的变化，请保留现场。" + string.Join(",", observed));
+        return (entry.Revision, observed);
+    }
 
     private static void RequireDocumentIdle(Document doc)
     {
@@ -109,11 +153,20 @@ internal sealed partial class CadDispatcher
             "STALE_DOCUMENT", "切换前的活动图核对失败。");
         job.BeginDocument();
         _visit = null;
-        if (opening)
+        long originRevision = state.Revision;
+        string[] departureEvents = [];
+        if (!restoring)
         {
-            selected = DocumentCollectionExtension.Open(docs, path, true);
-            Rejection.Require(selected != null && !before.Any(d => ReferenceEquals(d, selected)),
-                "OPEN_UNVERIFIED", "无法确认本次新开图纸，保留现场。");
+            (originRevision, departureEvents) = ObserveDeparture(doc, state, () =>
+            {
+                if (!opening) docs.MdiActiveDocument = selected!;
+                else
+                {
+                    selected = DocumentCollectionExtension.Open(docs, path, true);
+                    Rejection.Require(selected != null && !before.Any(d => ReferenceEquals(d, selected)),
+                        "OPEN_UNVERIFIED", "无法确认本次新开图纸，保留现场。");
+                }
+            });
         }
         else if (close)
         {
@@ -143,14 +196,14 @@ internal sealed partial class CadDispatcher
                 && next.IsModelSpace == visit.Origin.IsModelSpace && next.Revision == visit.Origin.Revision,
                 "RESTORE_UNVERIFIED", "原图身份已核对，但修改标记、空间或版本已变化。");
         else
-            _visit = new Visit(request.RequestId, state, mod, next, nextMod, opening);
+            _visit = new Visit(request.RequestId, state with { Revision = originRevision }, mod, next, nextMod, opening);
         return new
         {
             request.Method, switchId = restoring ? visit!.Id : request.RequestId,
             openedReadOnly = opening, closedTemporary = close, origin = request.Target,
             target = new Target(next.SessionId, next.DocumentId, next.FullName,
                 next.IsModelSpace ? "model" : "layout", next.ActivationId),
-            dbmod = nextMod
+            dbmod = nextMod, next.Revision, originRevision, departureEvents
         };
     }
 }

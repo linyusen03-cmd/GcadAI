@@ -62,6 +62,7 @@ def _switch(client, active, path, method, *, document_id=None, switch_id=None, c
     # Old requests and plans stay frozen. The new binding is independently checked before use.
     selected = client.rebind_current(path)["active"]
     _check(selected["target"] == target and selected["dbmod"] == result.get("dbmod")
+           and selected["revision"] == result.get("revision")
            and (not opening or selected["isReadOnly"] is True),
            "切图后活动图、激活序号或修改标记不符，停止操作。")
     return result, selected
@@ -138,6 +139,7 @@ def comparing_document(client, source_path, path, *, open_read_only=False, close
             _, restored = _switch(client, current, source_path, "restore_document",
                                   document_id=original["target"]["documentId"],
                                   switch_id=receipt["switchId"], close=close_temporary)
-            _check(all(restored[k] == original[k] for k in ("dbmod", "revision", "layout", "isReadOnly"))
+            _check(all(restored[k] == original[k] for k in ("dbmod", "layout", "isReadOnly"))
+                   and restored["revision"] == receipt["originRevision"] >= original["revision"]
                    and restored["target"]["space"] == original["target"]["space"],
                    "已返回原文档，但其状态发生变化。")

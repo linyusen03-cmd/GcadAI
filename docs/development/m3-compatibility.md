@@ -1,0 +1,76 @@
+# M3.0 浩辰 2026 接口兼容性核验
+
+2026-12-28 · [M3 大纲](m3-plan.md) · [工作流与验收条件](../migration/m3-workflows.csv) · [试验代码](../../tests/GcadAI.Lab/ApiProbe.cs)
+
+本页区分安装文件核对、公开接口签名、旁库调用和工作流验收。旁库中的对象仅存活到当前事务结束，无法验证提交、重开、撤销、图面或真实外部文件。
+
+## 固定基线
+
+- 实际安装的 `gcad.exe`、`GcCoreMgd.dll`、`GcDbMgd.dll` 和 `GcMgd.dll` 文件版本均为 **26.2.0.1226**，四个 SHA-256 均符合[宿主清单](../../config/host-2026.json)。本机工程 SDK 为 8.0.424，已安装 x64 .NET 和 Windows Desktop 8.0.15。
+- 回退文件 [M2.6.0 单 DLL](../../artifacts/delivery/M2.6.0/GcadAI.Plugin.dll) 的 SHA-256 为 `39E2CFE0C30F77A2B33151A54301E88E835A197A2C0B57C60F4DA34B2CD4116C`。文件产品版本 `0.2.0-m2.6.0+2694acb5f9ffe3525d7c010cbcea9791e355e9b0` 与对应发行清单相符。该清单记录协议 v2，本页不计入旧客户端回归。
+- [Lab](../../tests/GcadAI.Lab/README.md) 用 `sandbox/rack-demo.dwg` 的项目副本 `sandbox/m2/<run>/A/同名测试.dwg`。实测底图文件 SHA-256 为 `7B84A7298D7798465015FD8AEDC5214A056B885D93C7FA2F748FBDAA5706FF54`，与固定公制模板一致。
+
+## 公开接口与剩余风险
+
+从上述三个托管程序集的 PE 元数据重新读取 `Gssoft.Gscad` 下的公开类型及公开方法签名。未检出仅指本次检索范围，不推断其他版本或宿主命令的可用性。未调用内部 API。
+
+| 编号 | 已核对的签名 | 还需验证的行为 |
+|---|---|---|
+| D05 | `Database.DimAssoc` 为整数属性。可见 `AssocDimDependencyBodyBase.GetFromEntity` 和 `AssocDimDependencyBody.CreateAndPostToDatabase`。未见独立的 `DimAssoc` 或 `OsnapPointRef` 公开类型 | 约束依赖和普通标注的几何关联需分开核查。没有已验证的绑点入口。待验证两条邻边、错绑解除、移动后自动更新、撤销和重开 |
+| O02 | `Database.GetSupportedDxfOutVersions`、`DxfOut`、`DxfOutEx`、按选集及基点的 `Wblock`。未找到 WMF 专用输出入口，`ProxyEntity.GraphicsMetafileType` 只读代理图形类型 | DXF 的范围、依赖和回读需实测。WMF 需单独核实原生输出途径、文件矢量记录和图面。PNG 不能作为该项证据 |
+| Q05 | `Ole2Frame` 有位置、类型、链接状态和 `OleObject` 属性。未见直接读取嵌表字节的专用方法 | 不访问 `OleObject`，不激活外部程序。待以含已知内容的脱敏 DXF 离线核对对象数、坐标、嵌表内容和不可读原因 |
+| O03 | `Layout.GetViewports`、`Viewport.CenterPoint`、`ViewCenter`、`CustomScale`、`Locked` | 纸面中心与视图中心分别验证。双布局归属、非目标保护和异常恢复待验 |
+| O04 | `PlotSettings.CopyFrom`、`PlotSettingsValidator.SetPlotRotation`、设备和介质及样式列表方法 | 临时参数副本与实际打印设备分开核验。缺设备、横竖页、多页顺序、黑白和彩色 PDF、后台设置恢复待验 |
+| T01～T03 | `Cell.GetMergeRange`、`GetExtents`、单格对齐和字高、行高列宽、合并和拆分、`Table.GenerateLayout`、`RecomputeTableBlock`、克隆，以及 `CanDeleteColumns`、`DeleteColumns` | 模型和布局同位置双表、版面、撤销和双列组保护待验。探针不删列，删列仍需单独授权 |
+
+## 首轮旁库样例
+
+仅在已绑定的隔离 Lab 实例中执行 `python tests/GcadAI.Lab/lab.py <run> apiprobe A`。要求 A 是空闲的活动空白模型，`DBMOD=0`，没有活动事务。每项从 A 只读载入独立旁库，核对与活动图的对象 ID 隔离。所有写入限于旁库或临时对象，事务在 `finally` 中中止。逐项复核 A 路径、文件摘要、空模型、事务和 `DBMOD`。不切换工作数据库，不写 DWG，不生成外部输出。
+
+读取 `sandbox/m2/<run>/lab/<序号>.json`。顶层 `ok` 表示调度结果，`results` 下各项的 `completed` 记录调用是否结束。还需核对原始字段和预期值。若有异常，保留该项已有读数、失败阶段和错误类型或宿主状态码。若回执缺失，先查原序号，停止后续请求。若 A 发生变化，保留现场，禁止自动保存、关闭或重放。
+
+| 键 | 核对方式 |
+|---|---|
+| O02 | 列出宿主声明的 DXF 版本，仅验证查询调用 |
+| Q05 | 通过 `RXObject.GetClass` 查 `Ole2Frame` 的 DXF 注册名，预期为 `OLE2FRAME` |
+| D05 | 反例。以坐标创建长度 100 的对齐标注，未传几何关联。将直线端点改至 120，记录同一事务中的量测值、定义点和依赖。此处不期待关联自动建立 |
+| O03 | 纸面中心 (90,70,0) 保持不动。视图中心 (320,210)，比例 0.02，纸面高度 60 对应视图高度 3000，显示锁依次为开、关、开 |
+| O04 | 只读纸空间布局，复制打印设置，翻转打印样式开关并更换旋转角度，再从原布局复制恢复。比较角度、样式开关、设备、介质和样式表五项 |
+| T01_T02_T03 | 3 行 3 列，零基表头合并区 [0,0,0,1]，标题“材料表”。[2,1] 行高 25、列宽 50、字高 3.5、垂直居中靠右，预期边界 X=50～100、Y=35～60。[2,2] 空白。复制后插点从 (10,100,0) 移至 (210,100,0)，仅副本由“12 mm”改成“13 mm”，保留标题、合并状态及相邻“Q355C” |
+
+本页几何读数和比例采用绝对误差不大于 `1e-7` 的首轮判据。字符串、枚举、布尔量及索引按原始值核对。单元格角点按边界核对，保留宿主返回的点序。
+
+## 调用记录
+
+### m3probe01 首轮
+
+本轮 Lab DLL 的 SHA-256 为 `70769F934EA8063A3754F30225D7099A522FE6BE98FB2DAC5451A5AC3BBB086F`。[前态](../../sandbox/m2/m3probe01/lab/1.json)、[接口回执](../../sandbox/m2/m3probe01/lab/2.json)、[后态](../../sandbox/m2/m3probe01/lab/3.json) 均保留在本机试验目录。前后仅打开 A，模型对象数 0、图层 0、`DBMOD=0`。没有写出 DWG。
+
+| 项 | 实测结果 | 判断 |
+|---|---|---|
+| D05 | `DimAssoc=2`，直线长度从 100 改至 120，标注读值保持 100，第二定义点 X=100，持久反应器数量 0。调用 `AssocDimDependencyBodyBase.GetFromEntity` 返回宿主错误码 **3030** | 仅靠坐标未建立联动。错误发生于无显式关联的标注样本，未据此推断其他样本结果，也未将 3030 解释成无关联 |
+| O02 | 查询返回 AC1012、AC1013、AC1014、AC1500、AC1015、AC1800、AC1021 | 已验证查询。列表不证明实际写出或其他版本不可写 |
+| Q05 | 原生注册名为 `OLE2FRAME` | 已验证类型识别，未读取嵌入数据 |
+| O03 | 纸面中心 (90,70,0)，视图中心 (320,210)，比例 0.02，视图高度 3000，锁定状态开→关→开 | 单视口正常路径符合预期 |
+| O04 | 旋转角从 0° 改为 90°，样式开关从开改为关。恢复副本后五项与原布局一致，布局本身保持原值 | 副本恢复符合预期。模板含历史设备路径，介质和样式表为空，不能据此认定打印设备可用 |
+| T01～T03 | 样式 Standard，合并区、标题、尺寸、空白、字高、对齐、内容、插点和副本改值均符合预期。唯 `Cell.GetExtents()` 返回 X=51.5～98.5、Y=36.5～58.5 | 本样例比格线外框每侧内缩 1.5。禁止直接当格线坐标，也不固定加减 1.5 推算其他样式 |
+
+### m3mdi01 补测
+
+本轮 Lab DLL 的 SHA-256 为 `9D7A4D9B4B9708F0FB7D60CAF55EE47B1CD9725B96F54DEA516AB399229BD90B`。[前态](../../sandbox/m2/m3mdi01/lab/1.json)为空白 A，[接口回执](../../sandbox/m2/m3mdi01/lab/2.json)中 `dbmodAfter=0`。首轮已有字段复现，包括 D05 的 3030。新增观察如下。
+
+| 项 | 旁库实测 | 对后续实现的影响 |
+|---|---|---|
+| [2,1] 格线 | `Table.GetCellExtents(2,1,true,...)` 依次得 (50,60)、(100,60)、(50,35)、(100,35)，Z 均为 0。与格线预期一致 | 与 `Cell.GetExtents()` 返回的内缩区域分开使用。点序为左上、右上、左下、右下，直接串联会交叉 |
+| 被合并覆盖的 [0,1] | 空字符串，`IsEmpty=true`，`IsFormatEditable=true` | 两个布尔值不足以识别可编辑空白，先查合并范围 |
+| 真空白 [2,2] | `General`、`ContentTypes=Value`、`Contents.Count=0`、`IsEmpty=true` | 判断空白时不能只依赖内容类型 |
+| 图形块 | 克隆追加后，源表与副本均引用 2A8。副本改值并调用 `RecomputeTableBlock(true)` 后，源表仍为 2A8，副本为 2B6 | 不能在追加时就认定图形块已分离。重算后复查两表及块引用。当前观察不区分改值与重算哪个步骤触发分离 |
+
+### 宿主命令帮助核查
+
+核对本机浩辰 2026 安装目录 `Help` 下的官方帮助。以下是文档结论，未计入命令实测。
+
+- `gcad_gcr.chm` 中 `GCR_DIMREASSOCIATE.htm` 和 `GCR_DIMDISASSOCIATE.htm` 说明可对指定标注重建关联或解除关联，后者只处理当前空间、未锁图层上的关联标注。重新关联途中停止可能保留已完成的关联。禁止用全选未关联标注选项。文档未给出完整的托管参数序列。
+- `gcad_gug.chm` 中 `GUG_DIM_LABLE_DIMASSOC.htm` 提醒只关联一端也会被认作关联。需分别移动目标线两端，并移动非目标线作对照。`GUG_ET_DIMENSIONTOOLS_DIMREASSOC.htm` 对应的短命令仅恢复标注文字，不可替代几何重绑。
+- `gcad_gsv.chm` 中 `DIMASSOC.htm`、`OSNAPCOORD.htm` 和 `APERTURE.htm` 说明关联设置、键盘坐标与捕捉优先级、捕捉靶框大小。试验只读这些设置。
+- `gcad_gcr.chm` 中 `GCR_WMFOUT.htm` 说明原生命令 `WMFOUT` 接收文件名及选集。`FILEDIA=1` 会显示对话框，`FILEDIA=0` 才有文档所述的命令行路径提示。本轮不改设置、不运行该命令。

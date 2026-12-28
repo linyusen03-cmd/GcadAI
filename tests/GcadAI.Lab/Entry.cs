@@ -222,11 +222,12 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
 
     // The sole write transaction belongs to a fresh side database, never a document.
     private object CreateFixture(string alias, string path, Document? source = null, bool alternate = false,
-        bool emptyGeometry = false)
+        bool emptyGeometry = false, bool tables = false)
     {
         Check(alias is "B" or "C" or "E" or "F", "FIXTURE_TARGET");
         Check(!alternate || source != null, "NEED_A");
         Check(!emptyGeometry || (alternate && alias == "B"), "BOUNDS_TARGET");
+        Check(!tables || (alternate && alias == "C" && !emptyGeometry), "TABLE_TARGET");
         int originalMod = 0;
         string? paperSelection = null;
         if (source != null)
@@ -271,7 +272,8 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
             {
                 var model = (BlockTableRecord)tr.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db), OpenMode.ForWrite);
                 foreach (ObjectId id in model) Check(id.IsErased, "TEMPLATE_NOT_EMPTY");
-                if (alias == "E") BuildBlocks(db, tr, model);
+                if (tables) TablePair(db, tr, model);
+                else if (alias == "E") BuildBlocks(db, tr, model);
                 else if (alias == "F") BuildGrid(db, tr, model);
                 else
                 {
@@ -310,12 +312,17 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                         tr.AddNewlyCreatedDBObject(label, true);
                     }
                     else if (alias == "B") AddStandards(db, tr, model);
-                    else db.Insunits = UnitsValue.Undefined;
+                    else if (!tables) db.Insunits = UnitsValue.Undefined;
                     CheckSource();
                 }
                 tr.Commit();
             }
-            if (alternate && alias == "C") paperSelection = SelectExistingPaper(db);
+            if (tables)
+            {
+                db.TileMode = false;
+                Check(db.CurrentSpaceId == SymbolUtilityServices.GetBlockPaperSpaceId(db), "PAPER_SELECTION");
+            }
+            else if (alternate && alias == "C") paperSelection = SelectExistingPaper(db);
             CheckSource();
             RequireAbsent(temp);
             db.SaveAs(temp, DwgVersion.AC1032);
@@ -329,6 +336,7 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         using (var f = File.Open(path + ".sha256", FileMode.CreateNew, FileAccess.Write, FileShare.None))
             f.Write(Encoding.ASCII.GetBytes(sha256));
         hashes.Add(path, sha256);
+        if (tables) return new { path, sha256, alias, expectedTables = 2 };
         if (emptyGeometry) return new { path, sha256, alias, expectedCount = 3 };
         if (alternate)
         {
@@ -465,6 +473,19 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                     ReferenceEquals(active, opened.GetValueOrDefault("A")), "PROBE_A_ONLY");
                 RequireBlankSource(active!);
                 return ApiProbe(active!);
+            case "dimprobecreate" or "dimprobebind" or "dimprobenear" or "dimprobestart" or
+                "dimprobeend" or "dimprobeunbind" or "dimprobestatus":
+                Check(target == "A" && opened.Count == 1 && active != null &&
+                    ReferenceEquals(active, opened.GetValueOrDefault("A")), "PROBE_A_ONLY");
+                return DimensionProbe(active!, action);
+            case "fixturetables":
+                Check(target == "C" && active != null && ReferenceEquals(active, opened.GetValueOrDefault("A")),
+                    "NEED_A");
+                return CreateFixture(target, pathToActOn, active!, alternate: true, tables: true);
+            case "audittables":
+                Check(active != null && ReferenceEquals(active, opened.GetValueOrDefault(target)) &&
+                    target is "A" or "C" or "D", "NOT_TABLE_SAMPLE");
+                return AuditTables(active!);
             case "reviewclose" or "discardreviewed":
             {
                 // Only a fresh, authenticated review of this exact disposable fixture can
@@ -473,7 +494,7 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 reviewed = null;
                 Check(active != null && ReferenceEquals(active, opened.GetValueOrDefault(target)) &&
                       Paths.Equals(active.Name, pathToActOn) && Paths.Equals(active.Database.Filename, pathToActOn)
-                      && !invoking && expectedCommand == null, "NOT_ACTIVE");
+                      && !invoking && expectedCommand == null && queuedDim == null && !dimInside, "NOT_ACTIVE");
                 var state = target is "E" or "F" ? Audit(active!, target, false) : Inspect(active!, null);
                 string digest = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(state)));
                 if (action == "reviewclose")

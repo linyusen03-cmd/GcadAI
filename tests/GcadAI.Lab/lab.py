@@ -15,6 +15,8 @@ def main():
     parser.add_argument("run")
     parser.add_argument("action", choices=("status", "fixture", "fixtureannotated", "open", "activate", "close", "audit", "register",
                                          "reviewclose", "discardreviewed", "registersave", "apiprobe",
+                                         "fixturetables", "audittables", "dimprobecreate", "dimprobebind", "dimprobenear",
+                                         "dimprobestart", "dimprobeend", "dimprobeunbind", "dimprobestatus",
                                          "fixturestandards", "fixturelayout", "fixturebounds", "auditstandards", "auditlayout",
                                          "openreadonly", "inspectselection", "pickfirst", "clearfirst", "abort",
                                          "externaladd", "externaledit", "externalundo", "externalredo", "externalstatus",
