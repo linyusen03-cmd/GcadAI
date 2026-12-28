@@ -12,7 +12,8 @@ from .transport import MAX_FRAME
 READ_METHODS = ("get_layers", "get_selection", "query_entities", "verify_entities", "catalog", "read_block",
                 "read_group", "inspect_shared_block")
 WRITE_METHODS = ("create_entities_batch", "update_entities_batch", "create_layers_batch", "update_layers_batch",
-                 "isolate_block", "create_group", "update_group", "update_shared_definition", "erase_markers")
+                 "isolate_block", "create_group", "update_group", "update_shared_definition", "erase_markers",
+                 "erase_entities", "save", "save_as")
 _RESERVED = {
     "pid", "document_id", "space", "if_revision", "expected_insunits", "target", "coordinates",
     "session_id", "activation_id", "dry_run", "plan_id", "reuse_plan", "validationId", "output",
@@ -30,7 +31,8 @@ class Operations:
         self.last_read = None
         capabilities = client.call("capabilities")
         self._named_scope = expected_path is not None or capabilities.get("controlledWrite") is not True
-        self._methods = frozenset(capabilities.get("methods", ()))
+        self._gated = frozenset(capabilities.get("approvalMethods", ()))
+        self._methods = frozenset(capabilities.get("methods", ())) | self._gated
         active = client.current(expected_path)["active"]
         self._target = active["target"].copy()
         self._revision = active.get("revision")
@@ -102,20 +104,32 @@ class Operations:
             key = data.get("validationId")
             if not isinstance(key, str) or not key or not isinstance(data.get("preview"), dict):
                 raise ValueError("预检结果缺少有效编号或预演明细。")
-            self._plan = key, payload, deadline
+            if method in self._gated and (data.get("approvalRequired") is not True or
+                                          len(data.get("previewDigest", "")) != 64):
+                raise ValueError("缺少单次授权预检摘要。")
+            self._plan = key, payload, deadline, data.get("previewDigest")
             return data
 
-    def apply(self, validation_id, *, request_id=None, verify=None):
+    def apply(self, validation_id, *, request_id=None, verify=None, approval=None):
         """提交同一实例的冻结批次。无论提交结果如何，票据均不再次使用。"""
         with self._lock:
             if self._plan is None or self._plan[0] != validation_id:
                 raise ValueError("未找到对应的单次预检计划，请核对原请求的状态。")
-            key, payload, deadline = self._plan
+            key, payload, deadline, digest = self._plan
+            method = json.loads(payload)["method"]
+            if method in self._gated:
+                if approval != dict(decision="approve_once", expectedPath=self._target["expectedPath"],
+                                    validationId=key, method=method, previewDigest=digest):
+                    raise ValueError("需单独授权本张 DWG、指定操作、预检编号与影响摘要。")
+            elif approval is not None:
+                raise ValueError("不能将专项授权用于其他操作。")
             self._plan = None
             self._check_write()
             if time.monotonic() >= deadline:
                 raise ValueError("计划已过期，请重新核对目标和范围。")
             request = make_request("apply", request_id=request_id, validationId=key, **json.loads(payload))
+            if approval is not None:
+                request["approval"] = dict(approval)
 
             def check(reply):
                 if not isinstance(reply["data"].get("receipt"), dict):

@@ -122,6 +122,22 @@ internal static class GroupStore
         return Json.Import(Json.Export(actual));
     }
 
+#if GCADAI_CONTROLLED
+    internal static SortedDictionary<string, string> Digests(DrawingContext c)
+    {
+        var result = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var nod = c.Read<DBDictionary>(c.Db.NamedObjectsDictionaryId);
+        foreach (DBDictionaryEntry item in nod)
+        {
+            if (!item.Key.StartsWith("GCADAI_GROUP_V1_", StringComparison.OrdinalIgnoreCase)) continue;
+            string id = GroupData.Id(Load(c, nod, item.Key), "group_id");
+            if (Key(id) != item.Key || result.Count >= 128 || !result.TryAdd(id, Read(c, id).Digest()))
+                throw new Fault("GROUP_CONFLICT", "Unverified group index or more than 128 groups.");
+        }
+        return result;
+    }
+#endif
+
     internal static Obj Read(DrawingContext c, string groupId)
     {
         var nod = c.Read<DBDictionary>(c.Db.NamedObjectsDictionaryId);

@@ -85,7 +85,7 @@ internal static class Wire
         "read_block", "catalog", "read_group", "inspect_shared_block"];
     public static readonly string[] Writes = ["create_entities_batch", "update_entities_batch",
         "create_layers_batch", "update_layers_batch", "create_group", "update_group", "isolate_block",
-        "update_shared_definition", "erase_markers"];
+        "update_shared_definition", "erase_markers", "erase_entities", "save", "save_as"];
     public static readonly string[] ApprovalMethods = ["erase_entities", "update_shared_definition", "save", "save_as"];
     public static readonly string[] Prompts = ["point", "twoPoints", "two_points", "angle", "distance",
         "integer", "real", "string", "keyword", "entity", "selection"];
@@ -181,7 +181,7 @@ internal static class Wire
                 && w[2] - w[0] > 1e-6 && w[3] - w[1] > 1e-6, "BAD_WINDOW", "窗口应为有序的 WCS 矩形。");
         if (request.Action is "read" or "export_copy" || request.Method != null || request.Args.HasValue)
         {
-            IEnumerable<string> methods = request.Action == "read" ? Reads : request.Action == "export_copy" ? ["frame_copy"] : Writes.Concat(ApprovalMethods);
+            var methods = request.Action == "read" ? Reads : request.Action == "export_copy" ? ["frame_copy"] : Writes;
             Rejection.Require(request.Method != null && methods.Contains(request.Method) && request.Operations == null,
                 "BAD_METHOD", "方法不支持或批次格式冲突。");
             Rejection.Require(request.Args is { ValueKind: JsonValueKind.Object } args

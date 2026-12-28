@@ -14,7 +14,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run")
     parser.add_argument("action", choices=("status", "fixture", "fixtureannotated", "open", "activate", "close", "audit", "register",
-                                         "reviewclose", "discardreviewed",
+                                         "reviewclose", "discardreviewed", "registersave",
                                          "fixturestandards", "fixturelayout", "fixturebounds", "auditstandards", "auditlayout",
                                          "openreadonly", "inspectselection", "pickfirst", "clearfirst", "abort",
                                          "externaladd", "externaledit", "externalundo", "externalredo", "externalstatus"))
@@ -47,6 +47,8 @@ def main():
         parser.error("Automatic close is disabled for E and F")
     elif args.action == "register" and args.alias != "G":
         parser.error("Registration is limited to G")
+    elif args.action == "registersave" and args.alias != "D":
+        parser.error("In-place validation is limited to D")
     elif args.action == "openreadonly" and args.alias != "B":
         parser.error("Read-only opening is limited to B")
     elif args.action.startswith("external") and args.alias != "A":

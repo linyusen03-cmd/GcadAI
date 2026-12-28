@@ -117,6 +117,16 @@ internal sealed class Job(Identity host, Request request)
             }
             if (error is TransactionCleanupException && _committed == false) _committed = null;
             if (error is PreviewStateException) _committed = null;
+            if (Request.FileOperation && _committed != false)
+            {
+                lock (_gate)
+                {
+                    Finish(Host.Reply(Request, committed: _committed,
+                        code: _committed == true ? "SAVE_VERIFY_FAILED" : "SAVE_UNKNOWN",
+                        message: "保存未完成核验。已停写，请核对原请求、源文件、备份及输出路径，禁止重放。" + error.Message));
+                }
+                return;
+            }
             (code, message) = _committed switch
             {
                 null when error is PreviewStateException => ("PREVIEW_STATE_UNKNOWN", error.Message),

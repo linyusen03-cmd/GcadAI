@@ -54,9 +54,9 @@ internal static class PluginMetadata
                 or "get_ValidatedSettings" or "get_ValidatedConfig")
                 throw new InvalidDataException($"Disallowed CAD member {name}");
         }
-#if GCADAI_LAB_IO
+#if GCADAI_LAB_IO || GCADAI_CONTROLLED
         if (labMembers.Count != 2 || !labMembers.Contains("SaveAs") || !labMembers.Contains("Erase"))
-            throw new InvalidDataException("Unexpected gated Lab references");
+            throw new InvalidDataException("Unexpected gated save or erase references");
 #else
         if (labMembers.Count != 0) throw new InvalidDataException("No SaveAs/Erase in an ordinary package");
 #endif

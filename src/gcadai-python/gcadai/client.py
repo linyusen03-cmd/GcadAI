@@ -180,13 +180,19 @@ class Client:
             if controlled:
                 if self._bound is None or PureWindowsPath(target["expectedPath"]).suffix.lower() != ".dwg":
                     raise ValueError("请先核对并绑定已打开的 DWG 完整路径。")
-                if action == "export_copy" or request.get("method") in ("update_shared_definition", "erase_markers"):
-                    raise ValueError("受控读写版不允许另存、删除或修改共享定义。")
+                method = request.get("method")
+                if action == "export_copy" or method == "erase_markers":
+                    raise ValueError("禁止在受控版中使用试验专用操作。")
+                if method in ("save", "save_as", "erase_entities", "update_shared_definition"):
+                    if method not in self._cap.get("approvalMethods", ()):
+                        raise ValueError("当前插件不支持这项单次授权。")
+                    if action == "apply" and not isinstance(request.get("approval"), dict):
+                        raise ValueError("缺少本次操作的专项授权。")
             elif not any(_same_path(target["expectedPath"], p) for p in self._cap.get("testPaths", [])):
                 raise ValueError("此操作仅适用于会话明确授权的测试副本模型空间。")
         self._bound = target.copy()
 
-    def _check_response(self, reply, ref, action, target=None):
+    def _check_response(self, reply, ref, action, target=None, *, method=None, history=False):
         if (not isinstance(reply, dict) or type(reply.get("version")) is not int or reply["version"] != 2
                 or reply.get("channel") != "dotnet" or reply.get("processId") != self.endpoint.pid
                 or reply.get("sessionId") != self.endpoint.session_id or reply.get("requestId") != ref
@@ -199,8 +205,17 @@ class Client:
         if action in _TARGET and (not _valid_target(reply, self.endpoint.session_id)
                                   or (target is not None and not _matches(reply, target))):
             raise OSError("响应的目标文档或激活序号不匹配。")
-        if action in _WRITE and (reply.get("committed") is not True or reply.get("saved") is not False):
-            raise OSError("提交状态异常。")
+        if action in _WRITE:
+            receipt = reply["data"].get("receipt")
+            if history and isinstance(receipt, dict):
+                method = receipt.get("mode")
+            saving = action == "apply" and method in ("save", "save_as")
+            if reply.get("committed") is not True or reply.get("saved") is not saving:
+                raise OSError("提交或保存状态异常。")
+            if saving and (not isinstance(receipt, dict) or receipt.get("mode") != method
+                           or receipt.get("disk_verified") is not True or receipt.get("source") != reply["expectedPath"]
+                           or receipt.get("source_saved") is not (method == "save")):
+                raise OSError("缺少可信的磁盘读回结果。")
 
     def _history(self, request, result):
         data = result["data"]
@@ -216,7 +231,7 @@ class Client:
         if not isinstance(original, dict) or original.get("action") not in (*_WRITE, "prompt", "preview", "export_copy"):
             raise OSError("历史记录格式错误。")
         self._check_response(original, ref, pending[1] if pending else original.get("action"),
-                             pending[2] if pending else None)
+                             pending[2] if pending else None, history=True)
         if pending and not _matches(original, pending[2]):
             raise OSError("历史记录与未决写入的文档或激活序号不一致。")
         if pending and original.get("committed") is False:
@@ -241,7 +256,11 @@ class Client:
             try:
                 raw = self._pipe.exchange(body, self.timeout if timeout is None else timeout)
                 result = json.loads(raw.decode("utf-8"))
-                self._check_response(result, ref, action, request.get("target"))
+                self._check_response(result, ref, action, request.get("target"), method=request.get("method"))
+                if (result["ok"] and action == "apply" and request.get("method") in ("save", "save_as")
+                        and result["data"]["receipt"].get("destination") !=
+                        request["args"].get("destination", request["target"]["expectedPath"])):
+                    raise OSError("保存位置与预检不一致。")
                 if action == "capabilities" and result["ok"]:
                     cap = result["data"]
                     if (cap.get("protocol") != 2 or not isinstance(cap.get("testPaths"), list)

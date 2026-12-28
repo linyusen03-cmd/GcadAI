@@ -53,7 +53,8 @@
       ]
     },
     "saved": {
-      "const": false
+      "type": ["boolean", "null"],
+      "description": "True only after verifying the saved DWG. Null means persistence is unresolved."
     },
     "data": {
       "type": [

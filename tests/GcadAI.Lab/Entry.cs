@@ -408,6 +408,26 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         var docs = App.DocumentManager;
         Check(docs.IsApplicationContext, "CONTEXT");
         var active = docs.MdiActiveDocument;
+        if (action == "registersave")
+        {
+            // Observe an already saved test D. Never accept a replacement for an
+            // existing user file, or any model other than the four fixed objects.
+            CheckGrant();
+            string path = fixtures["D"];
+            Check(target == "D" && hashes[path] == FixtureHash && active != null && active.IsActive &&
+                Paths.Equals(active.Name, path) && Paths.Equals(active.Database.Filename, path) &&
+                App.IsQuiescent && active.Editor.IsQuiescent && Sys("CMDACTIVE") == 0 && (Sys("DBMOD") & 1) == 0,
+                "SAVE_SCOPE");
+            string sha = ExportDigest(path);
+            Check(sha != FixtureHash && Digest(path) == sha, "SAVE_DIGEST");
+            string expected = FrameDigest(active!.Database);
+            using var disk = new Database(false, true);
+            disk.ReadDwgFile(path, FileOpenMode.OpenForReadAndAllShare, false, "");
+            disk.CloseInput(true);
+            Check(FrameDigest(disk) == expected && Digest(path) == sha, "SAVE_MODEL");
+            hashes[path] = sha;
+            return new { path, sha256 = sha, frameDigest = expected };
+        }
         var opened = new Dictionary<string, Document>();
         foreach (Document doc in docs)
         {

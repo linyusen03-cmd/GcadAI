@@ -98,6 +98,12 @@ def standards(test):
     require(response["ok"] and not response["saved"] and response["committed"] is False
             and Path(response["data"]["path"]).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n",
             "Expected native PNG")
+    empty = test.cad.send(make_request("preview", target=t, coordinates=UNITS,
+                                       window=[90000, 90000, 91000, 91000]), timeout=90)
+    test.log("empty_preview", empty)
+    require(empty["code"] == "EMPTY_PREVIEW" and not empty["ok"] and empty["committed"] is False
+            and test.lab("auditstandards", "B") == base and test.cad.current(path)["active"] == after,
+            "Failed preview changed source or returned a blank image")
     print("Pristine preview passed; layers, styles, entities and DBMOD unchanged")
 
 

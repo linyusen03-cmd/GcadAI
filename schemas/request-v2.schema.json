@@ -280,6 +280,18 @@
         "validationId": {
           "$ref": "#/$defs/id"
         },
+        "approval": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "decision": { "const": "approve_once" },
+            "expectedPath": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "validationId": { "$ref": "#/$defs/id" },
+            "method": { "enum": ["erase_entities", "update_shared_definition", "save", "save_as"] },
+            "previewDigest": { "type": "string", "pattern": "^[0-9A-F]{64}$" }
+          },
+          "required": ["decision", "expectedPath", "validationId", "method", "previewDigest"]
+        },
         "method": {
           "$ref": "#/$defs/writeMethod"
         },
@@ -803,7 +815,10 @@
         "update_group",
         "isolate_block",
         "update_shared_definition",
-        "erase_markers"
+        "erase_markers",
+        "erase_entities",
+        "save",
+        "save_as"
       ]
     }
   }

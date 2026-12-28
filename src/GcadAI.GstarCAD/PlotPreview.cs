@@ -155,11 +155,12 @@ internal static class PlotPreview
                 device.Invalidate();
                 device.Update();
                 var pixel = center.TransformBy(view.WorldToDeviceMatrix);
+                Rejection.Require(Math.Abs(pixel.X - width / 2) <= 1 && Math.Abs(pixel.Y - height / 2) <= 1,
+                    "BAD_PREVIEW", "离屏设备返回的视窗与请求范围不符。");
                 using var bitmap = view.GetSnapshot(new System.Drawing.Rectangle(0, 0, width, height));
                 Rejection.Require(bitmap != null && bitmap.Width == width && bitmap.Height == height,
                     "NO_PREVIEW", "离屏图像无效。");
-                Rejection.Require(HasContent(bitmap!), "EMPTY_PREVIEW",
-                    $"所选窗口没有可见内容，未输出空白图。中心 {pixel}, 宽 {view.FieldWidth}, 高 {view.FieldHeight}, 可见 {view.IsVisible}");
+                Rejection.Require(HasContent(bitmap!), "EMPTY_PREVIEW", "所选窗口无可见内容，未输出空白图。");
                 job.BeginExport();
                 using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
                 bitmap!.Save(file, System.Drawing.Imaging.ImageFormat.Png);

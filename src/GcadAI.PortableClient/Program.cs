@@ -17,6 +17,7 @@ internal static class Program
         "create_entities_batch", "update_entities_batch", "create_layers_batch",
         "update_layers_batch", "create_group", "update_group", "isolate_block"
     };
+    private static readonly string[] Gated = { "erase_entities", "update_shared_definition", "save", "save_as" };
 
     private static readonly Dictionary<string, string> Options = new(StringComparer.Ordinal);
     private static readonly string Plans = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plans");
@@ -107,9 +108,24 @@ internal static class Program
         var keys = new[] { "version", "requestId", "action", "target", "coordinates", "method", "args", "validationId" };
         Check(plan.Count == keys.Length && keys.All(plan.ContainsKey) && Equals(plan["version"], 2) && Id((string)plan["requestId"]) &&
               Equals(plan["action"], "apply") && Equals(plan["validationId"], id) &&
-              Methods.Contains((string)plan["method"]) && SameTarget(target, (Obj)plan["target"]) &&
+              (Methods.Contains((string)plan["method"]) || Gated.Contains((string)plan["method"])) &&
+              SameTarget(target, (Obj)plan["target"]) &&
               Equals(args["if_revision"], active["revision"]) && Equals(args["expected_insunits"], active["insunits"]) &&
               Equals(((Obj)plan["coordinates"])["unit"], active["unit"]), "Stale or changed plan.", "STALE_PLAN");
+        if (Gated.Contains((string)plan["method"]))
+        {
+            Check(Option("approval") != null, "This specific plan requires --approval FILE.", "APPROVAL_REQUIRED");
+            var fileName = Required("approval");
+            Check(new FileInfo(fileName).Length <= 8192, "Approval file too large.");
+            var consent = Parse(File.ReadAllText(fileName, Utf8));
+            Check(consent.Count == 5 && Equals(consent["decision"], "approve_once") &&
+                  Equals(consent["method"], plan["method"]) && Equals(consent["validationId"], id) &&
+                  Equals(consent["expectedPath"], target["expectedPath"]) &&
+                  consent["previewDigest"] is string digest && Regex.IsMatch(digest, @"\A[A-F0-9]{64}\z"),
+                  "Approval does not match this plan.", "APPROVAL_MISMATCH");
+            plan["approval"] = consent;
+        }
+        else Check(Option("approval") == null, "Approval is not valid for this method.", "APPROVAL_MISMATCH");
         return plan;
     }
 
@@ -119,9 +135,19 @@ internal static class Program
         result.TryGetValue("receipt", out var token);
         result.Remove("receipt");
         if (!Equals(result["ok"], true)) return result;
-        Check(Equals(result["committed"], true) && Equals(result["saved"], false) &&
+        bool saving = request.TryGetValue("method", out var method) && method is "save" or "save_as";
+        Check(Equals(result["committed"], true) && Equals(result["saved"], saving) &&
               result["data"] is Obj data && Equals(data["verified"], true), "Unverified result. Check the original ID.",
               "UNVERIFIED_COMMIT");
+        if (saving)
+        {
+            var proof = (Obj)((Obj)result["data"])["receipt"];
+            var path = ((Obj)request["target"])["expectedPath"];
+            var destination = Equals(method, "save") ? path : ((Obj)request["args"])["destination"];
+            Check(Equals(proof["mode"], method) && Equals(proof["disk_verified"], true) &&
+                  Equals(proof["source"], path) && Equals(proof["destination"], destination) &&
+                  Equals(proof["source_saved"], Equals(method, "save")), "Unexpected save receipt.", "UNVERIFIED_COMMIT");
+        }
         if (result.ContainsKey("replayed")) return result;
         Check(token is string t && Id(t), "Missing acknowledgment token.", "RECEIPT_PENDING");
         var ack = Request("acknowledge");
@@ -129,8 +155,8 @@ internal static class Program
         ack["referenceId"] = request["requestId"];
         ack["receipt"] = token;
         var received = client.Call(ack);
-        Check(Equals(received["ok"], true) && received["data"] is Obj proof &&
-              Equals(proof["referenceId"], request["requestId"]) && Equals(proof["received"], true),
+        Check(Equals(received["ok"], true) && received["data"] is Obj ackData &&
+              Equals(ackData["referenceId"], request["requestId"]) && Equals(ackData["received"], true),
               "Check the original ID. Do not repeat.", "RECEIPT_PENDING");
         return result;
     }
@@ -184,7 +210,9 @@ internal static class Program
             Check(action == "validate", "Unsupported operation.");
         }
         string method = Required("method");
-        Check(action == "read" || Methods.Contains(method), "Method not enabled.", "SCOPE_DENIED");
+        Check(action == "read" || Methods.Contains(method) ||
+              Gated.Contains(method) && cap.TryGetValue("approvalMethods", out var gated) &&
+              ((object[])gated).Contains(method), "Method not enabled.", "SCOPE_DENIED");
         var parameters = Input();
         foreach (var field in new[] { "document_id", "space", "if_revision", "expected_insunits", "target",
                                      "coordinates", "validationId", "dry_run", "reuse_plan", "plan_id" })
@@ -237,7 +265,7 @@ internal static class Program
         try
         {
             if (argv.Length == 0 || argv[0] is "help" or "--help")
-                return Print(new Obj { ["ok"] = true, ["usage"] = "gcadai.exe discover|current|documents|status|capabilities|read|validate|apply|undo|preview|request_status [--pid N --session ID] [--path DWG] [--method NAME --input JSON_FILE] [--plan ID] [--source REQUEST_ID]" });
+                return Print(new Obj { ["ok"] = true, ["usage"] = "gcadai.exe discover|current|documents|status|capabilities|read|validate|apply|undo|preview|request_status [--pid N --session ID] [--path DWG] [--method NAME --input JSON_FILE] [--plan ID --approval JSON_FILE] [--source REQUEST_ID]", ["approvalMethods"] = Gated });
             string action = argv[0];
             string[] allowed = action switch
             {
@@ -245,7 +273,7 @@ internal static class Program
                 "current" => new[] { "path" },
                 "read" => new[] { "path", "method", "input", "binding" },
                 "validate" => new[] { "path", "method", "input" },
-                "apply" => new[] { "path", "plan" },
+                "apply" => new[] { "path", "plan", "approval" },
                 "undo" => new[] { "path", "source" },
                 "preview" => new[] { "path", "input" },
                 "request_status" => new[] { "source" },
