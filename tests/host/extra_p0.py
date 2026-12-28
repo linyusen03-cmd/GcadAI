@@ -16,6 +16,9 @@ ROOT = next(p for p in Path(__file__).resolve().parents if (p / "GcadAI.sln").is
 HERE = ROOT / "tests/host"
 TEMPLATE = "7B84A7298D7798465015FD8AEDC5214A056B885D93C7FA2F748FBDAA5706FF54"
 SCENARIOS = {
+    "field": ("A", "P01 S07"), "pair": ("A", "T07"),
+    "plain": ("C", "P01"), "drift": ("A", "P01 S07"),
+    "large": ("B", "S06 E01"), "nodes": ("B", "P01 D03"),
     "mdi": ("A", "S01 S07 S08"), "standards": ("B", "S03 E02 Q01 O01"),
     "layers": ("B", "E02"), "bounds": ("B", "Q02"), "layout": ("C", "S02"),
     "grid": ("F", "S02 S05 S06 Q02"), "nested": ("E", "S05 B03"),
@@ -92,6 +95,8 @@ def run(args, out):
 
         def lab(self, action, key=None):
             allowed = {("status", None)}
+            if args.case == "drift":
+                allowed.add(("framedrift", "A"))
             if args.case == "mdi":
                 allowed |= {(name, k) for name in ("activate", "open", "close") for k in "ABC"}
                 allowed.add(("openreadonly", "B"))
@@ -396,7 +401,116 @@ def run(args, out):
         log("human_input", dict(action=action, file=evidence.name, sha256=digest(evidence), target=target))
 
     with c:
-        if args.case in ("create", "reopen", "reread"):
+        if args.case == "large":
+            from large_read import Large
+
+            class ManyCircles(Large):
+                def __init__(self):
+                    self.cad, self.base, self.log, self.target = c, base, log, target
+
+                def lab(self, action, alias=None):
+                    return site.lab(action, alias)
+
+                def state(self):
+                    saved = c.current(str(path))
+                    now = saved["active"]
+                    require(now["target"] == target and now["cmdActive"] == 0 and now["writeEnabled"]
+                            and not now["isReadOnly"] and now["unit"] == "mm" and not saved["blocked"]
+                            and not saved["pendingWriteId"] and saved["pluginVersion"] == start["version"]
+                            and {d["path"] for d in saved["documents"]} == {str(template), str(path)},
+                            "Wrong large fixture")
+                    return saved
+
+            require(args.run.startswith("m3large"), "Require the large-fixture guard")
+            ManyCircles().measure()
+        elif args.case == "nodes":
+            from rack_nodes import Rack, identify, BASE, WINDOW
+
+            class Nodes(Rack):
+                def __init__(self):
+                    self.cad, self.base, self.log, self.target = c, base, log, target
+
+            rack = Nodes()
+            rack.execute("create", False)
+            before = rack.snapshot()[1]
+            identify(before, BASE)
+            info = c.call("preview", target=target, window=WINDOW,
+                          coordinates={"frame": "WCS", "unit": "mm", "angleUnit": "deg"})
+            picture = Path(info["path"])
+            require(picture.parent == runtime.parent / "sandbox/previews" and picture.stat().st_size == info["bytes"]
+                    and picture.read_bytes().startswith(b"\x89PNG\r\n\x1a\n") and rack.snapshot()[1] == before,
+                    "Node image or protected model changed")
+            log("preview_png", dict(path=info["path"], sha256=digest(picture)))
+            rack.execute("edit", False)
+        elif args.case == "field":
+            from input_frame import InputFrame
+            require(len(first["documents"]) == 1 and site.lab("status")["model"]["count"] == 0, "Need blank A")
+
+            class HumanFrame(InputFrame):
+                def __init__(self):
+                    self.run, self.pid, self.session = args.run, args.pid, args.session
+                    self.cad, self.base, self.out, self.target = c, base, out, target
+
+            user = HumanFrame()
+            for kind, label, opts, code in (
+                    ("two_points", "第1步 输入 100,100 回车", {"second_message":"第1步 第二点按一次 Esc"}, "CANCELLED"),
+                    ("real", "第2步 输入 12000 回车", {"min":1, "max":10000}, "OUT_OF_RANGE"),
+                    ("integer", "第3步 等两秒再输入 3 回车", {"timeout_ms":500}, "TIMEOUT")):
+                answer = user.ask(kind, label, **opts)
+                current = c.current(str(path))["active"]
+                require(answer["code"] == code and current["cmdActive"] == 0 and current["dbmod"] == a["dbmod"]
+                        and not model(Operations(c, str(path))) and site.lab("status")["model"]["count"] == 0,
+                        "Cancel, rejection or timeout failed")
+            user.execute("frame")
+        elif args.case == "pair":
+            require(len(first["documents"]) == 1 and site.lab("status")["model"]["count"] == 0, "Require blank A")
+            site.begin()
+            rows = [dict(type="Polyline", layer="0", closed=False, vertices=[[100,100,0],[600,100,0],[850,400,0]]),
+                    dict(type="Polyline", layer="0", closed=True, vertices=[[1050,200,0],[1600,200,0],[1320,550,0]])]
+            site.batch("create_entities_batch", {"entities": rows})
+            require(site.lab("status")["model"]["count"] == 2, "Wrong pair")
+        elif args.case == "plain":
+            from plain_cases import PlainCase
+
+            class Ordinary(PlainCase):
+                def __init__(self):
+                    self.cad, self.path, self.log, self.target = c, str(path), log, target
+            Ordinary().execute("roundtrip", "left")
+        elif args.case == "drift":
+            from parametric_frame import update_group
+            require(args.run.startswith("m3drift") and len(first["documents"]) == 1 and a["dbmod"] == 0,
+                    "Use a fresh drift fixture")
+            frame = FrameTrial()
+            frame.run("create")
+            op = Operations(c, str(path))
+            before, original = frame.read(op, Frame())
+            values = update_group(before, span=6000)
+            plan = op.validate("update_group", values)
+            log("frozen", plan)
+            proof = site.lab("framedrift", "A")
+            log("external", proof)
+            live = model(Operations(c, str(path)))
+            edits = [x for x, y in zip(live, original, strict=True) if x != y]
+            require(len(edits) == 1 and edits[0]["handle"] == proof["handle"]
+                    and edits[0]["end"] == [0, 2050, 0], "Independent column mismatch")
+            frozen = make_request("apply", validationId=plan["validationId"],
+                                  **op._fields("update_group", values, write=True))
+            site.reject(frozen, {"STALE_PLAN", "STALE_READ", "GROUP_CHANGED"})
+            for action in ("read", "validate"):
+                try:
+                    check = Operations(c, str(path))
+                    if action == "read":
+                        check.read("read_group", {"group_id": "rack-01"})
+                    else:
+                        check.validate("update_group", values)
+                except GcadError as exc:
+                    log("rejected_drift", exc.response)
+                    require(exc.response["code"] == "GROUP_CHANGED" and not exc.response["committed"],
+                            "Unexpected conflict")
+                else:
+                    raise RuntimeError("A stale group was accepted")
+            require(model(Operations(c, str(path))) == live, "Unapproved repair or overwrite")
+        elif args.case in ("create", "reopen", "reread"):
             if args.case == "reread":
                 FrameTrial().read(Operations(c, str(path)), Frame())
             else:

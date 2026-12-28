@@ -110,7 +110,9 @@ def blocks(site):
                     attributes={"ID": f"ID-{i+1:04d}", "CAP": "2000"})
 
     def definition():
-        return site.read("read_block", path=[handles[0]])
+        # read_block.path includes the selected reference's own etag. Use an
+        # untouched instance as the definition witness even when #1 is edited.
+        return site.read("read_block", path=[handles[-1]])
 
     handles = []
 

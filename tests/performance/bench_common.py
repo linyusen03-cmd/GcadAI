@@ -61,7 +61,7 @@ def options(channel):
     parser.add_argument("--alias", choices=["A", "F"], default="A")
     choices = ["read", "lines"]
     if channel == "net":
-        choices += ["prepare", "setup-lines"]
+        choices += ["prepare", "setup-lines", "confirm-view", "fresh-lines"]
     else:
         parser.add_argument("--allow-cleanup", action="store_true")
     parser.add_argument("--case", required=True, choices=choices)
@@ -104,6 +104,7 @@ class Trial:
         self.layer = "M36_BENCH_" + args.run
         purpose = "lines" if args.case.endswith("lines") else "grid"+str(args.size)
         self.ticket = self.base / f"benchmark-{args.alias}-{purpose}.json"
+        self.confirmation = self.ticket.with_suffix(".confirmed.json")
         self.binding = dict(path=str(self.path), pid=args.pid, start=ticks, session=args.session, run=args.run,
                             alias=args.alias, sha256=self.hash, binary=self.dll, purpose=purpose, layer=self.layer)
         name = f"bench-{args.run}-{channel}-{args.case}-{args.size}-{uuid4().hex}.jsonl"
@@ -125,6 +126,16 @@ class Trial:
         require(self.ticket.resolve(strict=True) == self.ticket and self.ticket.stat().st_nlink == 1, "Bad baseline")
         saved = json.loads(self.ticket.read_text("utf8"))
         require(saved["binding"] == self.binding, "Not prepared in this session")
+        if self.args.case == "read" and self.args.size >= 10000 and "window" in saved["evidence"] and self.confirmation.exists():
+            require(self.confirmation.resolve(strict=True) == self.confirmation and self.confirmation.stat().st_nlink == 1,
+                    "Redirected confirmation")
+            updated = json.loads(self.confirmation.read_text("utf8"))
+            evidence = saved["evidence"]
+            require(updated["binding"] == self.binding and updated["prior_sha"] == digest(self.ticket)
+                    and evidence["dbmod"] ^ updated["dbmod"] in (4, 16, 20)
+                    and all(evidence[k] == updated[k] for k in ("full", "window")), "Invalid grid confirmation")
+            saved["confirmation"] = updated
+            evidence["dbmod"] = updated["dbmod"]
         self.log("baseline", saved)
         return saved["evidence"]
 
@@ -136,7 +147,7 @@ class Trial:
 
     def measure(self, fn):
         modes = [self.args.scope] if self.args.scope != "both" else ["full", "window"]
-        for mode in (["lines"] if self.args.case == "lines" else modes):
+        for mode in (["lines"] if self.args.case in ("lines", "fresh-lines") else modes):
             samples = []
             for index in range(4):
                 self.log("begin", dict(mode=mode, index=index))

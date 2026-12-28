@@ -132,6 +132,14 @@ def run(t):
             rows[h] = value
         return rows, reads
 
+    # Cache only stable type/member combinations. Avoid rebuilding a dynamic
+    # pywin32 wrapper and looking up type information for every new object.
+    def invoke(obj, group, member, flags, result, *values):
+        key = (group, member)
+        if key not in _ids:
+            _ids[key] = obj.GetIDsOfNames(member)
+        return obj.Invoke(_ids[key], 0, flags, result, *values)
+
     def once(mode):
         single_host(args.pid)
         t.verify()
@@ -144,12 +152,13 @@ def run(t):
                 if index and index % 200 == 0:
                     state(index)
                 if item["type"] == "Line":
-                    obj = model.AddLine(vector(item["start"]), vector(item["end"]))
+                    obj = invoke(model._oleobj_, "space", "AddLine", 1, True, vector(item["start"]), vector(item["end"]))
                 else:
-                    obj = model.AddText(item["text"], vector(item["position"]), item["height"])
-                    obj.StyleName = item["text_style"]
-                obj.Layer = layer
-                h = str(obj.Handle).upper()
+                    obj = invoke(model._oleobj_, "space", "AddText", 1, True, item["text"], vector(item["position"]),
+                                 float(item["height"]))
+                    invoke(obj, "text", "StyleName", 4, False, item["text_style"])
+                invoke(obj, "entity", "Layer", 4, False, layer)
+                h = str(get_raw(obj, "Handle")).upper()
                 require(h not in created, "Reused write handle")
                 created[h] = obj
             timing["create_s"] = clock() - start
@@ -159,6 +168,11 @@ def run(t):
             selection.Clear()
             selection.Select(0, vector((*WINDOW[:2], 0)), vector((*WINDOW[2:], 0)))
             rows, reads = inspect(selection)
+            # Native selection uses display tolerance. Refine actual endpoints
+            # to the same world-coordinate containment used by the .NET worker.
+            timing["selection_candidates"] = len(rows)
+            rows = {h: row for h, row in rows.items() if all(
+                WINDOW[0] <= p[0] <= WINDOW[2] and WINDOW[1] <= p[1] <= WINDOW[3] for p in row[2:4])}
         else:
             rows, reads = inspect(model)
         end = clock()
@@ -179,9 +193,10 @@ def run(t):
             for i, (h, obj) in enumerate(created.items()):
                 if i % 100 == 0:
                     state(2*n-i)
-                require(str(obj.Handle).upper() == h and obj.Layer == layer and obj.OwnerID == owner
-                        and obj.ObjectName == "AcDb" + rows[h][0], "Object changed, stopping cleanup")
-                obj.Delete()
+                require(str(get_raw(obj, "Handle")).upper() == h and get_raw(obj, "Layer") == layer
+                        and get_raw(obj, "OwnerID") == owner and get_raw(obj, "ObjectName") == "AcDb" + rows[h][0],
+                        "Object changed, stopping cleanup")
+                invoke(obj, "entity", "Delete", 1, False)
             state(0)
             require(not inspect(model)[0], "Residual objects")
             timing.update(cleanup_s=clock()-cleanup, cleanup_kind="explicit_current_round_only", restored=True)

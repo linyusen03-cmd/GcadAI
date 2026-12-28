@@ -1,0 +1,634 @@
+{
+  "version": "0.3.0-m3.6.0-rc.1",
+  "source": "2911b2fda67dba34b81b7805cf048c0d0c49081e",
+  "package": "m3-9b9f00b6bc9e",
+  "delivery": "artifacts/delivery/M3.6.0-rc.1/GcadAI.Plugin.dll",
+  "sha256": "9B9F00B6BC9E3804F03A2CD0A73F0F5285D401B197EC4B9125C7C2E1A63742EA",
+  "client": "1483897d7e3a4df0a9b51ae67fe1c32a",
+  "labOnly": "m3-3a92110c65c9",
+  "runs": {
+    "m3rcbasic": {
+      "regression3": [
+        "basic"
+      ]
+    },
+    "m3rcsheet": {
+      "regression3": [
+        "sheet"
+      ]
+    },
+    "m3rcpick": {
+      "regression3": [
+        "pickfirst"
+      ]
+    },
+    "m3rcwork": {
+      "regression3": [
+        "engineering"
+      ]
+    },
+    "m3rcrack": {
+      "regression3": [
+        "rack"
+      ]
+    },
+    "m3rccurves": {
+      "regression3": [
+        "curves"
+      ]
+    },
+    "m3assets02": {
+      "regression3": [
+        "blocks"
+      ]
+    },
+    "m3rcrecovery": {
+      "regression3": [
+        "recovery"
+      ]
+    },
+    "m3drift01": {
+      "extra_p0": [
+        "drift"
+      ]
+    },
+    "m3rcplain": {
+      "extra_p0": [
+        "plain"
+      ]
+    },
+    "m3rcnodes": {
+      "extra_p0": [
+        "nodes"
+      ]
+    },
+    "m3large01": {
+      "extra_p0": [
+        "large"
+      ]
+    },
+    "m3rcmdi": {
+      "extra_p0": [
+        "mdi"
+      ]
+    },
+    "m3rcstyles": {
+      "extra_p0": [
+        "standards"
+      ]
+    },
+    "m3rclayout": {
+      "extra_p0": [
+        "layout"
+      ]
+    },
+    "m3rcgrid": {
+      "extra_p0": [
+        "grid"
+      ]
+    },
+    "m3rcbounds": {
+      "extra_p0": [
+        "bounds"
+      ]
+    },
+    "m3rclayers": {
+      "extra_p0": [
+        "layers"
+      ]
+    },
+    "m3rcshared": {
+      "extra_p0": [
+        "nested",
+        "shared",
+        "isolate",
+        "attributes"
+      ]
+    },
+    "m3rcerase": {
+      "extra_p0": [
+        "erase"
+      ]
+    },
+    "m3rcobserve": {
+      "extra_p0": [
+        "observe"
+      ]
+    },
+    "m3rcbridge": {
+      "extra_p0": [
+        "recover"
+      ]
+    },
+    "m3rcpersist": {
+      "extra_p0": [
+        "create",
+        "copy",
+        "save",
+        "reread",
+        "reopen"
+      ]
+    },
+    "m3ha02": {
+      "extra_p0": [
+        "field",
+        "pair",
+        "manual_escape",
+        "manual_select",
+        "vertices"
+      ]
+    },
+    "m3rctab": {
+      "mdi3": [
+        ""
+      ],
+      "tables3": [
+        "all"
+      ]
+    },
+    "m3rcpaper": {
+      "tables3": [
+        "paper"
+      ]
+    },
+    "m3rcclone": {
+      "tables3": [
+        "preview"
+      ]
+    },
+    "m3rcformat": {
+      "tables3": [
+        "formatted"
+      ]
+    },
+    "m3rcann": {
+      "annotations3": [
+        ""
+      ]
+    },
+    "m3rcd05g": {
+      "dimension_more": [
+        "reopen"
+      ]
+    },
+    "m3rcd05u": {
+      "dimension_more": [
+        "undo"
+      ]
+    },
+    "m3rcgeom": {
+      "boundaries3": [
+        ""
+      ]
+    },
+    "m3rcblk": {
+      "blocks3": [
+        "both"
+      ]
+    },
+    "m3rcdxf": {
+      "embedded_sample": [
+        ""
+      ],
+      "vector_export": [
+        "dxf"
+      ]
+    },
+    "m3rcwmf": {
+      "vector_export": [
+        "wmf"
+      ]
+    },
+    "m3rcv1": {
+      "viewports3": [
+        ""
+      ],
+      "pdf3": [
+        "paper",
+        "layout",
+        "scale"
+      ]
+    },
+    "m3rcv2": {
+      "viewports3": [
+        ""
+      ]
+    },
+    "m3rcpdf": {
+      "pdf3": [
+        "model"
+      ]
+    },
+    "m3rcledger": {
+      "engineering3": [
+        "ledger"
+      ]
+    },
+    "m3rcpages": {
+      "engineering3": [
+        "pages"
+      ]
+    },
+    "m3rcvis": {
+      "engineering3": [
+        "pages"
+      ]
+    }
+  },
+  "workflows": {
+    "S01": {
+      "runs": [
+        "m3rcmdi",
+        "m3rctab",
+        "m3ha01",
+        "m3hb01",
+        "m3ha02"
+      ],
+      "scope": "同名异目录、只读、多实例、空文档、切回、重开、重启后凭据失效。未命名图拒写另有离线检查。"
+    },
+    "S02": {
+      "runs": [
+        "m3rclayout",
+        "m3rcgrid",
+        "m3rccurves",
+        "m3rcv1"
+      ],
+      "scope": "毫米、米、无单位图、旋转 UCS 与大坐标标高。纸空间表格和浮动视口按独立能力限制。"
+    },
+    "S03": {
+      "runs": [
+        "m3rcstyles",
+        "m3rcbasic",
+        "m3rclayers"
+      ],
+      "scope": "核对同前缀样式、7 个对象分页、三种受保护层及图层汇总。"
+    },
+    "S04": {
+      "runs": [
+        "m3rcpick",
+        "m3ha02"
+      ],
+      "scope": "空集、预选、已失效的选择游标、真实多选及取消。选择操作后读回。"
+    },
+    "S05": {
+      "runs": [
+        "m3assets02",
+        "m3rcgrid",
+        "m3rcshared"
+      ],
+      "scope": "包含、跨窗及相交但不包含的反例，核对普通块、嵌套路径和线段。"
+    },
+    "S06": {
+      "runs": [
+        "m3rcgrid",
+        "m3rcbasic",
+        "m3large01"
+      ],
+      "scope": "1 万条直线及 10 万对象分页。核对句柄、坐标和跨页变更，旧版本读请求拒绝。"
+    },
+    "S07": {
+      "runs": [
+        "m3rcbasic",
+        "m3rcrecovery",
+        "m3rcbridge"
+      ],
+      "scope": "事务中断、回执丢失、同编号重放与异载荷冲突，按原编号恢复，不重复写入。"
+    },
+    "S08": {
+      "runs": [
+        "m3rcpersist",
+        "m3rcmdi",
+        "m3rcblk"
+      ],
+      "scope": "中文路径的本轮副本保存、备份、另存新文件和重开。占用及跨图旧计划拒绝。"
+    },
+    "Q01": {
+      "runs": [
+        "m3rcstyles",
+        "m3rcsheet",
+        "m3assets02"
+      ],
+      "scope": "中文、换行、直径与正负号、尺寸覆盖、实例属性及图面复核。"
+    },
+    "Q02": {
+      "runs": [
+        "m3rcbounds",
+        "m3rccurves",
+        "m3rcbasic"
+      ],
+      "scope": "空块和空文字的缺测标记、旋转矩形中心、弧长、段宽及面积。"
+    },
+    "Q04": {
+      "runs": [
+        "m3rcsheet",
+        "m3rcpick",
+        "m3ha02"
+      ],
+      "scope": "预选及区域提取、节点明细和顶点 CSV 逐行核对。"
+    },
+    "D01": {
+      "runs": [
+        "m3rcbasic",
+        "m3rcsheet",
+        "m3rccurves"
+      ],
+      "scope": "基本曲线、矩形及开闭折线。另验大坐标与非零标高。"
+    },
+    "D02": {
+      "runs": [
+        "m3rcsheet",
+        "m3rcstyles"
+      ],
+      "scope": "单行、多行中文、对齐和样式，编辑后原生预览。"
+    },
+    "D03": {
+      "runs": [
+        "m3rcsheet",
+        "m3rcrack",
+        "m3rcpersist",
+        "m3rcnodes"
+      ],
+      "scope": "核对线性尺寸实测值、端点、样式、文字位置和柱距联动。"
+    },
+    "E01": {
+      "runs": [
+        "m3rcbasic",
+        "m3rccurves",
+        "m3rcsheet"
+      ],
+      "scope": "旋转、缩放、复制、端点和顶点更新，核对弧向、长度及段宽。"
+    },
+    "E02": {
+      "runs": [
+        "m3rcbasic",
+        "m3rclayers",
+        "m3rcstyles"
+      ],
+      "scope": "同名层、锁定、冻结、关闭层及打印属性，检查预览失败和一次撤销。"
+    },
+    "E03": {
+      "runs": [
+        "m3rcerase",
+        "m3rcobserve",
+        "m3rcbasic"
+      ],
+      "scope": "清单删圆、改色和补框同批，自带一次撤销。中途故障另用同源试验包验证。"
+    },
+    "B01": {
+      "runs": [
+        "m3assets02",
+        "m3rcshared"
+      ],
+      "scope": "同定义三参照的角度、非默认缩放、属性原文和插点。"
+    },
+    "B02": {
+      "runs": [
+        "m3assets02",
+        "m3rcshared"
+      ],
+      "scope": "1000 个同名参照只改指定 200 个 ID，余下 800 个、其他属性及定义不变。"
+    },
+    "B03": {
+      "runs": [
+        "m3rcshared"
+      ],
+      "scope": "双层嵌套的共享定义与单实例隔离分别检查，含间接影响、原始定义及属性。"
+    },
+    "T04": {
+      "runs": [
+        "m3rcwork",
+        "m3rccurves"
+      ],
+      "scope": "明确轴序，核对位号、空行、负坐标、重复点、圆心与矩形中心。"
+    },
+    "T07": {
+      "runs": [
+        "m3ha02",
+        "m3rcwork"
+      ],
+      "scope": "真人取消和多选各一次。开闭两线分组，跨线 1 至 6 号与 CSV 一致，撤销后保留原折线。"
+    },
+    "P01": {
+      "runs": [
+        "m3rcplain",
+        "m3rcrack",
+        "m3rcnodes",
+        "m3rcpersist",
+        "m3drift01"
+      ],
+      "scope": "无参数记录的双架与持久组、节点联动和重开。独立修改立柱后旧计划和旧组均被拒绝。"
+    },
+    "P03": {
+      "runs": [
+        "m3rcwork"
+      ],
+      "scope": "两区共边，复制、移动、分层与未选参照对照。"
+    },
+    "P04": {
+      "runs": [
+        "m3assets02",
+        "m3rcwork"
+      ],
+      "scope": "仅指定箱变容量、标签与出线同步改动，校验未选实例和原块。"
+    },
+    "P06": {
+      "runs": [
+        "m3rcwork"
+      ],
+      "scope": "按区更新编号、属性、色号和标记，核对边界与原值。"
+    },
+    "P07": {
+      "runs": [
+        "m3rcwork"
+      ],
+      "scope": "直段、转角、三通、支路改线及横担联动，复算端点与长度。"
+    },
+    "P08": {
+      "runs": [
+        "m3rcwork"
+      ],
+      "scope": "按空间位置与标高识别唯一归属、冲突和断开，仅明确对象改色。"
+    },
+    "P10": {
+      "runs": [
+        "m3rcwork"
+      ],
+      "scope": "两排四端点与分区导出，重号、缺坡度和单位按行报告。"
+    },
+    "O01": {
+      "runs": [
+        "m3rcsheet",
+        "m3rcstyles",
+        "m3rcpick",
+        "m3rcann"
+      ],
+      "scope": "中文、引线、标注及选择集 PNG，检查空窗拒绝和视图保护。"
+    },
+    "S09": {
+      "runs": [
+        "m3rctab"
+      ],
+      "scope": "同名图中相同句柄对应不同图层和坐标，按完整路径导出两组记录。失败恢复，遇外部切图停止。"
+    },
+    "T01": {
+      "runs": [
+        "m3rcpaper",
+        "m3rctab"
+      ],
+      "scope": "同位置模型表与布局表分别读取，核对单元格原文、空值、单位和格式。"
+    },
+    "T02": {
+      "runs": [
+        "m3rctab",
+        "m3rcformat"
+      ],
+      "scope": "4 行 6 列样表的合并、列宽、行高、字高和对齐，原生预览及一次撤销。"
+    },
+    "T03": {
+      "runs": [
+        "m3rctab",
+        "m3rcclone"
+      ],
+      "scope": "模板和副本各用独立图形记录，指定格填值，拒删非空列，空尾列 6 列减到 4 列并撤销。"
+    },
+    "D04": {
+      "runs": [
+        "m3rcann"
+      ],
+      "scope": "R10、直径 20、30° 原生量测及图面复核。"
+    },
+    "D05": {
+      "runs": [
+        "m3rcd05u",
+        "m3rcd05g"
+      ],
+      "scope": "错误关联修复后分别移动邻线和目标线两端，检查未选标注、撤销和另存重开。仅本地对齐标注与直线端点。"
+    },
+    "D06": {
+      "runs": [
+        "m3rcann"
+      ],
+      "scope": "单引线、多重引线和指定分支编辑，另一端与文字、样式保持原值。"
+    },
+    "D07": {
+      "runs": [
+        "m3rcann"
+      ],
+      "scope": "核对椭圆、二维实填面、实心和带孔图案填充，拒绝开放边界。"
+    },
+    "Q03": {
+      "runs": [
+        "m3rcgeom"
+      ],
+      "scope": "精确相交与净距、区域归属、擦边、短边、同位及包围盒假阳性。"
+    },
+    "E04": {
+      "runs": [
+        "m3rcgeom"
+      ],
+      "scope": "非对称镜像、凹边界双解及带弧偏移，保留候选和退化拒绝记录。"
+    },
+    "E05": {
+      "runs": [
+        "m3rcgeom"
+      ],
+      "scope": "裁切、相邻合并、重复边和带洞重建，复核面积、边界和源对象。"
+    },
+    "B04": {
+      "runs": [
+        "m3rcblk"
+      ],
+      "scope": "指定三对象成块，独立复制、改名与单双串切换，复核基点、参照和属性。"
+    },
+    "B05": {
+      "runs": [
+        "m3rcblk"
+      ],
+      "scope": "按选集及整图分别输出新 DWG 再重开。核对插入基点、几何及依赖。"
+    },
+    "O02": {
+      "runs": [
+        "m3rcdxf",
+        "m3rcwmf"
+      ],
+      "scope": "DXF 重读，WMF 核对矢量记录、实际字体、文字和图面。曲线在 WMF 中离散，正式版不会代改 FILEDIA。"
+    },
+    "Q05": {
+      "runs": [
+        "m3rcdxf"
+      ],
+      "scope": "合成 OLE2FRAME 与内嵌 OOXML 的离线核查。四格已核对，外链与损坏对象单列，未激活 Office。未验真实嵌表。"
+    },
+    "O03": {
+      "runs": [
+        "m3rcv1",
+        "m3rcv2"
+      ],
+      "scope": "两种初始锁状态，按图号和视口句柄调中心及比例，恢复锁，另一布局与模型不变。"
+    },
+    "O04": {
+      "runs": [
+        "m3rcv1",
+        "m3rcpdf"
+      ],
+      "scope": "A3 横向彩色、纵向黑白，布局、图框、窗口、1∶2 与适应纸张，复核页序、几何及打印恢复。"
+    },
+    "T05": {
+      "runs": [
+        "m3rcledger"
+      ],
+      "scope": "合成坐标表与 CAD 双向核对，追踪重号与歧义。只改指定 CAD 行，工作簿未写回。"
+    },
+    "T06": {
+      "runs": [
+        "m3rcpages",
+        "m3rcvis"
+      ],
+      "scope": "按图签归页，定位明细的 100×3 和示意 80，识别次页 240 应为 300 mm。"
+    },
+    "P02": {
+      "runs": [
+        "m3rcpages",
+        "m3rcvis"
+      ],
+      "scope": "只把 K1 从 40×4 调成 50×5，校核圆弧、尺寸和小计，K2 保持原样。"
+    },
+    "P05": {
+      "runs": [
+        "m3rcledger"
+      ],
+      "scope": "ID-02 按明确原点和轴序移位，联动线端、轮廓、属性及表内坐标。"
+    },
+    "P09": {
+      "runs": [
+        "m3rcpages",
+        "m3rcvis"
+      ],
+      "scope": "含孔的两区扣重，334 + 50 + 350 = 734 平方米。检查分区、分层和文字位置。"
+    }
+  },
+  "independent": {
+    "H": [
+      "m3ha01",
+      "m3hb01",
+      "m3ha02"
+    ],
+    "I": "m3irecoveryrc",
+    "fault": "m3lababort",
+    "ole": "q05-281afedfa5654701b6a6a0e10a24d616"
+  },
+  "groups": {
+    "A": "S01 S09",
+    "B": "P01 D03",
+    "C": "T07 P01",
+    "D": "B01 B02",
+    "E": "S07 E03",
+    "F": "S02 S06 S08",
+    "G": "ALL",
+    "H": "S01",
+    "I": "I",
+    "J": "P01 S08",
+    "K": "B03",
+    "L": "S07 E03"
+  }
+}

@@ -1,6 +1,6 @@
 # Python 批量查询与预检计划
 
-**M2.6.0**　普通方法与专项方法分列。调用 `save`、`save_as`、`erase_entities` 或 `update_shared_definition` 时，先核对预检，再根据用户明确同意传入 `op.apply(validation_id, approval=consent, request_id=ref, verify=verify)`。详见[作用范围与回执](../deployment/approved-operations.md)。
+**M3.6 RC1**　普通方法与专项方法分列。调用 `capabilities.approvalMethods` 中任一方法时，先核对预检，再根据用户明确同意传入 `op.apply(validation_id, approval=consent, request_id=ref, verify=verify)`。详见[作用范围与回执](../deployment/approved-operations.md)。
 
 本页说明协议 v2 的 Python 方法适配。基础连接见[客户端说明](python-sdk.md)。**宿主是否开放某个方法，须同时核对当前会话的 `capabilities.actions`、`capabilities.methods` 或 `capabilities.approvalMethods`，以及当前图权限。** 未声明方法的 M2.1 包只支持原有接口。下列示例展示调用方式，不能作为 2026 宿主验收记录。
 
@@ -25,7 +25,7 @@ with Client.connect() as client:
     print(page["revision"], len(rows))
 ```
 
-`Operations(client, expected_path=None)` 调用 `client.current()` 绑定活动图，可显式传入预期完整路径。只支持模型空间。读取方法包括 `get_layers`、`get_selection`、`query_entities`、`verify_entities`、`catalog`、`read_block`、`read_group` 和 `inspect_shared_block`。传入当前宿主支持的 Bridge 格式业务参数，所有角度用度。旧版以弧度表示的输入需要先显式转换。
+`Operations(client, expected_path=None)` 调用 `client.current()` 绑定活动图，可显式传入预期完整路径。按当前模型或纸空间绑定。读取方法包括 `get_layers`、`get_selection`、`query_entities`、`verify_entities`、`catalog`、`read_block`、`read_group`、`inspect_shared_block`、`read_table`、`read_viewports` 和 `plot_catalog`。传入当前宿主支持的 Bridge 格式业务参数，所有角度用度。旧版以弧度表示的输入需要先显式转换。
 
 `ops.read(method, args=None, *, output="full")` 返回协议的 `data`，含 `revision` 和 `result`。每次在请求顶层传递原始 `target`，在 `args` 注入 `document_id`、`space="Model"`、`if_revision`。同一实例的每一页沿用首次读取的版本。翻页时保留相同过滤条件，使用服务端返回的下一页偏移量。版本变化时放弃本轮结果，重新获取状态后新建 `Operations`，从第一页开始。切图后须明确开始新任务，旧实例不会跟随新图。
 
@@ -74,7 +74,7 @@ python -I -S -B -X utf8 scripts/gcad.py read query_entities --path $dwg --args '
 python -I -S -B -X utf8 scripts/gcad.py read query_entities --binding page1.json --args '{"types":["Circle"],"fields":["handle","center","radius"],"offset":20,"limit":20}' --output summary
 ```
 
-只在上一页 `data.result.next_offset` 确实为 20 时使用示例中的偏移量。其余筛选条件由调用方保持一致，预选集还须带原 `selection_id`。非零偏移量需提供 `--binding`。工具按原进程、会话、文档、激活序号、空间及版本校验。布局读取还核对布局名称。命令行可读取宿主支持的当前布局，Python `Operations` 仅支持模型空间。
+只在上一页 `data.result.next_offset` 确实为 20 时使用示例中的偏移量。其余筛选条件由调用方保持一致，预选集还须带原 `selection_id`。非零偏移量需提供 `--binding`。工具按原进程、会话、文档、激活序号、空间及版本校验。布局读取还核对布局名称。命令行可读取宿主支持的当前布局，Python `Operations` 可在 `CVPORT=1` 时绑定当前布局，页间切换后须重新建立实例。
 
 `--args-file` 可替换 `--args`，文件内只写业务参数对象，不含目标或绑定字段。完整协议请求另用 `send 文件名.json`，包括预检和提交。它不自动重绑，不为旧请求补写身份或票据。原测试图 `query` 和 `verify` 也支持 `--output full|compact|summary`。
 

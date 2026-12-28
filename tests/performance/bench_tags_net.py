@@ -94,6 +94,7 @@ def run(t, net):
             require(result["undone"] and result["verified"] and blocks() == original, "U failed")
             untouched(source["seed"])
         return dict(**fp, **times, elapsed_s=end-start, read_s=end-reading, wire_calls=len(calls),
+                    host_ms=net.host_ms(calls), regen_s=None, export_s=None,
                     sent=sum(x["sent"] for x in calls), received=sum(x["received"] for x in calls), exchanges=calls)
 
     t.measure(once)

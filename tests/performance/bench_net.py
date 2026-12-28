@@ -23,6 +23,13 @@ class Net:
         require(cap["controlledWrite"] and not cap["inspectionOnly"] and not cap["autoSave"] and not cap["sandboxOnly"]
                 and not cap["testPaths"] and Path(cap["clientDirectory"]) == trial.client, "Wrong endpoint")
         self.log("capabilities", cap)
+        from bench_common import digest
+        packaged = trial.client / "src/gcadai-python"
+        for module in ("gcadai", "gcad_engineering"):
+            active = Path(sys.modules[module].__file__).resolve().parent
+            files = {p.name: digest(p) for p in active.glob("*.py")}
+            require(files == {p.name: digest(p) for p in (packaged / module).glob("*.py")}, "SDK drift")
+            self.log("verified_sdk", dict(module=module, files=files, isolated=sys.flags.no_site))
         self.target = cad.current(trial.path)["active"]["target"]
         self.state()
         self.d = Drawing(cad, trial.path)
@@ -73,6 +80,24 @@ class Net:
         self.d = self.d.refreshed()
         return rid, reply["data"]["receipt"], dict(validate_s=validated-started, apply_s=committed-validated)
 
+    def confirm_view(self):
+        # Explicit, read-only rebinding after a stale cursor. Original evidence
+        # is immutable and every handle and endpoint must be identical.
+        from bench_common import digest
+        prior = self.t.load()
+        snapshot = self.state()
+        require(self.args.alias == "A" and (snapshot["dbmod"] ^ prior["dbmod"]) in (4, 16, 20)
+                and not self.t.confirmation.exists(), "Not eligible for read-only reconfirmation")
+        rows = {k: fingerprint(self.rows(k), list(grid(self.args.size, "A", k)), handles=True)
+                for k in ("full", "window")}
+        require(all(prior[k] == v for k, v in rows.items()) and snapshot == self.state(), "Changed grid")
+        self.t.verify()
+        confirmed = dict(**rows, prior_sha=digest(self.t.ticket), binding=self.t.binding, dbmod=snapshot["dbmod"],
+                         revision=snapshot["revision"], target=snapshot["target"])
+        with self.t.confirmation.open("x", encoding="utf8") as f:
+            json.dump(confirmed, f, allow_nan=False)
+        self.log("confirmed", confirmed)
+
     def prepare(self):
         t, n = self.t, self.args.size
         mark = self.state()["dbmod"]
@@ -106,14 +131,31 @@ class Net:
         evidence.update(sample=list(rows)[0], dbmod=self.state()["dbmod"])
         t.issue(evidence)
 
+    def host_ms(self, calls):
+        timings = {}
+        for file in (self.t.client / "logs").glob(f"{self.args.pid}-*.jsonl"):
+            for line in file.read_text(encoding="utf-8-sig").splitlines():
+                item = json.loads(line)
+                if item["kind"] == "response":
+                    d = item["detail"]
+                    timings[d["requestId"]] = d["elapsedMs"]
+        ids = [e["id"] for e in calls]
+        return sum(timings[k] for k in ids) if set(ids) <= timings.keys() else None
+
     def measure(self):
         t, n = self.t, self.args.size
-        baseline = t.load()
-        writing = self.args.case == "lines"
+        fresh = self.args.case == "fresh-lines"
+        baseline = None if fresh else t.load()
+        writing = self.args.case in ("lines", "fresh-lines")
         targets = ({"lines": expected(n, t.layer)} if writing else
                    {m: list(grid(n, self.args.alias, m)) for m in ("full", "window")})
         payload = dict(entities=list(specs(n, t.layer))) if writing else None
-        if writing:
+        if fresh:
+            require(self.args.alias == "A" and not self.rows("lines") and
+                    not self.d.result("get_layers", names=[t.layer])["layers"], "Expected blank A without the layer")
+            payload["new_layers"] = [dict(name=t.layer, color_index=4)]
+            self.log("fresh_baseline", dict(dbmod=self.state()["dbmod"], count=0, layer=t.layer))
+        elif writing:
             require(self.d.result("get_layers", names=[t.layer])["layers"] == [baseline["layer"]]
                     and not self.rows("lines"), "Incorrect source model")
 
@@ -138,20 +180,14 @@ class Net:
                 elapsed = clock() - u
                 self.d = self.d.refreshed()
                 require(result["verified"] and result["undone"] and not self.rows("lines"), "Undo failed")
+                if fresh:
+                    require(not self.d.result("get_layers", names=[t.layer])["layers"], "New layer survived undo")
                 timings.update(undo_s=elapsed, undo_verified=True)
             else:
                 require(fp == baseline[mode] and self.state()["dbmod"] == dbmod, "Read differs")
             self.state()
-            host = {}
-            for file in (t.client / "logs").glob(f"{self.args.pid}-*.jsonl"):
-                for line in file.read_text(encoding="utf-8-sig").splitlines():
-                    item = json.loads(line)
-                    if item["kind"] == "response":
-                        d = item["detail"]
-                        host[d["requestId"]] = d["elapsedMs"]
-            ids = [e["id"] for e in calls]
             return dict(**fp, **timings, elapsed_s=after_read-start, read_s=after_read-before_read,
-                        host_ms=sum(host[k] for k in ids) if set(ids) <= host.keys() else None,
+                        host_ms=self.host_ms(calls),
                         regen_s=None, export_s=None, wire_calls=len(calls), exchanges=calls,
                         sent=sum(x["sent"] for x in calls), received=sum(x["received"] for x in calls))
         t.measure(run)
@@ -162,7 +198,9 @@ if __name__ == "__main__":
     trial = Trial("net", args)
     with Client.connect(pid=args.pid, session_id=args.session, timeout=180) as client:
         worker = Net(trial, client)
-        if args.case in ("prepare", "setup-lines"):
+        if args.case == "confirm-view":
+            worker.confirm_view()
+        elif args.case in ("prepare", "setup-lines"):
             worker.prepare()
         else:
             worker.measure()

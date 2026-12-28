@@ -1,8 +1,8 @@
 # GcadAI Python SDK 与命令行
 
-M2 整合版 · `gcadai 0.2.0a1` · 协议 v2 · Windows CPython 3.11 及以上。基础客户端仅使用标准库，连接同一 Windows 登录会话已加载的插件。不会启动 CAD、切图或调用 COM。
+M3.6 RC1 · `gcadai 0.3.0a1` · 协议 v2 · Windows CPython 3.11 及以上。基础客户端仅使用标准库，连接同一 Windows 登录会话已加载的插件。不会启动 CAD 或调用 COM。手动切图后要重新绑定，显式跨图比对见[文档操作](documents.md)。
 
-受控读写版请使用 `Operations(client, dwg)` 明确传入已核对的完整路径。`current` 可读取普通活动图的 `writeEnabled`，需要同时核对 `controlledWrite` 和实际读写状态。普通调用见[方法示例](operations-python.md)。M2.6.0 需要逐项授权的操作见[专项说明](../deployment/approved-operations.md)。
+受控读写版请使用 `Operations(client, dwg)` 明确传入已核对的完整路径。`current` 可读取普通活动图的 `writeEnabled`，需要同时核对 `controlledWrite` 和实际读写状态。普通调用见[方法示例](operations-python.md)。M3.6 需要逐项授权的操作见[专项说明](../deployment/approved-operations.md)。
 
 ## 接入当前图
 
@@ -68,7 +68,7 @@ except TransportError as exc:
 
 ## 权限、恢复与兼容
 
-只读版 `inspectionOnly=true`，可使用 `capabilities`、`discover`、`documents` 和 `status`。如握手的 `actions` 另行列出 `read`、`changes` 或 `subscribe`，可对绑定目标使用相应只读操作。即使图纸本身可写，也不构成改图授权。专项测试构建要求完整路径在 `testPaths` 内。普通受控版须核对 `controlledWrite=true` 和活动图 `writeEnabled=true`，写入仍限用户已指定的已命名模型空间。保存、另存、删除和改共享定义还要验证一次性授权。宿主会再次校验权限、激活序号和操作条件。
+只读版 `inspectionOnly=true`，可使用 `capabilities`、`discover`、`documents` 和 `status`。如握手的 `actions` 另行列出 `read`、`changes` 或 `subscribe`，可对绑定目标使用相应只读操作。即使图纸本身可写，也不构成改图授权。专项测试构建要求完整路径在 `testPaths` 内。普通受控版须核对 `controlledWrite=true` 和活动图 `writeEnabled=true`，此条件适用于模型。纸空间表格和视口操作还要核实 `CVPORT=1` 和相应权限。按 `approvalMethods` 验证各专项操作的单次授权。宿主会再次校验权限、激活序号和操作条件。
 
 - `send 文件名.json` 发送完整 v2 请求。所有图纸操作必须携带原始 `target`，包括正整数 `activationId`，范围为 1 至 9007199254740991。预检和提交必须保留相同目标。
 - [支架样例](../../examples/python/rack.py)仅用于已获准的 `sandbox/rack-demo.dwg` 毫米制模型空间。默认只预检。后续修改、回读、预览及撤销后核对要求原记录的编号、目标和激活序号全部匹配。不得把旧记录转给重新打开的副本。

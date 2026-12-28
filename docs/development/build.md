@@ -43,12 +43,12 @@ $env:GCADAI_RUNTIME = 'C:\Program Files\dotnet\dotnet.exe'
 $env:GCADAI_RUNTIME = 'C:\Program Files\dotnet\dotnet.exe'
 .\scripts\Package.ps1 -Controlled
 # 使用本次实际生成的摘要目录名，以下是已验收的构建
-.\scripts\Check-Package.ps1 -Package .\artifacts\m2-39e2cfe0c30f
+.\scripts\Check-Package.ps1 -Package .\artifacts\m3-9b9f00b6bc9e
 ```
 
-`-Controlled` 在编译时启用普通图读写，与 `-LabIO` 互斥。默认不指定构建开关仍为只读。M2.6.0 用 SDK 编译器和 Windows .NET Framework 64 位程序集编译客户端并内嵌，单独分发核实过的 DLL。旧 ZIP 脚本不适用。见[部署说明](../../README.md)。
+`-Controlled` 在编译时启用普通图读写，与 `-LabIO` 互斥。默认不指定构建开关仍为只读。M3.6 使用 SDK 编译器和 Windows .NET Framework 64 位程序集编译客户端并内嵌，单独分发核实过的 DLL。旧 ZIP 脚本不适用。见[部署说明](../../README.md)。
 
-本次交付的产品源码提交为 `2694acb5f9ffe3525d7c010cbcea9791e355e9b0`。使用相同提交、SDK 和宿主依赖重建，再核对程序集信息与资源。文档和测试驱动另有后续提交，重新构建不同提交会产生新的版本标识、缓存目录和摘要。
+本次交付的产品源码提交为 `2911b2fda67dba34b81b7805cf048c0d0c49081e`。使用相同提交、SDK 和宿主依赖重建，再核对程序集信息与资源。文档和测试驱动另有后续提交，重新构建不同提交会产生新的版本标识、缓存目录和摘要。
 
 ## 打包只读客户端
 

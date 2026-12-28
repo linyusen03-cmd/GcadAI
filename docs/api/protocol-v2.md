@@ -18,7 +18,7 @@ Windows 本机双向字节管道 `GcadAI.v2.<登录会话号>.<PID>.<插件会�
 
 原协议 v1、原 Bridge 的参数和回执不能直接混用。v2 角度用度。列式展开、摘要和命令行 `--binding` 属于客户端功能，不在请求顶层传递。
 
-M2.6.0 的 `controlledWrite=true`、`sandboxOnly=false`、`inspectionOnly=false`、`autoSave=false` 表示普通图受控读写。目标须为磁盘上已命名的当前 DWG。`testPaths` 为空，不能用该字段推断权限。`validate` 与 `apply` 必须绑定完整目标。`approvalMethods` 单列原位保存、另存副本、删除、修改共享定义，默认关闭。[操作字段和单次授权流程](../deployment/approved-operations.md)。
+M3.6 受控版的 `controlledWrite=true`、`sandboxOnly=false`、`inspectionOnly=false`、`autoSave=false` 表示普通图受控读写。目标须为磁盘上已命名的当前 DWG。`testPaths` 为空，不能用该字段推断权限。`validate` 与 `apply` 必须绑定完整目标。`approvalMethods` 单列所有需逐项批准的操作，默认关闭。[操作字段和单次授权流程](../deployment/approved-operations.md)。
 
 ## 动作表
 
@@ -26,7 +26,8 @@ M2.3.6 起，单位由数据库单位与活动图 INSUNITS 共同确定。未知
 
 | action | 附加参数及结果 |
 |---|---|
-| `capabilities` | 无。查看 `actions`、`methods`、`prompts`、批量及帧上限、授权路径、`blocked` 和 `pendingWriteId` |
+| `capabilities` | 无。查看 `actions`、`methods`、`documentMethods`、`approvalMethods`、`prompts`、批量及帧上限、授权路径、`blocked` 和 `pendingWriteId` |
+| `document` | `target, method, args`。受控版可显式选择 `activate_document`、`open_read_only`、`restore_document`。核对 `if_revision`、`if_dbmod` 和目标完整路径。恢复使用本次 `switch_id`，仅按明确要求关闭本次临时打开的只读图。详见[文档操作](documents.md) |
 | `discover`、`documents`、`status` | 无。返回文档清单和活动图。无图时 `active=null`。`status` 在空闲时提供图层摘要。须核对唯一活动项、命名状态、完整路径与 `activeDatabasePath`、只读、命令、UCS、单位、布局和图层 |
 | `read` | `target, method, args`。返回 `data.revision` 及 `data.result`。变化序号不符或读事务前后状态不一致时拒绝 |
 | `subscribe` | `target`。按文档建立或复用变化记录，返回 `documentId, activationId, revision, sequence` |
@@ -40,11 +41,11 @@ M2.3.6 起，单位由数据库单位与活动图 INSUNITS 共同确定。未知
 | `request_status`、`cancel` | `sessionId, referenceId`。返回 `phase, historical, cancelAccepted, result`。取消申请不代表撤销或回滚 |
 | `acknowledge`、`verification_failed` | `sessionId, referenceId, receipt`。协议内部动作，分别确认已核实的提交或报告回读失败并停写 |
 
-只读会话基础权限仅含四项发现和状态动作。扩展只读会话还可开放 `read`、`subscribe`、`changes`。交互、绘图、预检、提交和撤销限受控版或获准的专用试验。写入要求可写、空闲的模型空间及宿主允许的图纸和撤销环境。不会自行打开、激活或保存图纸。
+只读会话基础权限仅含四项发现和状态动作。扩展只读会话还可开放 `read`、`subscribe`、`changes`。交互、绘图、预检、提交和撤销限受控版或获准的专用试验。普通几何和图元写入限可写、空闲模型空间。当前布局纸空间可单独核验表格、视口和 PDF 请求，须满足 `CVPORT=1`。跨图使用显式文档动作，普通读取不自动切图或保存。
 
 ## 方法批次
 
-`read.method` 支持 `get_layers`、`get_selection`、`query_entities`、`verify_entities`、`read_block`、`catalog`、`read_group`、`inspect_shared_block`。按投影、分页、筛选及当前版本读取。预选集续页还需原 `selection_id`。`verify_entities` 的业务核对结果看 `data.result.ok`、`failed` 和 `results`，不能仅凭外层成功判断几何相符。
+`read.method` 支持 `get_layers`、`get_selection`、`query_entities`、`verify_entities`、`read_block`、`catalog`、`read_group`、`inspect_shared_block`、`read_table`、`read_viewports`、`plot_catalog`。按投影、分页、筛选及当前版本读取。预选集续页还需原 `selection_id`。`verify_entities` 的业务核对结果看 `data.result.ok`、`failed` 和 `results`，不能仅凭外层成功判断几何相符。
 
 预检和提交的两种结构互斥。
 
@@ -55,9 +56,20 @@ M2.3.6 起，单位由数据库单位与活动图 INSUNITS 共同确定。未知
 
 票据有效期短于 120 秒，新的预检替换旧计划。提交保留原目标、坐标约定、原参数及 JSON 顺序，不能重新选择对象。宿主重新核对内容版本和预演摘要，事务内检查后提交，再用独立事务回读。`data.receipt` 是业务结果，外层 `receipt` 是接收确认凭据，二者不可替换。Schema 描述结构和绑定字段，跨字段一致性、原值、具体方法参数、宿主权限及几何合法性还由运行时校验。
 
+### M3 扩展
+
+| 接口 | 空间与限定 |
+|---|---|
+| [`create_table`、`update_table`、`copy_table`、`trim_table`](tables-3.md) | 模型或当前布局纸空间，行列从 0 开始。删空尾列须单次授权 |
+| [`create_block`、`copy_block`、`rename_block`、`switch_blocks`、`export_selection`](blocks-3.md) | 模型空间的局部静态定义、普通参照和新文件。改名和选集写出须单次授权 |
+| [`reassociate_dimension`](detail-3.md) | 对齐标注、旧线和目标线都绑定本轮原值。须单次授权 |
+| [`update_viewport`](viewports.md) | 绑定当前布局图号和浮动视口。核对中心、比例、显示锁以及非目标视口 |
+| [`export_dxf`、`export_wmf`](../development/vector-export.md) | 模型或指定对象集。须核实字体、范围、输出和源图保护。须单次授权 |
+| [`plot_pdf`](plot-pdf.md) | 毫米模型或纸空间。按明确页序写入全新 PDF。须单次授权 |
+
 ## 专项操作
 
-普通 `apply` 不接受 `approval`。受控版的 `save`、`save_as`、`erase_entities` 和 `update_shared_definition` 先使用 `validate` 取得 `data.approvalRequired=true`、`data.validationId`、`data.previewDigest` 和完整预演。经用户同意后，原 `apply` 请求额外提供 `approval` 对象，包含 `decision=approve_once`、`method`、`expectedPath`、`validationId`、`previewDigest`。不保留跨任务授权。预检可执行不代表有提交权限。未附授权返回 `APPROVAL_REQUIRED`，作用域不匹配返回 `APPROVAL_MISMATCH`。旧计划和过期计划拒绝提交。
+普通 `apply` 不接受 `approval`。`capabilities.approvalMethods` 所列方法先使用 `validate` 取得 `data.approvalRequired=true`、`data.validationId`、`data.previewDigest` 和完整预演。经用户同意后，原 `apply` 请求额外提供 `approval` 对象，包含 `decision=approve_once`、`method`、`expectedPath`、`validationId`、`previewDigest`。不保留跨任务授权。预检可执行不代表有提交权限。未附授权返回 `APPROVAL_REQUIRED`，作用域不匹配返回 `APPROVAL_MISMATCH`。旧计划和过期计划拒绝提交。
 
 存盘使用独立的文档锁，不进入图元修改事务。所有图元写入仍由单次预检、提交边界、独立回读和接收确认保护。`SAVE_UNKNOWN` 或 `SAVE_VERIFY_FAILED` 后须保留文件和日志，不能自动重试。授权字段、信任边界及备份行为见[专项操作说明](../deployment/approved-operations.md)。
 
@@ -69,6 +81,6 @@ M2.3.6 起，单位由数据库单位与活动图 INSUNITS 共同确定。未知
 
 ## 故障与回执
 
-`committed=true` 表示已越过提交边界，`null` 表示结果不确定。图元批次 `saved=false`。`save` 和 `save_as` 只有磁盘复核成功才返回 `saved=true`。检查回执 `source_saved` 判断源文件是否写回。`saved=null` 表示存盘结果未核清，停止写入。专用试验构建的 `export_copy` 只用于限定 D/G 试验，不在受控版公开。同编号相同请求命中保留记录时标出 `replayed=true`，不同内容会被拒绝。重复响应不是当前状态。历史查询 `phase=done` 时，原始结论在 `data.result`，`historical=true`。历史查询和缓存重放均不确认回执。
+`committed=true` 表示已越过提交边界，`null` 表示结果不确定。图元批次 `saved=false`。`save`、`save_as`、`export_selection`、`export_dxf`、`export_wmf` 和 `plot_pdf` 只有磁盘复核成功才返回 `saved=true`。检查回执 `source_saved` 判断源文件是否写回。`saved=null` 表示存盘结果未核清，停止写入。专用试验构建的 `export_copy` 只用于限定 D/G 试验，不在受控版公开。同编号相同请求命中保留记录时标出 `replayed=true`，不同内容会被拒绝。重复响应不是当前状态。历史查询 `phase=done` 时，原始结论在 `data.result`，`historical=true`。历史查询和缓存重放均不确认回执。
 
 断线后先按原会话和原提交编号查询，禁止重发。需要恢复待确认提交时使用 `client.reconcile(reference_id, verify=独立回读函数)`。允许手动回到原图后激活序号不同，仍要求同一会话、打开实例、路径和空间。关闭重开或宿主已停写时不能借此解除限制。复核异常保留现场并停止写入。见 [SDK 恢复流程](operations-python.md)。

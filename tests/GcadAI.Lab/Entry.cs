@@ -579,6 +579,11 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 active!.CloseAndDiscard();
                 return new { target, path = pathToActOn, digest, closed = true };
             }
+            case "framedrift":
+                Check(target == "A" && opened.Count == 1 && active != null &&
+                    ReferenceEquals(active, opened.GetValueOrDefault("A")) && !active.IsReadOnly &&
+                    Directory.GetParent(folder)!.Name.StartsWith("m3drift", StringComparison.Ordinal), "FRAME_SCOPE");
+                return ChangeColumn(active!);
             case "externaladd" or "externaledit" or "externalundo" or "externalredo" or "externalstatus"
                 or "externalerase" or "externalrestore" or "externalreerase":
                 Check(target == "A" && opened.Count == 1 && active != null &&

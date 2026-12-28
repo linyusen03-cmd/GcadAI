@@ -1,6 +1,6 @@
-# M2.6.0 专项操作与回退
+# M3.6 单次授权与回退
 
-适用版本为 `0.2.0-m2.6.0`，主通道为本机命名管道和浩辰 2026 原生 .NET 接口。安装见[项目首页](../../README.md)。启动时只需加载一个 DLL。下文的 JSON 为每次作业的数据，不能用作常驻配置。
+本文适用 `0.3.0-m3.6.0-rc.1`。主通道为本机命名管道和浩辰 2026 原生 .NET 接口。M2.6.0 只含下表前四项专项能力。安装见[项目首页](../../README.md)。启动时只需加载一个 DLL。下文的 JSON 仅供单次作业使用。
 
 ## 1. 哪些操作需要另行确认
 
@@ -10,8 +10,15 @@
 | `save_as` | 在明确指定的全新路径另存整张 DWG。保留当前文档名、原文件和未保存状态 | `saved=true`、`source_saved=false`，目标文件已核实，活动图仍是原路径 |
 | `erase_entities` | 逐柄指定删除集合，及同一批次中列明的改色、补框等配套动作 | 删除目标消失，配套动作和对象总数一致。`saved=false` |
 | `update_shared_definition` | 原定义、直接和间接参照、完整路径、定义内改动和各实例预期结果 | 原生回读定义和各路径，核对受影响范围及未选成员。`saved=false` |
+| `trim_table` | 原生表格句柄及整表摘要，列出要处理的连续空尾列 | 核对原表、保留列和合并范围，拒绝非空列及冲突范围。[表格](../api/tables-3.md) |
+| `reassociate_dimension` | 一条对齐标注、原关联线、目标直线及关联和视图证据 | 解绑后移除旧反应器，再建立新关联，核实两端、非目标和量测值。[标注](../api/detail-3.md) |
+| `rename_block` | 原定义标识、原名、新名、受影响参照清单 | 不覆盖同名定义，保持实例和属性身份。[静态块](../api/blocks-3.md) |
+| `export_selection` | 选中句柄、对象摘要、基点、块和样式依赖、全新文件名 | 独立重开比对选集和插入基点，源文档未切换 |
+| `export_dxf` | 模型或指定选集、原值和新 DXF 路径 | AC1021 写出并独立读回，核对对象和依赖 |
+| `export_wmf` | 模型或指定选集、字体、字符集、视图和新 WMF 路径 | 核对矢量、文字和字体记录，另行检查实际画面。[矢量导出](../development/vector-export.md) |
+| `plot_pdf` | 图号、布局、图框或窗口、顺序、设备、纸张、方向、比例、样式和新 PDF 路径 | 核对源图与打印设置、文件、页数及内容流。实际比例与颜色须复核成图。[多页 PDF](../api/plot-pdf.md) |
 
-平时绘图、改线、改字和修改属性不存盘。普通方法见 `capabilities.methods`。四个专项方法单列在 `capabilities.approvalMethods`，只列出能力。`controlledWrite=true` 不能用作专项同意。只读版、只读图及受限单图不会据此取得写权限。MCP 的受控模式只开放其原有两个普通批量写工具。
+平时绘图、改线、改字和修改属性不存盘。普通方法见 `capabilities.methods`。11 个专项方法单列在 `capabilities.approvalMethods`，只列出能力。`controlledWrite=true` 不能用作专项同意。只读版、只读图及受限单图不会据此取得写权限。MCP 的受控模式只开放其原有两个普通批量写工具。
 
 ## 2. 从核对图纸到一次提交
 
@@ -69,8 +76,8 @@ Python SDK 使用 `op = Operations(client, dwg)`、`v = op.validate(method, args
 
 ## 4. 恢复
 
-图元事务通过独立复核后，且中间未插入其他命令，按 `status.undoableRequestId` 核实最近一次操作，再按原编号执行一次 `undo`。原位保存、另存属于文件操作，不能通过图元撤销还原磁盘。需要恢复时先保护现场，再核对保存前副本与授权范围，不能自动回写。
+图元事务通过独立复核后，且中间未插入其他命令，按 `status.undoableRequestId` 核实最近一次操作，再按原编号执行一次 `undo`。原位保存、另存、导出、批量出图属于文件操作，不能通过图元撤销还原磁盘。需要恢复时先保护现场，再核对保存前副本与授权范围，不能自动回写。
 
 `SAVE_UNKNOWN`、`SAVE_VERIFY_FAILED` 或 `saved=null` 都需要停写。保留源图、备份、暂存件及目标文件，按本次会话和原 `commitRequestId` 查询 `request_status`。同编号重放只提供历史结果，不能当作当前图复核。业务结果未知时不要换号重试、跨通道补写或连续撤销。
 
-[首版验收报告](../../reports/09-first-release.md) · [协议](../api/protocol-v2.md) · [故障排查](../troubleshooting/README.md)
+[M3 验收报告](../../reports/11-m3-acceptance.md) · [首版验收报告](../../reports/09-first-release.md) · [协议](../api/protocol-v2.md) · [故障排查](../troubleshooting/README.md)

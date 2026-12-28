@@ -9,7 +9,7 @@
 | 字段 | 含义 |
 |---|---|
 | `handle`、`number`、`primary` | 图元句柄、当前视口编号及是否为主视口。编号 1 的主视口禁止修改。 |
-| `center`、`width`、`height` | 图纸中视口外框的中心、宽度和高度。调整视图不会移动或缩放外框。 |
+| `center`、`width`、`height` | 图纸中视口外框的中心、宽度和高度。默认保持不动。只有显式传入 `set.center` 才同时平移纸面外框，Z 值须保持不变。 |
 | `view_center` | 视图显示坐标系 DCS 中的二维中心。只有未扭转的正俯视且视图目标位于原点时，才可直接使用模型 WCS 的 XY 值。 |
 | `custom_scale`、`view_height` | 每模型单位对应的图纸单位数，以及视图在模型中的显示高度。两者乘积应等于外框高度。图纸单位与模型单位同为毫米时，1∶50 的自定义比例为 0.02。 |
 | `view_target`、`direction`、`twist_angle` | 视图目标、方向和以度表示的扭转角。 |
@@ -17,7 +17,7 @@
 
 ## 调整中心和比例
 
-以下示例中 `cad` 已选定进程和会话，`drawing` 为已核对的 DWG 完整路径，`layout_name` 和 `viewport_handle` 来自本次任务明确选择的布局与视口。
+以下示例中 `cad` 已选定进程和会话，`drawing` 为已核对的 DWG 完整路径，`layout_name` 和 `viewport_handle` 来自本次任务明确选择的布局与视口。先从此布局读取原生单行文字，确认图号 `sheet_code` 和文字句柄 `title_handle`。图号只用于定位，插件不会添加绑定记录。
 
 ```python
 from gcadai.operations import Operations
@@ -31,6 +31,7 @@ args = {
     "layout_handle": page["layout_handle"],
     "topology_etag": page["topology_etag"],
     "handle": vp["handle"],
+    "sheet": {"code": sheet_code, "title_handle": title_handle},
     "etag": vp["etag"],
     "before": {k: vp[k] for k in ("view_center", "custom_scale", "locked")},
     "set": {"view_center": [320, 210], "custom_scale": 0.02}
@@ -38,9 +39,13 @@ args = {
 plan = op.validate("update_viewport", args)
 ```
 
-核对 `preview.before` 和 `preview.expected` 后，使用同一个操作实例提交该预检。只允许同时指定二维显示中心和正比例值。已关闭、透视、非矩形裁剪、非正俯视或扭转视口，以及受保护图层上的视口均不执行本项调整。显示锁只在事务内临时解除，执行结束或出错时恢复原值。
+核对 `preview.before` 和 `preview.expected` 后，使用同一个操作实例提交该预检。必须同时指定二维显示中心和正比例值。修改前清空预选集。已关闭、透视、非矩形裁剪、非正俯视或扭转视口，以及受保护图层上的视口均不执行本项调整。视口原本锁定时才临时解锁。通过 `MVIEW` 的 `Lock` 选项及指定的单对象选集恢复锁状态，事务中再核对图号、视口和显示锁。
 
 核对提交回执的 `layout_handle`、`handle`、`after_etag`、`lock_restored`，再新建操作实例读取布局。插件对照目标参数、外框、显示锁及同一布局中的其他视口。原生一次撤销会再次检查原摘要。若锁恢复或回滚未能核实，停止继续写入并保留现场。
+
+### 修改标记
+
+浩辰 26.2.0.1226 实测，直接给视口 `ViewCenter`、`CustomScale` 赋值可读回新值，但 `DBMOD` 仍可能为 0。单独刷新亦不能解决。原生锁定命令在测试图中使数据库变量修改位置位。视口操作要求保留原有各位，且对象位 1 或数据库变量位 4 已设置。其他绘图和改图操作仍要求对象位 1。只有核实原生锁定命令完成、目标数值和其他视口不变、独立回读成功，才能确认修改。此操作不保存。原生 U 后即使内容恢复，修改标记也可能仍在。应按回读结果确认内容，再由用户决定是否需要保存。
 
 ## 隔离试验
 

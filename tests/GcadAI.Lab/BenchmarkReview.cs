@@ -13,10 +13,18 @@ public sealed partial class Entry
         if (alias is "E" or "F") return Audit(doc, alias, false);
         var run = Directory.GetParent(folder)!.Name;
         var blocks = run.StartsWith("m3assets", StringComparison.Ordinal);
-        if (alias != "A" || !(blocks || run.StartsWith("m3bench", StringComparison.Ordinal)))
+        var circles = alias == "B" && run.StartsWith("m3large", StringComparison.Ordinal);
+        if (!circles && (alias != "A" || !(blocks || run.StartsWith("m3bench", StringComparison.Ordinal))))
             return Inspect(doc, null);
-        RequireA(doc, doc.Database);
         var db = doc.Database;
+        if (circles)
+        {
+            Check(doc.IsActive && !doc.IsReadOnly && Paths.Equals(doc.Name, fixtures["B"]) &&
+                Paths.Equals(doc.Name, db.Filename) && Sys("CMDACTIVE") == 0 && db.Insunits == UnitsValue.Millimeters,
+                "WRONG_GRID_B");
+            Verify(fixtures["B"]);
+        }
+        else RequireA(doc, db);
         Check(db.TileMode && db.TransactionManager.NumberOfActiveTransactions == 0, "BENCH_SCOPE");
         int count = 0, mark = Sys("DBMOD");
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -27,7 +35,8 @@ public sealed partial class Entry
             if (id.IsNull || id.IsErased) continue;
             var item = (Entity)tx.GetObject(id, OpenMode.ForRead);
             Check(++count <= (blocks ? 1005 : 100000) && item.Visible && item.OwnerId == space.ObjectId &&
-                (blocks ? item.Layer == "0" && (item is Line or DBText or Polyline or BlockReference { Name: "M3_P0_ASSET" })
+                (circles ? (item is Line { Layer: "M2_B" } or Circle { Layer: "0" })
+                    : blocks ? item.Layer == "0" && (item is Line or DBText or Polyline or BlockReference { Name: "M3_P0_ASSET" })
                     : item.Layer == "M36_BENCH_" + run || (item.Layer == "0" && item is Line)), "BENCH_TARGET");
             hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new
             {
@@ -35,6 +44,12 @@ public sealed partial class Entry
             }));
             switch (item)
             {
+                case Circle circle when circles:
+                    hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new
+                    {
+                        center = circle.Center.ToArray(), circle.Radius, normal = circle.Normal.ToArray(), circle.Thickness
+                    }));
+                    break;
                 case Line line:
                     hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new[] { line.StartPoint.ToArray(), line.EndPoint.ToArray() }));
                     break;
@@ -63,6 +78,7 @@ public sealed partial class Entry
         var currentLayer = ((LayerTableRecord)tx.GetObject(db.Clayer, OpenMode.ForRead)).Name;
         tx.Commit();
         Check(mark == Sys("DBMOD"), "BENCH_CHANGED");
+        if (circles && count == 1) return Inspect(doc, null);
         return new { path = db.Filename, readOnly = doc.IsReadOnly, dbmod = mark, currentLayer, count,
             entities = count == 0 ? Array.Empty<object>() : null,
             digest = Convert.ToHexString(hash.GetHashAndReset()) };

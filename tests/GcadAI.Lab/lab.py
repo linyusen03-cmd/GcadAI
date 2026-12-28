@@ -23,7 +23,7 @@ def main():
                                          "wmfselection", "wmfmodel", "wmfstatus",
                                          "wmfarm", "wmfrestore", "wmffont",
                                          "fixtureviewports", "fixtureplotmodel", "fixtureunlocked", "auditviewports", "viewportsignals",
-                                         "testlock", "lockstatus",
+                                         "testlock", "lockstatus", "framedrift",
                                          "fixturestandards", "fixturelayout", "fixturebounds", "auditstandards", "auditlayout",
                                          "openreadonly", "inspectselection", "pickfirst", "clearfirst", "abort",
                                          "externaladd", "externaledit", "externalundo", "externalredo", "externalstatus",

@@ -15,8 +15,14 @@ from parametric_frame import Frame, create_group
 
 class InputFrame(Case):
     def ask(self, kind, label, **options):
+        if self.run.startswith("m3"):
+            label = {"输入左柱脚": "第4步 左柱脚输入 100,100 回车", "输入柱高": "第4步 柱高输入 3000 回车",
+                     "取消本次选择": "第5步 按一次 Esc 取消选择", "选择两条线": "第6步 输入 ALL 回车 再回车结束"}.get(label, label)
+            if options.get("second_message") == "M2验收·输入右柱脚":
+                options["second_message"] = "第4步 右柱脚输入 @5000,0 回车"
+        prefix = "M3验收·" if self.run.startswith("m3") else "M2验收·"
         request = make_request("prompt", target=self.target, kind=kind,
-                               options={"message": "M2验收·" + label, "timeout_ms": 150000, **options})
+                               options={"message": prefix + label, "timeout_ms": 150000, **options})
         self.log("input", request)
         reply = self.cad.send(request, timeout=180)
         self.log("response", reply)
