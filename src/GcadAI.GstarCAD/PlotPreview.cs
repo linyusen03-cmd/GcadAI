@@ -132,6 +132,11 @@ internal static class PlotPreview
             using var device = manager.CreateAutoCADOffScreenDevice(kernel)
                 ?? throw new Rejection("NO_DEVICE", "原生离屏设备不可用。");
             device.BackgroundColor = System.Drawing.Color.Black;
+            var palette = Enumerable.Range(0, 256).Select(i =>
+                Gssoft.Gscad.Colors.Color.GetColorValue((short)i, System.Drawing.Color.Black)).ToArray();
+            palette[0] = System.Drawing.Color.Black;
+            palette[7] = System.Drawing.Color.White;
+            device.SetLogicalPalette(palette);
             using var model = manager.CreateAutoCADModel(kernel);
             using var view = manager.CreateView(device);
             using var tr = doc.Database.TransactionManager.StartTransaction();
@@ -141,13 +146,18 @@ internal static class PlotPreview
             try
             {
                 device.OnSize(new System.Drawing.Size(width, height));
-                view.ViewportExtents = new Extents2d(0, 0, width, height);
                 view.SetView(center + Vector3d.ZAxis * 1000, center, Vector3d.YAxis, width * scale, height * scale);
                 Rejection.Require(view.Add(space, model), "NO_PREVIEW", "无法绑定原生模型。");
+                view.Invalidate();
+                device.Invalidate();
                 device.Update();
+                var pixel = center.TransformBy(view.WorldToDeviceMatrix);
+                Rejection.Require(Math.Abs(pixel.X - width / 2) <= 1 && Math.Abs(pixel.Y - height / 2) <= 1,
+                    "BAD_PREVIEW", $"原生视窗中心与窗口不符 {pixel} / {view.ViewportExtents}。");
                 using var bitmap = view.GetSnapshot(new System.Drawing.Rectangle(0, 0, width, height));
                 Rejection.Require(bitmap != null && bitmap.Width == width && bitmap.Height == height,
                     "NO_PREVIEW", "离屏图像无效。");
+                Rejection.Require(HasContent(bitmap!), "EMPTY_PREVIEW", "所选窗口没有可见内容，未输出空白图。");
                 job.BeginExport();
                 using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
                 bitmap!.Save(file, System.Drawing.Imaging.ImageFormat.Png);
@@ -161,6 +171,26 @@ internal static class PlotPreview
         }
         finally { Graphics.Manager.ReleaseGraphicsKernel(kernel); }
         return CheckPng(path, "GstarCAD GraphicsSystem", job);
+    }
+
+    private static bool HasContent(System.Drawing.Bitmap image)
+    {
+        var bounds = new System.Drawing.Rectangle(0, 0, image.Width, image.Height);
+        var bits = image.LockBits(bounds, System.Drawing.Imaging.ImageLockMode.ReadOnly,
+            System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        try
+        {
+            var row = new int[bounds.Width];
+            int first = System.Runtime.InteropServices.Marshal.ReadInt32(bits.Scan0);
+            for (int y = 0; y < bounds.Height; y++)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(bits.Scan0 + bits.Stride * y, row, 0, row.Length);
+                foreach (int value in row)
+                    if (((first ^ value) & 0xffffff) != 0) return true;
+            }
+            return false;
+        }
+        finally { image.UnlockBits(bits); }
     }
 
     private static object Plot(Document doc, Job job, string root)
