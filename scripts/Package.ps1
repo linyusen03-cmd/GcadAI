@@ -47,8 +47,8 @@ try {
             embeddedClient = if ($Controlled) { 'Windows .NET Framework x64 CLI, Python SDK, Python CLI, MCP stdio' } else { $null }
             autoSave = $false
             scope = if ($LabIO) { 'Isolated Lab only. Never load in a normal CAD session.' }
-                    elseif ($Controlled) { 'Controlled: verified active DWG, no autosave. Explicit one-time approval for save, new copy, erase or shared definition edits.' }
-                    else { 'M2 read-only; write tests require a separate process-bound project fixture' }
+                    elseif ($Controlled) { 'Controlled, verified active DWG, no autosave. See capabilities.approvalMethods for all single-use approvals, including file outputs.' }
+                    else { 'Read-only. Write tests require a separate process-bound project fixture.' }
         } | ConvertTo-Json | Set-Content -LiteralPath $manifest -Encoding utf8NoBOM
     }
     & "$PSScriptRoot\Check-Package.ps1" -Package $package

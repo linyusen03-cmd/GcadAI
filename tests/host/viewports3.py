@@ -122,7 +122,7 @@ def exercise(args, stream, plot_check=None):
         require(data["layout_handle"] == pages[True]["handle"] and len(data["viewports"]) == 2, "Topology")
         main, = (v for v in data["viewports"] if v["primary"])
         vp, = (v for v in data["viewports"] if not v["primary"])
-        require(main["number"] == 1 and vp["number"] > 1 and vp["on"] and vp["locked"]
+        require(main["number"] == 1 and vp["number"] > 1 and vp["on"] and vp["locked"] != args.unlocked
                 and vp["view_center"] == [210, 148.5] and math.isclose(vp["custom_scale"], 0.7), "Fixture viewport")
         native = {o["handle"]: o["shape"] for o in pages[True]["objects"] if o["type"] == "Viewport"}
         require(all(all(row[k] == v for k, v in native[row["handle"]].items()) for row in (main, vp)),
@@ -147,7 +147,7 @@ def exercise(args, stream, plot_check=None):
         reject("PRIMARY_VIEWPORT", handle=main["handle"], etag=main["etag"])
         reject("VIEWPORT_TOPOLOGY", layout_handle=pages[False]["handle"])
         reject("VIEWPORT_TOPOLOGY", topology_etag="0" * 64)
-        reject("STALE_VIEWPORT", before=dict(payload["before"], locked=False))
+        reject("STALE_VIEWPORT", before=dict(payload["before"], locked=not vp["locked"]))
         reject("INVALID_PARAMS", set=dict(edits, custom_scale=0))
         reject("PROTECTED_VIEWPORT", set=dict(edits, center=[211, 156, 1]))
         op = Operations(cad, path)
@@ -171,7 +171,7 @@ def exercise(args, stream, plot_check=None):
                     and after["current"] == before["current"] and current["topology_etag"] == data["topology_etag"],
                     "Non-target sheet, model or layout changed")
             new, = (v for v in current["viewports"] if v["handle"] == vp["handle"])
-            require(new["etag"] == receipt["after_etag"] != vp["etag"] and new["locked"]
+            require(new["etag"] == receipt["after_etag"] != vp["etag"] and new["locked"] == vp["locked"]
                     and new["center"] == vp["center"] and new["view_center"] == edits["view_center"]
                     and preview["sheet"] == receipt["sheet"] == payload["sheet"]
                     and math.isclose(new["custom_scale"], 0.8)
@@ -205,6 +205,7 @@ if __name__ == "__main__":
     parser.add_argument("--run", required=True)
     parser.add_argument("--pid", type=int, required=True)
     parser.add_argument("--session", required=True)
+    parser.add_argument("--unlocked", action="store_true")
     args = parser.parse_args()
     require(re.fullmatch(r"m3[A-Za-z0-9_-]{1,62}", args.run), "Dedicated M3 trial required")
     output = ROOT / "reports/runs" / f"viewports3-{args.run}-{uuid4().hex}.jsonl"

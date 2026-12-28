@@ -75,6 +75,20 @@ def curves(site):
     site.step("vertices", ["E01"], lambda: edit(False))
     site.step("transform", ["E01"], lambda: edit(True))
 
+    def large_wcs():
+        start = [356789123.125, 3123456789.875, 120.5]
+        end = [356789223.375, 3123456839.75, 125.75]
+        ref, receipt = site.batch("create_entities_batch", {"entities": [
+            dict(type="Line", layer="0", start=start, end=end)]})
+        after = rows()
+        native = site.lab("status")["model"]["entities"][-1]
+        require(len(after) == 5 and after[:-1] == originals and receipt["handles"] == [after[-1]["handle"]]
+                and native["handle"] == after[-1]["handle"] and native["feature"] == {"start": start, "end": end}
+                and after[-1]["start"] == start and after[-1]["end"] == end, "WCS, elevation or protected entity")
+        site.undo(ref)
+        require(rows() == originals, "Large WCS undo failed")
+    site.step("large_wcs", ["S02", "Q02", "D01"], large_wcs)
+
 
 def blocks(site):
     site.begin()

@@ -9,7 +9,7 @@ public sealed partial class Entry
 {
     // A is never opened for write. Build both paper layouts in an independent,
     // disposable C database without changing the application's working database.
-    private object CreateViewportFixture(string path, Document active, bool useModel)
+    private object CreateViewportFixture(string path, Document active, bool useModel, bool initiallyUnlocked)
     {
         Check(Paths.Equals(path, fixtures["C"]) && !hashes.ContainsKey(path) && App.DocumentManager.Count == 1,
             "VIEWPORT_TARGET");
@@ -122,7 +122,7 @@ public sealed partial class Entry
                     vp.ViewCenter = new Point2d(x + w / 2d, h / 2d);
                     vp.CustomScale = 0.7;
                     vp.On = true;
-                    vp.Locked = i == 0;
+                    vp.Locked = i == 0 && !initiallyUnlocked;
                 }
                 tx.Commit();
             }

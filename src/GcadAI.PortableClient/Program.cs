@@ -227,7 +227,17 @@ internal static class Program
                   status["pendingWriteId"] == null && (Equals(active["unit"], "mm") && Equals(active["insunits"], 4)
                   || Equals(active["unit"], "m") && Equals(active["insunits"], 6)),
                   "Write guard denied this drawing or session.", "WRITE_UNAVAILABLE");
-            if (action == "apply") return Commit(client, LoadPlan(target, active));
+            if (action == "apply")
+            {
+                var planned = LoadPlan(target, active);
+                if (Equals(planned["method"], "update_viewport"))
+                    Check(!model && active.TryGetValue("viewportWriteEnabled", out var allowed) && Equals(allowed, true),
+                        "Viewport write unavailable.", "WRITE_UNAVAILABLE");
+                return Commit(client, planned);
+            }
+            if (action == "validate" && Option("method") == "update_viewport")
+                Check(!model && active.TryGetValue("viewportWriteEnabled", out var enabled) && Equals(enabled, true),
+                    "Viewport write unavailable.", "WRITE_UNAVAILABLE");
             if (action == "undo")
             {
                 string source = Required("source");

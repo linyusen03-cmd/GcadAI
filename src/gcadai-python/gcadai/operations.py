@@ -52,15 +52,16 @@ class Operations:
         if type(value) is not int or value < 0 or value != self._revision:
             raise ValueError("变化序号缺失或已改变，停止使用旧分页和计划。")
 
-    def _check_write(self):
+    def _check_write(self, method):
         if not self._named_scope:
             raise ValueError("受控写入必须在 Operations(client, dwg) 中明确指定预期 DWG 完整路径。")
         if self._client.endpoint != self._endpoint:
             raise ValueError("原进程或会话已改变。")
         active = self._client.current(self._target["expectedPath"])["active"]
         self._check_revision(active)
+        flag = "viewportWriteEnabled" if method == "update_viewport" else "tableWriteEnabled"
         writable = active.get("writeEnabled") if self._target["space"] == "model" else (
-            active.get("tableWriteEnabled") and active.get("layout") == self._space)
+            active.get(flag) and active.get("layout") == self._space)
         if (active["target"] != self._target or writable is not True
                 or active.get("isReadOnly") is not False or active.get("cmdActive") != 0):
             raise ValueError("图纸身份已变化，或当前图未获准写入。")
@@ -70,7 +71,7 @@ class Operations:
 
     def _fields(self, method, args, *, write):
         if self._target["space"] != "model" and write and method not in (*TABLE_WRITES, "update_viewport", "plot_pdf"):
-            raise ValueError("布局仅支持明确绑定到当前纸空间的表格或视口写入。")
+            raise ValueError("布局仅允许绑定到当前纸空间的表格、视口和出图操作。")
         if method not in (WRITE_METHODS if write else READ_METHODS) or method not in self._methods:
             raise ValueError("方法与操作类型不符，或宿主未声明支持该方法。")
         if not isinstance(args, dict) or not all(isinstance(key, str) for key in args):
@@ -107,7 +108,7 @@ class Operations:
             payload = encode(self._fields(method, args, write=True))
             if len(payload) > MAX_FRAME:
                 raise ValueError("预检数据超过单帧上限，未发送或拆分。")
-            self._check_write()
+            self._check_write(method)
             deadline = time.monotonic() + 120
             data = self._client.call("validate", **json.loads(payload))
             self._check_revision(data)
@@ -134,7 +135,7 @@ class Operations:
             elif approval is not None:
                 raise ValueError("不能将专项授权用于其他操作。")
             self._plan = None
-            self._check_write()
+            self._check_write(method)
             if time.monotonic() >= deadline:
                 raise ValueError("计划已过期，请重新核对目标和范围。")
             request = make_request("apply", request_id=request_id, validationId=key, **json.loads(payload))
