@@ -41,7 +41,11 @@ plan = ops.validate("export_dxf", {
 
 随安装提供的 `Help/gcad_gsv.chm` 中 `WMFBKGND.htm` 和 `WMFFOREGND.htm` 说明这两个变量用于插入 WMF 时的背景和前景显示。可读取时记录值，读取不到则标为未知。不能据此推断导出文件中实际文字颜色。
 
-产品和 [Python 复核程序](../../tests/host/wmf_records.py) 分别读取 WMF 文件头、记录边界、结束标志及常见图形、文字和位图记录。WMF 回执保留 `geometry_verified=false`。记录分类不能证明字符、位置、精确弧线、所有矢量路径及图面完整。选集与整图分别用实测文件核对，不能由 DXF 的结果替代。
+**文字必须可无损核对。** 产品预检检查选定单行文字的本机 TTF 字体、字体名称、字形覆盖和字符集编码往返。缺字或编码不符时拒绝。暂不接受多行文字、块内文字或属性、特殊符号转义、大字体及无法核对的轮廓字。生产插件不会替用户更换已有样式或字体。
+
+发布到目标路径前，[C# 文字复核](../../src/GcadAI.GstarCAD/WmfTextProof.cs)跟踪 WMF 对象表、字体选择及保存与恢复的绘图状态，按每条 TEXTOUT 或 EXTTEXTOUT 实际选中的字体和字符集解码。逐项核对原文、字体、字符集及条数，出现丢字或多余文字时拒绝发布。仅检测有文字记录或文件中存在中文字体不能作为依据。当前字符集编号 0、1、134 分别按 Windows-1252、ASCII、代码页 936 严格核对。未知字符集、字形索引或无法确认的文字结构会停止输出。若已写入暂存件，应保留现场并按原请求编号核对。
+
+产品和 [Python 复核程序](../../tests/host/wmf_records.py) 分别读取 WMF 文件头、记录边界、结束标志及常见图形、文字和位图记录。回执 `records.text_verified=true` 表示文字核对通过，`geometry_verified=false` 表示没有证明全部路径、文字位置或原始 CAD 几何精度。WMF 审查还应查看文件渲染结果。
 
 ## 隔离试验
 
@@ -51,8 +55,8 @@ plan = ops.validate("export_dxf", {
 |---|---|---|
 | 正式 DXF | `--format dxf` | 无临时设置 |
 | 正式 WMF | `--format wmf` | 既有 `FILEDIA=0` 才继续 |
-| 独立 Lab 原生命令 | `--format wmf --lab-wmf` | 仅在已授权的固定样本回调中临时调整，回调内立即恢复并复核 |
-| 正式 WMF 路由与短时 Lab 配合 | `--format wmf --arm-wmf` | 要求 A、六对象、原值 1、专用试验进程及分文件授权。产品本身不改设置 |
+| 独立 Lab 原生命令 | `--format wmf --lab-wmf --cn-style` | 仅在已授权的固定样本回调中临时调整，回调内立即恢复并复核 |
+| 正式 WMF 路由与短时 Lab 配合 | `--format wmf --arm-wmf --cn-style` | 要求 A、六对象、原值 1、专用试验进程及分文件授权。产品本身不改设置 |
 
 示例命令中的运行目录、进程及会话由本次隔离实例确定。
 
@@ -62,6 +66,7 @@ python -I -S -B -X utf8 tests/host/vector_export.py --run <run> --pid <pid> --se
 
 两个临时设置试验均须另有 `lab/wmf.local`，只对指定 PID 和启动时刻有效。只允许本轮获准的独立实例使用，普通产品会话不可沿用。应用程序挂起、异常退出或主线程无法处理消息时，主线程计时器不能保证恢复。遇到超时或回执缺失时停止后续请求，复核原编号、当前值和已有文件。
 
+- [WmfFont.cs](../../tests/GcadAI.Lab/WmfFont.cs) 的 `--cn-style` 试验只在当前获准的空白 A 内存中新增样式 `M3_WMF_CN`，使用本机 `simhei.ttf` 黑体，字符集 134。读回样式并确认当前默认样式不变。合成文字创建时显式选择该新样式。
 - [WmfTrial.cs](../../tests/GcadAI.Lab/WmfTrial.cs) 限定六对象及块内直线，限定选择集、输出文件名、原生参数和原图身份。在 `finally` 恢复并核对原值，主线程计时器为 5 秒。
 - [WmfWindow.cs](../../tests/GcadAI.Lab/WmfWindow.cs) 的 `wmfarm` 在一次正式 WMF 预检和提交前临时调为 0。每份文件使用独立请求编号、预定句柄和路径。只接受本进程对应会话的 `export_wmf`，从本次授权开始后的日志核对 `received` 与 `vector_begin`。命令结束、异常、意外命令或 15 秒计时器到期会尝试恢复，客户端在 `finally` 通过 `wmfrestore` 再次确认。恢复不明或执行证据不足即停止，禁止自动重发。
 
@@ -71,7 +76,18 @@ python -I -S -B -X utf8 tests/host/vector_export.py --run <run> --pid <pid> --se
 |---|---|---|
 | [m3dxf01](../../reports/runs/vector-m3dxf01-13a4623f0b074703879659a232b713c2.jsonl) | 预检返回 `PROTECTED_OBJECT`，未提交 | 该轮未记录具体对象，原因不能确定为引线样式覆盖 |
 | [m3dxf02](../../reports/runs/vector-m3dxf02-ffcb60d7ce744f58afc0a3ae859ebaca.jsonl) | 默认引线样式，[选集 DXF](../../sandbox/m2/m3dxf02/O02-selection.dxf) 4 项、[整模型 DXF](../../sandbox/m2/m3dxf02/O02-model.dxf) 6 项。独立组码检查及原生回读通过。同名重复预检均拒绝 | 未覆盖任意样式、裁剪或真实业务图 |
-| [m3wmf01](../../reports/runs/vector-m3wmf01-31cc7236a2734bada1c908499634305d.jsonl) | Lab 回调两次均 1→0→1，读回耗时 16、15 毫秒。选集 1 条 POLYGON、4 条 POLYLINE、1 条 EXTTEXTOUT。整模型增加 2 条 POLYLINE。两份均未发现解析器识别的位图记录 | [选集文件](../../sandbox/m2/m3wmf01/O02-selection.wmf)与[整模型文件](../../sandbox/m2/m3wmf01/O02-model.wmf)来自 Lab 回调。这一行只验证原生命令与文件结构 |
+| [m3wmf01](../../reports/runs/vector-m3wmf01-31cc7236a2734bada1c908499634305d.jsonl) 与 [m3wmf02](../../reports/runs/vector-m3wmf02-9a6427dff0484339b3dc057d3fdfa33b.jsonl) | 原生命令、文件结构和设置恢复成功。[逐记录复核](../../reports/runs/wmf-text-86d7f967ede7437ebb1af7858ca2671f.jsonl)发现四份文件均为 Arial、字符集 0，实际字节 `3F3F3F204D33`，原文丢失为 `??? M3` | **两轮中文均未通过**。旧日志中的 pass 仅反映当时较窄的检查范围 |
+| [m3wmf03](../../reports/runs/vector-m3wmf03-0df9b234258449da923bec7737f04b48.jsonl) | 专用黑体样式，Lab 原生命令输出选集和整模型，逐记录回读均为“材料表 M3” | 仅证明该试验样式的原生输出能力 |
+| [m3wmf04](../../reports/runs/vector-m3wmf04-3c03f2b6c7924c0594690720e7d780a2.jsonl) | 受控产品路由逐文件授权。两份 WMF 的实际字体均为黑体，字符集 134，原始字节 `B2C4C1CFB1ED204D33`，中文和 ASCII 全部相符。FILEDIA 各自 1→0→1，命令结束回调分别在 125 和 110 毫秒恢复，客户端再次核对成功 | 已验证原图既定文字和本次合成样式，未覆盖其他字体及任意工程图 |
+
+### m3wmf04 图面与记录对照
+
+| 文件 | 矢量与文字记录 | 渲染复核 |
+|---|---|---|
+| [选集 WMF](../../sandbox/m2/m3wmf04/O02-selection.wmf)，946 字节 | 4 个源对象，1 条 POLYGON、4 条 POLYLINE、1 条 EXTTEXTOUT | [选集渲染图](../../sandbox/m2/m3wmf04/O02-selection.wmf.png)可辨认“材料表 M3”、圆弧、块内斜线及引线 |
+| [整模型 WMF](../../sandbox/m2/m3wmf04/O02-model.wmf)，1502 字节 | 6 个源对象，1 条 POLYGON、6 条 POLYLINE、1 条 EXTTEXTOUT | [整模型渲染图](../../sandbox/m2/m3wmf04/O02-model.wmf.png)另见右上方圆和左下方斜线 |
+
+两份文件均未发现解析器识别的位图记录。圆弧用 55 个顶点的折线表示，整模型的圆用 153 个顶点表示。块和引线以图形记录表示，语义和精确曲线未保留。引线末端的三角形在当前预览比例下较小，形状应结合原始路径核查。两次输出均未保存原图，DBMOD 前后均为 1。WMFBKGND 和 WMFFOREGND 现场均可读，前后值均为 0。
 
 ## Q05 离线嵌表读取
 

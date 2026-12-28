@@ -87,8 +87,13 @@ def plot_check(args, path, ops, state, audit, pages, before, record, error):
         require(audit() == before, "Layout or print setup changed during output")
 
     reply = ops.apply(plan["validationId"], request_id=ref, verify=check, approval=approval)
-    require(reply["ok"] and not reply.get("replayed") and state() == initial
-            and ops.read("plot_catalog")["result"] == catalog, "State changed after print")
+    require(reply["ok"] and not reply.get("replayed"), "Check print status by original ID")
+    final = state()
+    record("after", final)
+    # A plot touches transient records. This invalidates prior plans even though
+    # the native before/after audits above and the file hash are unchanged.
+    require(final["revision"] >= initial["revision"] and dict(final, revision=initial["revision"]) == initial
+            and type(ops)(ops._client, path).read("plot_catalog")["result"] == catalog, "State changed after print")
     record("pass", dict(sha256=reply["data"]["receipt"]["sha256"], path=str(destination), orders=sheets))
     print(destination)
 

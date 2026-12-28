@@ -112,7 +112,8 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         if (Paths.Equals(path, fixtures.GetValueOrDefault("G")))
         {
             CheckGrant();
-            Check(exportedFrame != null && hash == ExportDigest(path), "REOPEN_MISMATCH");
+            if (moreDisk != null) MoreGrant();
+            Check((moreDisk != null || exportedFrame != null) && hash == ExportDigest(path), "REOPEN_MISMATCH");
         }
     }
 
@@ -423,6 +424,7 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
     private object Execute(string action, string target)
     {
         Check(wmfWindowRequest == null || action == "wmfrestore", "WMF_WINDOW_BUSY");
+        Check(!moreInside && (queuedMore == null || action == "dimcheck" && target == "G"), "D05_BUSY");
         var docs = App.DocumentManager;
         Check(docs.IsApplicationContext, "CONTEXT");
         var active = docs.MdiActiveDocument;
@@ -478,6 +480,25 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         var pathToActOn = fixtures[target];
         switch (action)
         {
+            case "dimcontrol" or "dimregister":
+                Check(opened.Count == 1 && ReferenceEquals(active, dimOwner) && active != null &&
+                    ReferenceEquals(active, opened.GetValueOrDefault("A")) && !invoking && expectedCommand == null &&
+                    pendingWmf == null && !wmfInside && queuedDim == null && !dimInside, "D05_A_ONLY");
+                if (action == "dimcontrol" && target == "A") return AddControl(active!);
+                Check(action == "dimregister" && target == "G", "D05_REGISTER_G");
+                return RegisterMore(active!);
+            case "dimcheck" when target == "A":
+                MoreGrant();
+                Check(opened.Count == 1 && active != null && ReferenceEquals(active, dimOwner) &&
+                    ReferenceEquals(active, opened.GetValueOrDefault("A")) && moreControl != null &&
+                    moreG == null && moreDisk == null, "D05_AUDIT_A");
+                RequireA(active!, active!.Database);
+                return new { rows = MoreRead(active.Database), control = moreControl, dbmod = Sys("DBMOD") };
+            case "dimattach" or "dimcopynear" or "dimcopystart" or "dimcopyend" or "dimcheck":
+                Check(target == "G" && active != null && opened.Count == 2 &&
+                    ReferenceEquals(active, opened.GetValueOrDefault("G")) &&
+                    ReferenceEquals(dimOwner, opened.GetValueOrDefault("A")), "D05_G_ONLY");
+                return MoreGAction(active!, action);
             case "vectoraudit":
                 Check(target == "A" && opened.Count == 1 && active != null &&
                     ReferenceEquals(active, opened.GetValueOrDefault("A")), "PROBE_A_ONLY");
@@ -595,6 +616,9 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 return CreateFixture(target, pathToActOn);
             case "open":
                 Check(!opened.ContainsKey(target), "ALREADY_OPEN");
+                if (target == "G" && moreDisk != null)
+                    Check(moreG == null && opened.Count == 1 && active != null && ReferenceEquals(active, dimOwner) &&
+                        MoreDigest(MoreRead(active.Database)) == moreDisk, "D05_REOPEN_TARGET");
                 Verify(pathToActOn);
                 docs.AppContextOpenDocument(pathToActOn);
                 break;

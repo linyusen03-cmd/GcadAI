@@ -17,7 +17,7 @@
 | 编号 | 已核对的签名 | 还需验证的行为 |
 |---|---|---|
 | D05 | `Database.DimAssoc` 为整数属性。可见 `AssocDimDependencyBodyBase.GetFromEntity` 和 `AssocDimDependencyBody.CreateAndPostToDatabase`。未见独立的 `DimAssoc` 或 `OsnapPointRef` 公开类型 | 约束依赖和普通标注的几何关联需分开核查。没有已验证的绑点入口。待验证两条邻边、错绑解除、移动后自动更新、撤销和重开 |
-| O02 | `Database.GetSupportedDxfOutVersions`、`DxfOut`、`DxfOutEx`、按选集及基点的 `Wblock`。未找到 WMF 专用托管输出方法，`ProxyEntity.GraphicsMetafileType` 只读代理图形类型 | 已核对一组 DXF 选集与整模型。WMF 文件矢量记录和图面分别核查。PNG 不能作为该项证据 |
+| O02 | `Database.GetSupportedDxfOutVersions`、`DxfOut`、`DxfOutEx`、按选集及基点的 `Wblock`。未找到 WMF 专用托管输出方法，已用受限 `WMFOUT` 验证 | DXF 和 WMF 均验证选集与整模型。WMF 中文必须核对每条实际文字记录。圆弧和圆在本样本中离散为折线 |
 | Q05 | `Ole2Frame` 有位置、类型、链接状态和 `OleObject` 属性。未见直接读取嵌表字节的专用方法 | 不访问 `OleObject`，不激活外部程序。待以含已知内容的脱敏 DXF 离线核对对象数、坐标、嵌表内容和不可读原因 |
 | O03 | `Layout.GetViewports`、`Viewport.CenterPoint`、`ViewCenter`、`CustomScale`、`Locked` | 纸面中心与视图中心分别验证。双布局归属、非目标保护和异常恢复待验 |
 | O04 | `PlotSettings.CopyFrom`、`PlotSettingsValidator.SetPlotRotation`、设备和介质及样式列表方法 | 临时参数副本与实际打印设备分开核验。缺设备、横竖页、多页顺序、黑白和彩色 PDF、后台设置恢复待验 |
@@ -114,6 +114,9 @@
 
 - [m3dxf01](../../reports/runs/vector-m3dxf01-13a4623f0b074703879659a232b713c2.jsonl) 使用显式引线标注样式及比例，预检因受保护对象而停止。此轮没有记录具体对象与字段，无法确认原因是样式覆盖。后续增加拒绝原因诊断，保留所有保护条件。
 - [m3dxf02](../../reports/runs/vector-m3dxf02-ffcb60d7ce744f58afc0a3ae859ebaca.jsonl) 使用默认引线样式。原生 `Wblock` 生成独立数据库，按 AC1021 用 `DxfOut` 写出，再通过独立库 `DxfIn` 比较目标与依赖。[选集文件](../../sandbox/m2/m3dxf02/O02-selection.dxf)含圆弧、中文单行文字、块参照和引线共 4 个模型对象。[整模型文件](../../sandbox/m2/m3dxf02/O02-model.dxf)另含一条直线及一个圆，共 6 个模型对象。调用端独立核对实体段组码、坐标、圆弧角度、中文、块名和引线顶点。两次输出前后源图 DBMOD 均为 1，源图磁盘摘要未变，两次同名再预检均返回 `OUTPUT_EXISTS`。
+
+- [m3wmf01 与 m3wmf02 追加核对](../../reports/runs/wmf-text-86d7f967ede7437ebb1af7858ca2671f.jsonl)发现 Arial 字符集 0 将“材料表 M3”写成 `??? M3`，四份文件均未通过中文验收。新增预检字形覆盖和无损编码验证，并在发布前逐条核实真实选用的字体和原始字节。无法核对的文字拒绝输出。
+- [m3wmf03](../../reports/runs/vector-m3wmf03-0df9b234258449da923bec7737f04b48.jsonl) 通过新建的黑体样式验证原生命令。[m3wmf04 产品回执](../../reports/runs/vector-m3wmf04-3c03f2b6c7924c0594690720e7d780a2.jsonl)中[选集](../../sandbox/m2/m3wmf04/O02-selection.wmf)和[整模型](../../sandbox/m2/m3wmf04/O02-model.wmf)分别含 5 和 7 条图形记录，各含 1 条黑体文字记录，字符集 134。原始字节均为 `B2C4C1CFB1ED204D33`。[选集渲染](../../sandbox/m2/m3wmf04/O02-selection.wmf.png)与[整模型渲染](../../sandbox/m2/m3wmf04/O02-model.wmf.png)均能读出“材料表 M3”。圆弧与圆分别为 55、153 个顶点的折线。产品未修改系统变量。获准的 Lab 仅在对应请求期间临时调整 FILEDIA，命令结束后恢复原值 1 并读回。文件及文字检查通过，未验证所有几何精度。
 
 ## Q05 离线合成样本
 

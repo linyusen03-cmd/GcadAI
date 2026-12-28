@@ -18,6 +18,8 @@ def main():
                                          "fixturetables", "audittables", "vectoraudit", "dimprobecreate", "dimprobebind", "dimprobenear",
                                          "dimprobestart", "dimprobeend", "dimprobeunbind", "dimprobestatus",
                                          "dimprobeaudit", "dimproberepaired",
+                                         "dimcontrol", "dimregister", "dimattach", "dimcheck",
+                                         "dimcopynear", "dimcopystart", "dimcopyend",
                                          "wmfselection", "wmfmodel", "wmfstatus",
                                          "wmfarm", "wmfrestore", "wmffont",
                                          "fixtureviewports", "auditviewports",
@@ -62,8 +64,15 @@ def main():
         parser.error("External command exercise is restricted to A")
     elif args.action in ("inspectselection", "pickfirst", "clearfirst", "abort") and args.alias != "A":
         parser.error("Selection and rollback probes are limited to A")
+    if args.action == "dimcontrol" and args.alias != "A":
+        parser.error("Only A may receive the control dimension")
+    if args.action in ("dimregister", "dimattach", "dimcopynear", "dimcopystart", "dimcopyend") and args.alias != "G":
+        parser.error("D05 copy action requires G")
+    if args.action == "dimcheck" and args.alias not in ("A", "G"):
+        parser.error("D05 check requires A or G")
     if args.alias == "G":
-        if args.action not in ("register", "open", "activate", "close", "reviewclose", "discardreviewed"):
+        if args.action not in ("register", "open", "activate", "close", "reviewclose", "discardreviewed",
+                               "dimregister", "dimattach", "dimcheck", "dimcopynear", "dimcopystart", "dimcopyend"):
             parser.error("G must be created separately by the authorized export")
         for item in (lab / "export.local", root / "G/同名测试.dwg", root / "G/同名测试.dwg.sha256"):
             if not item.is_file() or item.resolve(strict=True) != item or item.stat().st_nlink != 1:

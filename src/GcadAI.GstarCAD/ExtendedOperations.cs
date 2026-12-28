@@ -176,15 +176,7 @@ internal sealed partial class CadDispatcher
                 prepared.Check(doc, tx);
                 job.CheckCancellation();
                 Check(job, ApplyCommand);
-                // GstarCAD defers the dirty bit on viewport-only edits until the
-                // transaction closes. Keep the full precommit scope check above
-                // and the independent read, DBMOD and undo checks below.
-                if (request.Method == "update_viewport")
-                {
-                    doc.TransactionManager.QueueForGraphicsFlush();
-                    log("viewport_precommit", new { request.RequestId, dbmod = Sys("DBMOD") });
-                }
-                else Drawing.MarkGraphics(doc);
+                Drawing.MarkGraphics(doc);
                 job.BeginCommit();
                 commitEntered = true;
                 tx.Commit();
@@ -240,8 +232,6 @@ internal sealed partial class CadDispatcher
             return !proof.Restored(doc, read);
         });
         var receipt = writer.Receipt(request.ValidationId!);
-        if (request.Method == "update_viewport")
-            log("viewport_committed", new { request.RequestId, dbmod = Sys("DBMOD") });
         Drawing.RequireDirty();
         if (changed)
         {

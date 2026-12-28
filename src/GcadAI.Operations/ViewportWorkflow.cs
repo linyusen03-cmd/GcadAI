@@ -170,12 +170,16 @@ internal sealed class ViewportWorkflow : IPreparedWrite
             throw new Fault("STALE_VIEWPORT", "执行前视口状态变化。");
         var vp = (Viewport)original.Tx.GetObject(Find(original).ObjectId, OpenMode.ForWrite);
         bool locked = vp.Locked;
+        var paperAnchor = vp.CenterPoint;
         try
         {
             if (locked) vp.Locked = false;
             if (vp.Locked) throw new Fault("VIEWPORT_LOCK", "宿主未解除显示锁。");
             vp.CustomScale = scale;
             vp.ViewCenter = center;
+            // Persist the viewport rectangle at its original paper coordinates.
+            // Some host builds treat DCS-only changes as transient display edits.
+            vp.CenterPoint = paperAnchor;
             vp.RecordGraphicsModified(true);
         }
         finally
@@ -184,7 +188,6 @@ internal sealed class ViewportWorkflow : IPreparedWrite
             if (vp.Locked != locked) throw new Fault("VIEWPORT_LOCK", "未恢复视口显示锁。");
         }
         vp.UpdateDisplay();
-        original.Db.TransactionManager.QueueForGraphicsFlush();
         vp.DowngradeOpen();
     }
 
