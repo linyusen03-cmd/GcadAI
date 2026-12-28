@@ -77,11 +77,13 @@ internal sealed class SharedBlockBatch : IPreparedWrite
                     row[key] = Coordinates.XYZ(Coordinates.Point(change[key], key));
                 row["length"] = Point(row, "start").DistanceTo(Point(row, "end"));
             }
-            else
+            else if (row.Str("type") == "Text")
             {
                 change.Only("text");
                 row["text"] = change.Str("text", null, 2048);
             }
+            else throw new Fault("PROTECTED_BLOCK",
+                "Only line endpoints and plain text may change in a shared definition. Use isolation for other edits.");
             if (Verification.Difference(row, prior, 1e-7) == null)
                 throw Fault.Invalid("Every approved member must have an effective edit.");
             // The post-edit native fingerprint is established by the precommit check.
@@ -119,7 +121,7 @@ internal sealed class SharedBlockBatch : IPreparedWrite
                 }
                 if (member.Str("type") == "Line")
                     rows[handle] = new Obj { ["start"] = Wcs("start"), ["end"] = Wcs("end") };
-                else
+                else if (member.Str("type") == "Text")
                 {
                     double angle = member.Num("rotation") / Angles.Degrees;
                     var direction = new Vector3d(Math.Cos(angle), Math.Sin(angle), 0).TransformBy(transform);
@@ -132,6 +134,18 @@ internal sealed class SharedBlockBatch : IPreparedWrite
                         ["height"] = member.Num("height") * direction.Length,
                         ["rotation"] = (Math.Atan2(direction.Y, direction.X) * Angles.Degrees + 360) % 360
                     };
+                }
+                else
+                {
+                    // Untargeted annotations and outlines are part of the frozen scope.
+                    // Dimension measurements remain in the definition's units.
+                    var points = new Obj();
+                    foreach (string field in new[] { "start", "end", "center", "position", "dim_line_point", "text_position" })
+                        if (member.Has(field)) points[field] = Wcs(field);
+                    if (member.Get("vertices") is double[][] vertices)
+                        points["vertices"] = vertices.Select(p => Coordinates.XYZ(
+                            new Point3d(p[0], p[1], p[2]).TransformBy(transform))).ToArray();
+                    rows[handle] = points;
                 }
             }
             result[key] = rows;
@@ -162,8 +176,12 @@ internal sealed class SharedBlockBatch : IPreparedWrite
                 c.Read<TextStyleTableRecord>(t.TextStyleId).IsDependent)
                 throw new Fault("PROTECTED_BLOCK", "Only plain, local, default-aligned text may participate.");
         }
-        else throw new Fault("PROTECTED_BLOCK", "Only Line and plain DBText members are supported.");
+        else if (entity is not (AlignedDimension or RotatedDimension or Circle or Arc or Polyline or MText or DBPoint))
+            throw new Fault("PROTECTED_BLOCK", "Unsupported shared-definition member.");
         var row = Snapshot.EntityData(c, entity);
+        if (entity is Dimension && row.Get("text") == null) row["text"] = "";
+        if (row.Values.Any(value => value == null))
+            throw new Fault("PROTECTED_BLOCK", "Incomplete shared-definition member data.");
         Angles.Export(row);
         return row;
     }

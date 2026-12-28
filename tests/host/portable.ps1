@@ -83,7 +83,10 @@ if(!$current.verified -or $current.data.activeDatabasePath -ne $dwg -or $current
 $initial = @(Read-TrialEntities)
 if ($initial.Count -ne 7 -or $initial[0].handle -ne '2A8' -or $initial[0].end[1] -ne 500) {throw 'Wrong baseline'}
 $null=Invoke-PortableTrial current ($bind+@('--path',($dwg+'.invalid'))) 'WRONG_DOCUMENT'
-foreach($method in @('erase_markers','update_shared_definition')) {
+if ($cap.data.approvalMethods) {
+    if (Compare-Object (@('erase_entities','save','save_as','update_shared_definition')|Sort-Object) ($cap.data.approvalMethods|Sort-Object)) {throw 'Approval list'}
+}
+foreach($method in @('erase_markers')) {
     $null=Invoke-PortableTrial validate ($exact+@('--method',$method)) 'SCOPE_DENIED'
 }
 $null=Invoke-PortableTrial export_copy @() 'UNSUPPORTED'

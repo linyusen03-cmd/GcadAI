@@ -131,6 +131,22 @@ def run(args, out):
                 raise RuntimeError("Occupied output accepted")
         else:
             require(Path(site.path("G")).is_file(), "Verify the copy first")
+            # Exercise a second-save condition without exposing any existing file:
+            # seed a new .bak from this trial's newly verified G only.
+            previous = path.with_suffix(".bak")
+            with previous.open("xb") as f:
+                f.write(Path(site.path("G")).read_bytes())
+            previous_hash = digest(previous)
+            try:
+                op.validate(method, params)
+            except GcadError as exc:
+                log("backup_guard", exc.response)
+                require(exc.response["code"] == "BACKUP_EXISTS", "Expected an explicit archive decision")
+            else:
+                raise RuntimeError("Existing backup was not protected")
+            params["preserve_previous_bak"] = True
+        unsigned = op.validate(method, params)
+        negative(op, method, params, unsigned)
         # The native client persists the exact serialized plan and never grants consent itself.
         plan = cli("validate", "--method", method, "--input", write_file("args", params))["data"]
         preview = plan["preview"]
@@ -153,6 +169,7 @@ def run(args, out):
             require(digest(path) == TEMPLATE and receipt["dbmod_after"] == before, "Source changed on copy")
         else:
             require(not (receipt["dbmod_after"] & 1) and digest(Path(receipt["backup"])) == TEMPLATE, "Backup mismatch")
+            require(digest(Path(receipt["previous_bak_copy"])) == previous_hash, "Old BAK archive mismatch")
         with Path(str(destination) + ".sha256").open("x", encoding="ascii") as f:
             f.write(receipt["sha256"])
         native = site.lab("register" if copy else "registersave", "G" if copy else "D")

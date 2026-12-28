@@ -413,11 +413,20 @@ internal static class Program
         Test("controlled/consent binds one exact preview, operation and document", () =>
         {
             var plans = new Plans(TimeProvider.System);
-            var validation = Write with { RequestId = "check", Action = "validate", Method = "erase_entities",
-                Operations = null, Args = JsonSerializer.SerializeToElement(new
+            var validation = Write with
+            {
+                RequestId = "check",
+                Action = "validate",
+                Method = "erase_entities",
+                Operations = null,
+                Args = JsonSerializer.SerializeToElement(new
                 {
-                    document_id = Target.DocumentId, if_revision = 3, space = "Model", expected_insunits = 4
-                }) };
+                    document_id = Target.DocumentId,
+                    if_revision = 3,
+                    space = "Model",
+                    expected_insunits = 4
+                })
+            };
             string digest = Wire.Digest(new { count = 1, handle = "A0" });
             string id = plans.Issue(validation, 3, digest);
             var grant = new Approval("approve_once", Target.ExpectedPath, "erase_entities", id, digest);

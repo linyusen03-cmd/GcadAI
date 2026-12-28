@@ -16,6 +16,9 @@ internal static class PluginMetadata
             throw new InvalidDataException("Expected a managed AMD64 assembly");
         var reader = pe.GetMetadataReader();
 #if GCADAI_CONTROLLED
+        if (reader.TypeDefinitions.Select(h => reader.GetString(reader.GetTypeDefinition(h).Name))
+                .Any(type => type is "EraseBatch" or "FrameExport"))
+            throw new InvalidDataException("Lab-only file or fault-injection handler present in controlled DLL.");
         var resources = reader.ManifestResources.Select(h => reader.GetManifestResource(h)).ToArray();
         var names = resources.Select(r => reader.GetString(r.Name)).ToHashSet(StringComparer.Ordinal);
         var required = new HashSet<string>(StringComparer.Ordinal)

@@ -160,7 +160,9 @@ def shared(t):
     original = inspect(lab.ops)
     graph = original["graph"]
     line, text = (next(m["handle"] for m in one["members"] if m["type"] == kind) for kind in ("Line", "Text"))
-    require(set(original["members"]) == {line, text} and original["members"][line]["end"] == [11, 2, 0]
+    witnesses = [item for item in one["members"] if item["type"] == "AlignedDimension"]
+    require(set(original["members"]) == {line, text, *(item["handle"] for item in witnesses)}
+            and original["members"][line]["end"] == [11, 2, 0]
             and original["members"][text]["text"] == "LEAF", "Unexpected leaf")
     changes = {line: {"end": [15, 2, 0]}, text: {"text": "LEAF-SHARED"}}
     args = {"path": path, "definition": graph["definition"], "confirm_name": graph["name"],
@@ -173,6 +175,10 @@ def shared(t):
         for p, end in ((one, [440, 1024, 0]), (two, [992, 980, 0])):
             key = "/".join(p["path"])
             rows = world[key]
+            for item in witnesses:
+                h = item["handle"]
+                require(members[h] == original["members"][h] and rows[h] == original["wcs"][key][h],
+                        "An unselected dimension changed")
             require(near(rows[line]["end"], end) and rows[line]["start"] == original["wcs"][key][line]["start"]
                     and rows[text] == {**original["wcs"][key][text], "text": "LEAF-SHARED"}, "Unexpected WCS")
 
@@ -197,7 +203,7 @@ def shared(t):
             updated = next(x for x in actual["paths"] if x["path"] == p["path"])
             expected = deepcopy(p)
             for member in expected["members"]:
-                member.update(changes[member["handle"]])
+                member.update(changes.get(member["handle"], {}))
                 if member["type"] == "Line":
                     member["wcsEnd"] = next(x["wcsEnd"] for x in updated["members"] if x["handle"] == line)
                     require(near(member["wcsEnd"], end), "Unexpected transformed endpoint")

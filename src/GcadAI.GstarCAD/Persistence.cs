@@ -16,7 +16,8 @@ internal sealed partial class CadDispatcher
 {
     private sealed record ModelStamp(int Count, int Insunits, string Digest, SortedDictionary<string, string> Groups);
     private sealed record FilePlan(string Source, string Destination, bool InPlace, string SourceHash,
-        int Dbmod, ModelStamp Model, DwgVersion Version, string? Backup, string? Pending)
+        int Dbmod, ModelStamp Model, DwgVersion Version, string? Backup, string? Pending,
+        string? PreviousBak, string? PreviousBakHash)
     {
         public object Preview => new
         {
@@ -24,16 +25,17 @@ internal sealed partial class CadDispatcher
             source = Source, destination = Destination, source_sha256 = SourceHash, source_dbmod = Dbmod,
             includes_all_unsaved_changes = true, overwrites_source = InPlace, changes_active_path = false,
             dwg_version = Version.ToString(), affected_count = Model.Count, model_digest = Model.Digest,
-            groups = Model.Groups, backup = Backup, pending = Pending
+            groups = Model.Groups, backup = Backup, pending = Pending,
+            previous_bak_copy = PreviousBak, previous_bak_sha256 = PreviousBakHash
         };
     }
 
-    private static void PlainFilePath(string path, bool exists)
+    private static void PlainFilePath(string path, bool exists, string extension = ".dwg")
     {
         Rejection.Require(Path.IsPathFullyQualified(path) && path.Length is > 6 and <= 480 &&
             char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] == '\\' && !path[2..].Contains(':') &&
             string.Equals(Path.GetFullPath(path), path, StringComparison.Ordinal) &&
-            string.Equals(Path.GetExtension(path), ".dwg", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(Path.GetExtension(path), extension, StringComparison.OrdinalIgnoreCase) &&
             !path.Split('\\').Any(x => x.EndsWith('.') || x.EndsWith(' ') || x.Any(char.IsControl)) &&
             !path[3..].Any(c => Path.GetInvalidFileNameChars().Contains(c) && c != '\\'),
             "BAD_OUTPUT", "需使用本机完整、规范的 DWG 路径。");
@@ -53,9 +55,9 @@ internal sealed partial class CadDispatcher
                 "另存目标、备份或暂存路径已被占用。不会覆盖。");
     }
 
-    private static string FileHash(string path)
+    private static string FileHash(string path, string extension = ".dwg")
     {
-        PlainFilePath(path, true);
+        PlainFilePath(path, true, extension);
         using var input = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         Rejection.Require(input.Length > 6, "BAD_OUTPUT", "DWG 数据不完整。");
         return Convert.ToHexString(SHA256.HashData(input));
@@ -93,8 +95,9 @@ internal sealed partial class CadDispatcher
             "SCOPE_DENIED", "保存要求当前完整打开的可写模型处于空闲状态。");
         bool replace = request.Method == "save";
         var args = Json.Import(request.Args!.Value);
-        args.Only("document_id", "if_revision", "space", "expected_insunits", "confirm_all_changes",
-            replace ? "confirm_replace" : "destination");
+        if (replace) args.Only("document_id", "if_revision", "space", "expected_insunits", "confirm_all_changes",
+            "confirm_replace", "preserve_previous_bak");
+        else args.Only("document_id", "if_revision", "space", "expected_insunits", "confirm_all_changes", "destination");
         Rejection.Require(args.Bool("confirm_all_changes") && (!replace || args.Bool("confirm_replace")),
             "APPROVAL_REQUIRED", "预检必须明确保存整张图的所有未保存修改。原位保存还需确认替换源文件。");
         var db = doc.Database;
@@ -108,14 +111,21 @@ internal sealed partial class CadDispatcher
             "UNSUPPORTED_FORMAT", "未验证原文件格式，禁止隐式转换。");
         int dbmod = Sys("DBMOD");
         string key = Wire.Digest(new { hash, plan = request.PlanDigest() })[..24];
-        string? backup = null, pending = null;
+        string? backup = null, pending = null, previous = null, previousHash = null;
         if (replace)
         {
             Rejection.Require(dbmod != 0, "NO_CHANGES", "当前没有待保存的修改。");
             backup = Path.Combine(Path.GetDirectoryName(path)!, $"GcadAI-{key}-before.dwg");
             PlainFilePath(backup, false);
-            Rejection.Require(!Path.Exists(Path.ChangeExtension(path, ".bak")),
-                "BACKUP_EXISTS", "同名 .bak 已存在。为保留旧备份，请改用新文件名另存。");
+            string bak = Path.ChangeExtension(path, ".bak");
+            if (Path.Exists(bak) || new FileInfo(bak).LinkTarget != null)
+            {
+                Rejection.Require(args.Bool("preserve_previous_bak"), "BACKUP_EXISTS",
+                    "浩辰保存时会更新已有 .bak。请确认归档旧备份，或另存至新路径。");
+                previous = Path.Combine(Path.GetDirectoryName(path)!, $"GcadAI-{key}-previous.bak");
+                PlainFilePath(previous, false, ".bak");
+                previousHash = FileHash(bak, ".bak");
+            }
         }
         else
         {
@@ -129,7 +139,7 @@ internal sealed partial class CadDispatcher
         var model = Stamp(db, doc);
         Rejection.Require(dbmod == Sys("DBMOD") && state.Revision == Revision,
             "STALE_READ", "保存预检过程中 DWG 已发生变化。");
-        return new FilePlan(path, output, replace, hash, dbmod, model, version, backup, pending);
+        return new FilePlan(path, output, replace, hash, dbmod, model, version, backup, pending, previous, previousHash);
     }
 
     private static string VerifyFile(FilePlan plan, string file, Database original)
@@ -171,8 +181,17 @@ internal sealed partial class CadDispatcher
             job.CheckCancellation();
             if (plan.InPlace)
             {
+                if (plan.PreviousBak != null)
+                {
+                    File.Copy(Path.ChangeExtension(plan.Source, ".bak"), plan.PreviousBak, overwrite: false);
+                    Rejection.Require(FileHash(plan.PreviousBak, ".bak") == plan.PreviousBakHash,
+                        "BACKUP_FAILED", "旧 .bak 归档校验失败。");
+                }
                 File.Copy(plan.Source, plan.Backup!, overwrite: false);
                 Rejection.Require(FileHash(plan.Backup!) == plan.SourceHash, "BACKUP_FAILED", "保存前副本核对失败。");
+                string bak = Path.ChangeExtension(plan.Source, ".bak");
+                Rejection.Require(plan.PreviousBak == null ? !Path.Exists(bak) && new FileInfo(bak).LinkTarget == null :
+                    FileHash(bak, ".bak") == plan.PreviousBakHash, "STALE_PLAN", "同名备份在保存前已变化。");
             }
             else
             {
@@ -214,6 +233,7 @@ internal sealed partial class CadDispatcher
                 {
                     mode = request.Method, plan_id = request.ValidationId, source = plan.Source,
                     destination = plan.Destination, backup = plan.Backup, source_saved = plan.InPlace,
+                    previous_bak_copy = plan.PreviousBak, previous_bak_sha256 = plan.PreviousBakHash,
                     disk_verified = true, sha256 = hash, source_sha256_before = plan.SourceHash,
                     dbmod_before = plan.Dbmod, dbmod_after = Sys("DBMOD"), affected_count = plan.Model.Count,
                     model_digest = plan.Model.Digest, groups = plan.Model.Groups

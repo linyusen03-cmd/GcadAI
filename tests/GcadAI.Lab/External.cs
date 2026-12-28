@@ -168,8 +168,7 @@ public sealed partial class Entry
               line.EndPoint == new Point3d(900, moved ? 180 : 100, 0), "EXTERNAL_LINE");
         if (erased) return;
         var label = (DBText)tx.GetObject(ids[1], OpenMode.ForRead);
-        Check(
-              label.LayerId == db.Clayer &&
+        Check(label.LayerId == db.Clayer &&
               label.Height == 30 && label.Position == new Point3d(100, 220, 0) &&
               label.TextString == (moved ? "M2-B" : "M2-A"), "EXTERNAL_GEOMETRY");
     }
