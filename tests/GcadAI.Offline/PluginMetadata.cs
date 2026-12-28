@@ -40,7 +40,14 @@ internal static class PluginMetadata
         var labMembers = new List<string>();
         foreach (var handle in reader.MemberReferences)
         {
-            var name = reader.GetString(reader.GetMemberReference(handle).Name);
+            var member = reader.GetMemberReference(handle);
+            var name = reader.GetString(member.Name);
+            if (name == "Save" && member.Parent.Kind == HandleKind.TypeReference)
+            {
+                var owner = reader.GetTypeReference((TypeReferenceHandle)member.Parent);
+                if (reader.GetString(owner.Namespace) == "System.Drawing" && reader.GetString(owner.Name) == "Image")
+                    continue; // native off-screen image encoded to PNG, not Database.Save()
+            }
             if (name is "SaveAs" or "Erase") labMembers.Add(name);
             if (name is "GetTypeFromProgID" or "GetActiveObject" or "get_AcadApplication" or "GetLispSymbol"
                 or "SetLispSymbol" or "Save" or "SetSystemVariable"
