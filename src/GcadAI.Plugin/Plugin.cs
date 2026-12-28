@@ -101,7 +101,7 @@ public sealed class Extension : IExtensionApplication
                 thread = Environment.CurrentManagedThreadId
             });
             Tell(inspectionPath != null ? "GcadAI M3 单图只读，切图即失效。"
-                : controlled ? $"GcadAI M3 单 DLL 受控读写已就绪，默认不保存。GCADAISTOP 可停用服务。\n本机客户端 {Path.Combine(root, "gcadai.exe")}"
+                : controlled ? $"GcadAI M3.1.1 单 DLL 受控读写已就绪，默认不保存。GCADAISTOP 可停用服务。\n本机客户端 {Path.Combine(root, "gcadai.exe")}"
                 : broker.InspectionOnly
                     ? "GcadAI M3 已就绪，可切换当前图纸。只读接入，GCADAISTOP 可停用服务。"
                     : "GcadAI M3 隔离试验已就绪，仅允许专用测试副本。GCADAISTOP 可停用服务。");
