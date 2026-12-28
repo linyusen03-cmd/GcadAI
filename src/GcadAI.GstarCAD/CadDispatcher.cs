@@ -446,7 +446,7 @@ internal sealed partial class CadDispatcher
         if (job.Request.Action == "document") return DocumentOperation(doc, state, job);
         if (job.Request.Method == "export_selection") return ExportSelection(doc, state, job);
         if (job.Request.Method == "export_dxf") return ExportDxf(doc, state, job);
-        if (job.Request.FileOperation) return Persist(doc, state, job);
+        if (job.Request.Method is "save" or "save_as") return Persist(doc, state, job);
 #endif
         if (job.Request.Action == "export_copy") return ExportFixture(doc, state, job);
         if (job.Request.Action is "subscribe" or "changes")

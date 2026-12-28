@@ -139,8 +139,9 @@ def run(case, fmt, lab_wmf):
         dict(type="Arc", center=point(-35, 0), radius=unit*10, start_angle=0, end_angle=90),
         dict(type="Text", text_style="Standard", position=point(-40, 20), text="材料表 M3", height=unit*4),
         dict(type="BlockReference", name="M3_VECTOR", position=point(10, 0)),
-        dict(type="Leader", arrow=True, dim_style="ISO-25", dim_scale=unit,
+        dict(type="Leader", arrow=True,
              vertices=[point(20, -10), point(30, 0), point(50, 0)])])
+    case.log("source_scene", scene())
     for scope, chosen in [("selection", subset), ("model", items + subset)]:
         output = case.base / f"O02-{scope}.{fmt}"
         if lab_wmf:

@@ -31,6 +31,25 @@ internal sealed partial class CadDispatcher
     // leader has no attached text, external block, or dependent annotation.
     private static string VectorDigest(DrawingContext c, Entity[] entities)
     {
+        try { return CheckedVectorDigest(c, entities); }
+        catch (Fault error) when (error.Kind == "PROTECTED_OBJECT")
+        {
+            // Diagnose only a refused batch. Never expose the extended data itself.
+            foreach (var e in entities)
+            {
+                using var data = e.XData;
+                if (!e.IsAProxy && !e.HasFields && e.ExtensionDictionary.IsNull && data == null) continue;
+                string reason = e.IsAProxy ? "代理对象" : e.HasFields ? "字段" :
+                    !e.ExtensionDictionary.IsNull ? "扩展词典" :
+                    data!.AsArray().Any(x => x.TypeCode == 1001 && x.Value is "ACAD") ? "ACAD 扩展数据" : "扩展数据";
+                throw new Fault(error.Kind, $"对象 {e.Handle} ({e.GetType().Name}) 含{reason}，拒绝输出。");
+            }
+            throw new Fault(error.Kind, "选集依赖包含受保护对象。" + error.Message);
+        }
+    }
+
+    private static string CheckedVectorDigest(DrawingContext c, Entity[] entities)
+    {
         var ordinary = DescribeSelection(c, entities.Where(e => e is not Leader));
         var leaders = entities.OfType<Leader>().Select(l =>
         {

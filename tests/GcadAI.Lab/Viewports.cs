@@ -72,13 +72,25 @@ public sealed partial class Entry
                     var objects = owner.Cast<ObjectId>().Where(id => !id.IsErased).ToArray();
                     Check(objects.Length <= 2 && objects.All(id => tx.GetObject(id, OpenMode.ForRead) is Viewport),
                         "UNEXPECTED_PAPER_OBJECT");
+                    int w = i == 0 ? 420 : 297, h = i == 0 ? 297 : 420, x = i * 600;
                     if (objects.Length == 0)
                     {
-                        layout.Initialize();
+                        // Layout.Initialize throws NotImplementedYet in 26.2. The first
+                        // viewport in a fresh, empty paper record represents paper itself.
+                        // Never replace or edit an existing paper viewport.
+                        using var paperView = new Viewport();
+                        paperView.SetDatabaseDefaults(side);
+                        owner.AppendEntity(paperView);
+                        tx.AddNewlyCreatedDBObject(paperView, true);
+                        paperView.CenterPoint = new Point3d(w / 2d, h / 2d, 0);
+                        paperView.Width = w;
+                        paperView.Height = h;
+                        paperView.ViewCenter = new Point2d(w / 2d, h / 2d);
+                        paperView.ViewHeight = h;
                         objects = owner.Cast<ObjectId>().Where(id => !id.IsErased).ToArray();
+                        Check(objects.Length == 1 && objects[0] == paperView.ObjectId, "PAPER_VIEWPORT_CREATION");
                     }
                     Check(objects.Length is 1 or 2, "NO_PAPER_VIEWPORT");
-                    int w = i == 0 ? 420 : 297, h = i == 0 ? 297 : 420, x = i * 600;
                     SheetFrame(side, tx, model, i, x, w, h, false);
                     SheetFrame(side, tx, owner, i, 0, w, h, true);
                     Viewport vp;
