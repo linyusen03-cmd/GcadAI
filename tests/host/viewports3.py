@@ -127,9 +127,10 @@ def exercise(args, stream, plot_check=None):
         native = {o["handle"]: o["shape"] for o in pages[True]["objects"] if o["type"] == "Viewport"}
         require(all(all(row[k] == v for k, v in native[row["handle"]].items()) for row in (main, vp)),
                 "Independent initial viewport mismatch")
-        edits = dict(view_center=[220, 145], custom_scale=0.8, center=[211, 156, 0])
+        title, = (o["handle"] for o in pages[True]["objects"] if o["shape"].get("text") == "M3-01")
+        edits = dict(view_center=[220, 145], custom_scale=0.8)
         payload = dict(layout_handle=data["layout_handle"], topology_etag=data["topology_etag"],
-                       handle=vp["handle"], etag=vp["etag"],
+                       handle=vp["handle"], etag=vp["etag"], bind_sheet=dict(code="M3-01", title_handle=title),
                        before={k: vp[k] for k in ("view_center", "custom_scale", "locked")}, set=edits)
 
         def reject(code, **override):
@@ -142,6 +143,7 @@ def exercise(args, stream, plot_check=None):
                 raise RuntimeError("Unsafe viewport plan accepted")
             require(prior == state() and read() == data, "Rejected request changed viewport")
 
+        reject("WRONG_SHEET", bind_sheet=dict(code="M3-02", title_handle=title))
         reject("PRIMARY_VIEWPORT", handle=main["handle"], etag=main["etag"])
         reject("VIEWPORT_TOPOLOGY", layout_handle=pages[False]["handle"])
         reject("VIEWPORT_TOPOLOGY", topology_etag="0" * 64)
@@ -169,7 +171,9 @@ def exercise(args, stream, plot_check=None):
                     "Non-target sheet, model or layout changed")
             new, = (v for v in current["viewports"] if v["handle"] == vp["handle"])
             require(new["etag"] == receipt["after_etag"] != vp["etag"] and new["locked"]
-                    and new["center"] == edits["center"] and new["view_center"] == edits["view_center"]
+                    and new["center"] == vp["center"] and new["view_center"] == edits["view_center"]
+                    and new["sheet_link"]["code"] == "M3-01" and new["sheet_link"]["title_handle"] == title
+                    and preview["writes_sheet_link"] and receipt["writes_sheet_link"]
                     and math.isclose(new["custom_scale"], 0.8)
                     and math.isclose(new["view_height"], vp["height"] / 0.8), "Viewport or lock drift")
             actual = {o["handle"]: o for o in changed[True]["objects"]}
@@ -180,7 +184,7 @@ def exercise(args, stream, plot_check=None):
                     continue
                 row = actual[vp["handle"]]["shape"]
                 require(all(row[k] == new[k] for k in row) and all(row[k] == v for k, v in item["shape"].items()
-                        if k not in ("center", "view_center", "view_height", "custom_scale")), "Independent mismatch")
+                        if k not in ("view_center", "view_height", "custom_scale")), "Independent mismatch")
 
         result = op.apply(plan["validationId"], request_id=ref, verify=check)
         require(result["ok"] and not result.get("replayed") and cad.current(path)["undoableRequestId"] == ref,

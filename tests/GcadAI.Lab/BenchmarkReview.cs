@@ -12,7 +12,8 @@ public sealed partial class Entry
     {
         if (alias is "E" or "F") return Audit(doc, alias, false);
         var run = Directory.GetParent(folder)!.Name;
-        if (alias != "A" || !run.StartsWith("m3bench", StringComparison.Ordinal))
+        var blocks = run.StartsWith("m3assets", StringComparison.Ordinal);
+        if (alias != "A" || !(blocks || run.StartsWith("m3bench", StringComparison.Ordinal)))
             return Inspect(doc, null);
         RequireA(doc, doc.Database);
         var db = doc.Database;
@@ -25,8 +26,9 @@ public sealed partial class Entry
         {
             if (id.IsNull || id.IsErased) continue;
             var item = (Entity)tx.GetObject(id, OpenMode.ForRead);
-            Check(++count <= 100000 && item.Visible && item.OwnerId == space.ObjectId &&
-                (item.Layer == "M36_BENCH_" + run || (item.Layer == "0" && item is Line)), "BENCH_TARGET");
+            Check(++count <= (blocks ? 1005 : 100000) && item.Visible && item.OwnerId == space.ObjectId &&
+                (blocks ? item.Layer == "0" && (item is Line or DBText or Polyline or BlockReference { Name: "M3_P0_ASSET" })
+                    : item.Layer == "M36_BENCH_" + run || (item.Layer == "0" && item is Line)), "BENCH_TARGET");
             hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new
             {
                 handle = item.Handle.ToString(), item.Layer, item.ColorIndex, item.Linetype, item.LineWeight
@@ -35,6 +37,14 @@ public sealed partial class Entry
             {
                 case Line line:
                     hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new[] { line.StartPoint.ToArray(), line.EndPoint.ToArray() }));
+                    break;
+                case Polyline line when blocks && line.NumberOfVertices == 3 && !line.Closed:
+                    for (int i = 0; i < 3; i++)
+                        hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new
+                        {
+                            point = line.GetPoint3dAt(i).ToArray(), bulge = line.GetBulgeAt(i),
+                            start = line.GetStartWidthAt(i), end = line.GetEndWidthAt(i)
+                        }));
                     break;
                 case DBText text:
                     hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new { text.TextString, pos = text.Position.ToArray(), text.Height }));
@@ -54,6 +64,7 @@ public sealed partial class Entry
         tx.Commit();
         Check(mark == Sys("DBMOD"), "BENCH_CHANGED");
         return new { path = db.Filename, readOnly = doc.IsReadOnly, dbmod = mark, currentLayer, count,
+            entities = count == 0 ? Array.Empty<object>() : null,
             digest = Convert.ToHexString(hash.GetHashAndReset()) };
     }
 }

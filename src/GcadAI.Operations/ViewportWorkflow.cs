@@ -16,6 +16,9 @@ internal sealed class ViewportWorkflow : IPreparedWrite
     private readonly Point2d center;
     private readonly Point3d paperCenter;
     private readonly double scale;
+    private readonly Obj? link;
+    private const string LinkKey = "GCADAI_VIEWPORT_SHEET_V1";
+    private static readonly string[] Fields = ["layout_handle", "viewport_handle", "title_handle", "code", "view_digest"];
     private Evidence? proof;
     private bool verified;
     public int AffectedCount => 1;
@@ -33,7 +36,7 @@ internal sealed class ViewportWorkflow : IPreparedWrite
     }
 
     // Public view_center is DCS, not the center of the viewport rectangle in paper coordinates.
-    private static Obj Row(Viewport vp)
+    private static Obj Row(DrawingContext c, Viewport vp)
     {
         var row = new Obj
         {
@@ -45,6 +48,22 @@ internal sealed class ViewportWorkflow : IPreparedWrite
             ["view_target"] = vp.ViewTarget.ToArray(), ["twist_angle"] = vp.TwistAngle * Angles.Degrees,
             ["clipped"] = vp.NonRectClipOn, ["perspective"] = vp.PerspectiveOn
         };
+        if (!vp.ExtensionDictionary.IsNull)
+        {
+            var dictionary = c.Read<DBDictionary>(vp.ExtensionDictionary);
+            if (dictionary.Contains(LinkKey))
+            {
+                var record = c.Read<Xrecord>(dictionary.GetAt(LinkKey));
+                using var payload = record.Data;
+                var values = payload?.AsArray();
+                if (values == null || values.Length != Fields.Length ||
+                    values.Any(v => v.TypeCode != (int)DxfCode.Text || v.Value is not string))
+                    throw new Fault("SHEET_LINK_CONFLICT", "视口图号记录异常，未修改。");
+                var stored = new Obj();
+                for (int i = 0; i < values.Length; i++) stored[Fields[i]] = values[i].Value;
+                row["sheet_link"] = stored;
+            }
+        }
         row["etag"] = row.Digest();
         return row;
     }
@@ -70,7 +89,7 @@ internal sealed class ViewportWorkflow : IPreparedWrite
             if (vp.OwnerId != c.Owner.ObjectId || rows.Count >= 256)
                 throw new Fault("VIEWPORT_TOPOLOGY", "视口归属异常或超过 256 个。");
             string h = Hex(vp.Handle);
-            rows.Add(h, Row(vp));
+            rows.Add(h, Row(c, vp));
             topology.Add(h, vp.Number);
         }
         if (topology.Values.Count(n => (int)n == 1) != 1)
@@ -105,7 +124,7 @@ internal sealed class ViewportWorkflow : IPreparedWrite
     private ViewportWorkflow(Document doc, Transaction tx, Obj p)
     {
         p.Only("document_id", "space", "if_revision", "expected_insunits", "layout_handle",
-            "topology_etag", "handle", "etag", "before", "set");
+            "topology_etag", "handle", "etag", "before", "set", "bind_sheet");
         original = new DrawingContext(doc, tx, p);
         if (doc.IsReadOnly || p.Get("if_revision") is not long revision || revision < 0 ||
             p.Int("expected_insunits", 1, 255) != (int)original.Db.Insunits)
@@ -149,6 +168,29 @@ internal sealed class ViewportWorkflow : IPreparedWrite
         expected["center"] = paperCenter.ToArray();
         expected["custom_scale"] = scale;
         expected["view_height"] = vp.Height / scale;
+        if (p.Has("bind_sheet"))
+        {
+            var sheet = p.Map("bind_sheet");
+            sheet.Only("title_handle", "code");
+            string code = sheet.Str("code", null, 80);
+            var title = original.Find(HandleValue(sheet.Str("title_handle"))) as DBText;
+            if (title == null || title.GetType() != typeof(DBText) || title.HasFields || !title.Visible ||
+                code != title.TextString || string.IsNullOrWhiteSpace(code) || code.Any(char.IsControl))
+                throw new Fault("WRONG_SHEET", "图号文字不在本布局或原值不符。");
+            var view = new Obj { ["center"] = paperCenter.ToArray(), ["view_center"] = center.ToArray(),
+                ["custom_scale"] = scale };
+            link = new Obj { ["layout_handle"] = before.Layout, ["viewport_handle"] = handle,
+                ["title_handle"] = Hex(title.Handle), ["code"] = code, ["view_digest"] = view.Digest() };
+            if (row.Has("sheet_link"))
+            {
+                var stored = row.Map("sheet_link");
+                if (Fields.Take(4).Any(field => stored.Str(field) != link.Str(field)))
+                    throw new Fault("SHEET_LINK_CONFLICT", "图号绑定与视口现有记录不符。");
+            }
+            expected["sheet_link"] = link;
+        }
+        else if (row.Has("sheet_link"))
+            throw new Fault("SHEET_LINK_CONFLICT", "视口已关联图号，须核对原图号后再更新。");
     }
 
     private Viewport Find(DrawingContext c) => c.Find(HandleValue(handle)) as Viewport
@@ -158,6 +200,7 @@ internal sealed class ViewportWorkflow : IPreparedWrite
     {
         var row = original.Envelope();
         row["method"] = "update_viewport";
+        row["writes_sheet_link"] = link != null;
         row["affected_count"] = 1;
         row["layout_handle"] = before.Layout;
         row["topology_etag"] = before.Topology;
@@ -194,6 +237,28 @@ internal sealed class ViewportWorkflow : IPreparedWrite
         {
             if (vp.Locked != locked) vp.Locked = locked;
             if (vp.Locked != locked) throw new Fault("VIEWPORT_LOCK", "未恢复视口显示锁。");
+        }
+        if (link != null)
+        {
+            // Explicit per-viewport sheet identity. No named dictionary, new
+            // drawing object or application registration is needed.
+            if (vp.ExtensionDictionary.IsNull) vp.CreateExtensionDictionary();
+            var dict = original.Read<DBDictionary>(vp.ExtensionDictionary);
+            using var buffer = new ResultBuffer(Fields.Select(k =>
+                new TypedValue((int)DxfCode.Text, link.Str(k))).ToArray());
+            if (dict.Contains(LinkKey))
+                ((Xrecord)original.Tx.GetObject(dict.GetAt(LinkKey), OpenMode.ForWrite)).Data = buffer;
+            else
+            {
+                var x = new Xrecord();
+                try
+                {
+                    x.Data = buffer;
+                    ((DBDictionary)original.Tx.GetObject(dict.ObjectId, OpenMode.ForWrite)).SetAt(LinkKey, x);
+                    original.Tx.AddNewlyCreatedDBObject(x, true);
+                }
+                finally { if (x.ObjectId.IsNull) x.Dispose(); }
+            }
         }
         vp.UpdateDisplay();
         vp.DowngradeOpen();
