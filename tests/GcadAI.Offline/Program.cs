@@ -399,12 +399,36 @@ internal static class Program
                 && methods.Contains("isolate_block") && !methods.Contains("erase_markers")
                 && !methods.Contains("update_shared_definition"));
             Check(!caps.GetProperty("actions").EnumerateArray().Any(v => v.GetString() == "export_copy"));
-            foreach (var method in new[] { "erase_markers", "update_shared_definition", "delete_all" })
+            foreach (var method in new[] { "erase_markers", "delete_all" })
                 foreach (var action in new[] { "validate", "apply" })
                     Check(b.Submit(Write with { Action = action, RequestId = action + method, Method = method }).Result.Code
                         == "SCOPE_DENIED");
             Check(b.Submit(Write with { Action = "export_copy", Method = "frame_copy" }).Result.Code == "SCOPE_DENIED");
+            foreach (var method in Wire.ApprovalMethods)
+                Check(b.Submit(Write with { RequestId = "without-" + method, Method = method }).Result.Code
+                    == "APPROVAL_REQUIRED");
+            Check(caps.GetProperty("approvalMethods").GetArrayLength() == 4);
             Check(b.Pending == null && b.PendingWriteId == null);
+        });
+        Test("controlled/consent binds one exact preview, operation and document", () =>
+        {
+            var plans = new Plans(TimeProvider.System);
+            var validation = Write with { RequestId = "check", Action = "validate", Method = "erase_entities",
+                Operations = null, Args = JsonSerializer.SerializeToElement(new
+                {
+                    document_id = Target.DocumentId, if_revision = 3, space = "Model", expected_insunits = 4
+                }) };
+            string digest = Wire.Digest(new { count = 1, handle = "A0" });
+            string id = plans.Issue(validation, 3, digest);
+            var grant = new Approval("approve_once", Target.ExpectedPath, "erase_entities", id, digest);
+            var apply = validation with { RequestId = "release", Action = "apply", Approval = grant, ValidationId = id };
+            foreach (var bad in new[] { grant with { ExpectedPath = @"C:\other.dwg" },
+                grant with { Decision = "always" }, grant with { Method = "save" }, grant with { ValidationId = "different" },
+                grant with { PreviewDigest = Wire.Digest("another preview") } })
+                Expect("APPROVAL_MISMATCH", () => plans.Check(apply with { Approval = bad }, 3));
+            Expect("STALE_PLAN", () => plans.Check(apply, 4));
+            Check(plans.Consume(apply, 3) == digest);
+            Expect("STALE_PLAN", () => plans.Consume(apply, 3));
         });
         Test("binding/active and native drawing units must agree", () =>
         {

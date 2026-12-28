@@ -74,9 +74,7 @@ internal sealed partial class CadDispatcher
         request.Method switch
         {
             "create_group" or "update_group" => GroupEngine.Prepare(doc, tx, request.Method, request.Args!.Value),
-#if !GCADAI_CONTROLLED
             "update_shared_definition" => SharedBlockBatch.Prepare(doc, tx, request.Args!.Value),
-#endif
 #if GCADAI_ERASE_TEST
             "erase_markers" => EraseBatch.Prepare(doc, tx, request.Args!.Value),
 #endif
@@ -112,12 +110,7 @@ internal sealed partial class CadDispatcher
             }
             var preview = ReadTransaction(doc, tx => Prepare(doc, tx, request).Preview());
             CheckStable();
-            return new
-            {
-                validationId = _plans.Issue(request, state.Revision, Wire.Digest(preview)),
-                state.Revision,
-                preview
-            };
+            return PlanResult(request, state, preview);
         }
         catch (Fault e) { throw OperationError(e); }
 
@@ -127,6 +120,15 @@ internal sealed partial class CadDispatcher
             Rejection.Require(now.Revision == state.Revision && Sys("DBMOD") == mod,
                 "STALE_READ", "查询或预检期间图纸状态变化，已丢弃结果。");
         }
+    }
+
+    private object PlanResult(Request request, DrawingState state, object preview)
+    {
+        string digest = Wire.Digest(preview);
+        string validationId = _plans.Issue(request, state.Revision, digest);
+        if (broker.Host.Controlled && Wire.ApprovalMethods.Contains(request.Method))
+            return new { validationId, state.Revision, preview, approvalRequired = true, previewDigest = digest };
+        return new { validationId, state.Revision, preview };
     }
 
     private object ExtendedApply(Document doc, DrawingState state, Job job, string? approvedDigest)

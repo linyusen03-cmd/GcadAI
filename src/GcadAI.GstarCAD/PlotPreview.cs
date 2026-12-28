@@ -132,8 +132,10 @@ internal static class PlotPreview
             using var device = manager.CreateAutoCADOffScreenDevice(kernel)
                 ?? throw new Rejection("NO_DEVICE", "原生离屏设备不可用。");
             device.BackgroundColor = System.Drawing.Color.Black;
-            var palette = Enumerable.Range(0, 256).Select(i =>
-                Gssoft.Gscad.Colors.Color.GetColorValue((short)i, System.Drawing.Color.Black)).ToArray();
+            // Color.GetColorValue(index, background) is a stub in 26.2.0.1226.
+            var palette = new System.Drawing.Color[256];
+            for (short i = 1; i < palette.Length; i++)
+                palette[i] = Gssoft.Gscad.Colors.Color.FromColorIndex(Gssoft.Gscad.Colors.ColorMethod.ByAci, i).ColorValue;
             palette[0] = System.Drawing.Color.Black;
             palette[7] = System.Drawing.Color.White;
             device.SetLogicalPalette(palette);

@@ -81,6 +81,10 @@ internal sealed class Plans(TimeProvider clock)
             && revision == ticket.Revision
             && clock.GetElapsedTime(ticket.Created) < TimeSpan.FromMinutes(2),
             "STALE_PLAN", "预检编号、图纸状态或批次不匹配，或预检已过期。");
+        if (request.Approval is { } grant)
+            Rejection.Require(ticket!.PreviewDigest != null && grant == new Approval("approve_once",
+                request.Target!.ExpectedPath, request.Method!, ticket.Id, ticket.PreviewDigest),
+                "APPROVAL_MISMATCH", "单次授权与冻结的影响范围不一致。");
     }
 
     public string? Consume(Request request, long revision)

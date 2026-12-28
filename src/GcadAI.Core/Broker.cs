@@ -130,6 +130,7 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                         : InspectionActions : Wire.Actions.Where(x => x != "export_copy" || (!Host.Controlled && scope?.CopySource != null)).ToArray(),
                     methods = !extended ? Array.Empty<string>() : InspectionOnly ? Wire.Reads :
                         Wire.Reads.Concat(Wire.Writes.Where(MethodAllowed)).ToArray(),
+                    approvalMethods = extended && !InspectionOnly && Host.Controlled ? Wire.ApprovalMethods : [],
                     isolationPath = scope?.IsolationPath,
                     sharedPath = scope?.SharedPath,
                     erasePath = scope?.ErasePath,
@@ -156,9 +157,16 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                 return Reject("STALE_SESSION", "会话已失效。");
             if (r.Retain && _history.Count >= MaxRetained)
                 return Reject("HISTORY_FULL", "本次会话已达记录上限，拒绝淘汰旧写记录。");
+            bool special = r.Method != null && Wire.ApprovalMethods.Contains(r.Method);
             if (Host.Controlled && (r.Action == "export_copy" ||
-                ((r.Action is "validate" or "apply") && r.Method != null && !MethodAllowed(r.Method))))
-                return RejectOperation("SCOPE_DENIED", "受控读写版禁止另存、删除和修改共享块定义。");
+                ((r.Action is "validate" or "apply") && r.Method != null && !MethodAllowed(r.Method) && !special)))
+                return RejectOperation("SCOPE_DENIED", "超出受控版已核验范围。");
+            if (!Host.Controlled && special && r.Method != "update_shared_definition")
+                return RejectOperation("SCOPE_DENIED", "该操作只在单次授权的受控版提供。");
+            if (special && Host.Controlled && r.Action == "apply" && r.Approval == null)
+                return RejectOperation("APPROVAL_REQUIRED", "该操作默认关闭，请先核对预检范围并单独授权。");
+            if (r.Approval != null && !(Host.Controlled && special && r.Action == "apply"))
+                return RejectOperation("APPROVAL_MISMATCH", "授权与请求类型不符。");
             if (!Host.Controlled && Restricted(r.Method) && (ScopedPath(r.Method) is not { } granted || r.Target?.ExpectedPath != granted))
                 return RejectOperation("SCOPE_DENIED", "超出本次测试明确授权的操作或目标。");
             if (r.Action == "export_copy" && (scope?.CopySource == null || r.Target?.ExpectedPath != scope.CopySource))

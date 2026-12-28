@@ -15,6 +15,7 @@ internal sealed class Rejection(string code, string message) : Exception(message
 }
 
 internal sealed record Target(string SessionId, string DocumentId, string ExpectedPath, string Space, long ActivationId);
+internal sealed record Approval(string Decision, string ExpectedPath, string Method, string ValidationId, string PreviewDigest);
 internal sealed record Coordinates(string Frame, string Unit, string AngleUnit);
 internal sealed record Operation(
     string Id, string Op, string Layer,
@@ -28,9 +29,11 @@ internal sealed record Request(
     Target? Target = null, Coordinates? Coordinates = null, Operation[]? Operations = null,
     string? ValidationId = null, string[]? Handles = null, double[]? Window = null,
     string? Kind = null, string? SessionId = null, string? ReferenceId = null, string? Receipt = null,
-    string? Method = null, JsonElement? Args = null, long? Since = null, JsonElement? Options = null)
+    string? Method = null, JsonElement? Args = null, long? Since = null, JsonElement? Options = null,
+    Approval? Approval = null)
 {
     public bool Mutates => Action is "apply" or "undo";
+    public bool FileOperation => Method is "save" or "save_as";
     public bool Retain => Mutates || Action is "prompt" or "preview" or "export_copy";
     public string Fingerprint() => Wire.Digest(this);
     public bool BoundRead => Action is "read" or "subscribe" or "changes";
@@ -47,7 +50,7 @@ internal sealed record Response(
     public bool Replayed { get; init; }
     public int Version => Wire.Version;
     public string Channel => "dotnet";
-    public bool Saved => false;
+    public bool? Saved { get; init; } = false;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Receipt { get; init; }
 }
@@ -67,6 +70,8 @@ internal sealed record Identity(string SessionId, int ProcessId, string[] TestPa
             request.Target?.ExpectedPath, request.Action, code == "OK", code, message, committed, data)
         {
             ActivationId = request.Target?.ActivationId,
+            Saved = request.Action == "apply" && request.FileOperation && committed != false
+                ? (code == "OK" && committed == true ? true : null) : false,
             Space = request.Target?.Space
         };
 }
@@ -81,6 +86,7 @@ internal static class Wire
     public static readonly string[] Writes = ["create_entities_batch", "update_entities_batch",
         "create_layers_batch", "update_layers_batch", "create_group", "update_group", "isolate_block",
         "update_shared_definition", "erase_markers"];
+    public static readonly string[] ApprovalMethods = ["erase_entities", "update_shared_definition", "save", "save_as"];
     public static readonly string[] Prompts = ["point", "twoPoints", "two_points", "angle", "distance",
         "integer", "real", "string", "keyword", "entity", "selection"];
     public static readonly string[] Actions = ["discover", "status", "documents", "capabilities",
@@ -126,7 +132,7 @@ internal static class Wire
             "subscribe" => ["target"],
             "changes" => ["target", "since"],
             "validate" => ["target", "coordinates", "operations", "method", "args"],
-            "apply" => ["target", "coordinates", "operations", "method", "args", "validationId"],
+            "apply" => ["target", "coordinates", "operations", "method", "args", "validationId", "approval"],
             "undo" => ["target", "referenceId"],
             "prompt" => ["target", "kind", "options"],
             "preview" => ["target", "coordinates", "window"],
@@ -175,7 +181,7 @@ internal static class Wire
                 && w[2] - w[0] > 1e-6 && w[3] - w[1] > 1e-6, "BAD_WINDOW", "窗口应为有序的 WCS 矩形。");
         if (request.Action is "read" or "export_copy" || request.Method != null || request.Args.HasValue)
         {
-            var methods = request.Action == "read" ? Reads : request.Action == "export_copy" ? ["frame_copy"] : Writes;
+            IEnumerable<string> methods = request.Action == "read" ? Reads : request.Action == "export_copy" ? ["frame_copy"] : Writes.Concat(ApprovalMethods);
             Rejection.Require(request.Method != null && methods.Contains(request.Method) && request.Operations == null,
                 "BAD_METHOD", "方法不支持或批次格式冲突。");
             Rejection.Require(request.Args is { ValueKind: JsonValueKind.Object } args
@@ -189,6 +195,12 @@ internal static class Wire
         }
         else if (request.Action is "apply" or "validate")
             ValidateOperations(request.Operations);
+        if (request.Approval is { } grant)
+            Rejection.Require(request.Action == "apply" && ApprovalMethods.Contains(request.Method)
+                && grant.Decision == "approve_once" && grant.Method == request.Method
+                && grant.ExpectedPath == request.Target?.ExpectedPath && grant.ValidationId == request.ValidationId
+                && grant.PreviewDigest is { Length: 64 } && grant.PreviewDigest.All(char.IsAsciiHexDigit),
+                "APPROVAL_MISMATCH", "单次授权必须明确对应本次图纸、操作和预检。");
         return request;
     }
 
