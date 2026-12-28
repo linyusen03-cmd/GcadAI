@@ -108,6 +108,7 @@ internal sealed partial class CadDispatcher
             {
                 l.LayoutName, l.TabOrder, l.ModelType, l.PlotConfigurationName, l.CanonicalMediaName,
                 l.CurrentStyleSheet, l.PlotPlotStyles, l.PlotPaperUnits, l.PlotRotation,
+                paper = l.PlotPaperSize.ToArray(),
                 l.PlotCentered, l.PlotType, l.UseStandardScale, l.StdScaleType, origin = l.PlotOrigin.ToArray()
             }));
             if (!geometry) continue;
@@ -319,7 +320,15 @@ internal sealed partial class CadDispatcher
         // Preserve the host's pre-existing dirty flags around a file-only plot.
         // Configuration is applied entirely to disposable overrides.
         doc.PushDbmod();
-        try { PlotPages(doc, plan); }
+        try
+        {
+            // A native publish can initialize an inactive layout as a side effect.
+            // Enclose those changes in a discard-only database transaction. The
+            // file is still provisional until the independent checks below pass.
+            using var guard = doc.Database.TransactionManager.StartTransaction();
+            try { PlotPages(doc, plan); }
+            finally { guard.Abort(); }
+        }
         finally { doc.PopDbmod(); }
         var dbmod = Sys("DBMOD");
         var settings = PlotSeal(doc, false);

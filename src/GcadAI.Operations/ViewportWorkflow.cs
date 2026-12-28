@@ -183,6 +183,8 @@ internal sealed class ViewportWorkflow : IPreparedWrite
             if (vp.Locked != locked) vp.Locked = locked;
             if (vp.Locked != locked) throw new Fault("VIEWPORT_LOCK", "未恢复视口显示锁。");
         }
+        vp.UpdateDisplay();
+        original.Db.TransactionManager.QueueForGraphicsFlush();
         vp.DowngradeOpen();
     }
 

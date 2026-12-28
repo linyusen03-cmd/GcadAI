@@ -13,7 +13,8 @@ namespace GcadAI.GstarCAD;
 internal sealed partial class CadDispatcher
 {
     private sealed record VectorPlan(string Extension, string Source, string Destination, string Pending,
-        string SourceHash, string SourceModel, int Dbmod, string Scope, ObjectId[] Ids, string Signature, object? View)
+        string SourceHash, string SourceModel, int Dbmod, string Scope, ObjectId[] Ids, string Signature, object? View,
+        WmfSourceText[] Texts)
     {
         public object Preview => new
         {
@@ -23,7 +24,8 @@ internal sealed partial class CadDispatcher
             affected_count = Ids.Length, handles = Ids.Select(id => id.Handle.ToString()).ToArray(),
             source_sha256 = SourceHash, source_dbmod = Dbmod, source_model_digest = SourceModel, model_digest = Signature,
             source_saved = false, changes_active_path = false, view = View,
-            verification = Extension == ".dxf" ? "AC1021_DxfIn" : "WMF_records_only"
+            verification = Extension == ".dxf" ? "AC1021_DxfIn" : "WMF_records_and_text",
+            text_check = Extension == ".wmf" ? new { count = Texts.Length, digest = Wire.Digest(Texts) } : null
         };
     }
 
@@ -99,6 +101,53 @@ internal sealed partial class CadDispatcher
             filedia = 0, background = DisplayFlag("WMFBKGND"), foreground = DisplayFlag("WMFFOREGND") };
     }
 
+    private static WmfSourceText[] WmfTextSources(DrawingContext c, Entity[] selected)
+    {
+        var texts = new List<WmfSourceText>();
+        foreach (var entity in selected)
+        {
+            if (entity is BlockReference insert)
+            {
+                var def = c.Read<BlockTableRecord>(insert.BlockTableRecord);
+                Rejection.Require(insert.AttributeCollection.Count == 0 &&
+                    BlockObjects.Members(c, def).All(e => e is not DBText and not MText),
+                    "WMF_TEXT_UNSUPPORTED", "块内文字或属性暂时无法逐条对照 WMF，未输出。");
+            }
+            Rejection.Require(entity is not MText, "WMF_TEXT_UNSUPPORTED", "多行文字暂时无法逐条核对，未输出。");
+            if (entity is not DBText text) continue;
+            string value = text.TextString;
+            Rejection.Require(!string.IsNullOrEmpty(value) && !value.Any(char.IsControl) &&
+                !value.Contains("%%", StringComparison.Ordinal) && !value.Contains("\\U+", StringComparison.OrdinalIgnoreCase),
+                "WMF_TEXT_UNSUPPORTED", "空值、控制字符或特殊符号转义不在 WMF 文字核对范围内。");
+            var record = c.Read<TextStyleTableRecord>(text.TextStyleId);
+            var font = record.Font;
+            var file = Path.GetFileName(record.FileName);
+            Rejection.Require(!string.IsNullOrEmpty(file) && file.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) &&
+                !file.Contains(':') && !string.IsNullOrEmpty(font.TypeFace) && !record.IsShapeFile &&
+                string.IsNullOrEmpty(record.BigFontFileName), "WMF_FONT", "无法核对本机单字体 TTF 文件，未输出。");
+            string installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), file!);
+            Rejection.Require(File.Exists(installed) && !File.GetAttributes(installed).HasFlag(FileAttributes.ReparsePoint),
+                "WMF_FONT", "本机没有可核对的已安装字体，未输出。");
+            var typeface = new System.Windows.Media.GlyphTypeface(new Uri(installed));
+            var families = typeface.FamilyNames.Values.Concat(typeface.Win32FamilyNames.Values)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal).ToArray();
+            Rejection.Require(families.Contains(font.TypeFace, StringComparer.OrdinalIgnoreCase)
+                && value.All(ch => typeface.CharacterToGlyphMap.TryGetValue(ch, out ushort id) && id != 0),
+                "WMF_FONT", "字体名称不符或存在缺字，未输出。");
+            try
+            {
+                var codec = WmfTextProof.Codec(font.CharacterSet);
+                Rejection.Require(codec.GetString(codec.GetBytes(value)) == value, "WMF_CHARSET", "文字无法无损编码。");
+            }
+            catch (ArgumentException)
+            {
+                throw new Rejection("WMF_CHARSET", $"文字 {text.Handle} 无法使用字体字符集 {font.CharacterSet} 无损输出。");
+            }
+            texts.Add(new WmfSourceText(value, families, font.CharacterSet));
+        }
+        return texts.ToArray();
+    }
+
     private VectorPlan PlanVector(Document doc, DrawingState state, Request request)
     {
         RequireVersion(doc, state, request);
@@ -135,7 +184,8 @@ internal sealed partial class CadDispatcher
             Rejection.Require(scope != "model" || selected.Length == stamp.Count,
                 "PARTIAL_MODEL", "整模型输出需要显式列出全部模型图元。");
             return new VectorPlan(ext, state.FullName, destination, pending, hash, Wire.Digest(stamp),
-                mod, scope, selected.Select(e => e.ObjectId).ToArray(), VectorDigest(c, selected), view);
+                mod, scope, selected.Select(e => e.ObjectId).ToArray(), VectorDigest(c, selected), view,
+                dxf ? [] : WmfTextSources(c, selected));
         });
         Rejection.Require(Sys("DBMOD") == mod && state.Revision == Revision, "STALE_READ", "预检时原图发生变化。");
         return plan;
@@ -237,7 +287,7 @@ internal sealed partial class CadDispatcher
             Begin();
             doc.Editor.Command("_.WMFOUT", plan.Pending, set, "");
             hash = FileHash(plan.Pending, plan.Extension);
-            records = ReadWmfRecords(plan.Pending);
+            records = ReadWmfRecords(plan.Pending, plan.Texts);
         }
         Source();
         PlainFilePath(plan.Destination, false, plan.Extension);
@@ -260,7 +310,7 @@ internal sealed partial class CadDispatcher
         };
     }
 
-    private static object ReadWmfRecords(string file)
+    private static object ReadWmfRecords(string file, WmfSourceText[] expected)
     {
         using var stream = File.OpenRead(file);
         using var r = new BinaryReader(stream);
@@ -276,7 +326,7 @@ internal sealed partial class CadDispatcher
         long remaining = stream.Length - stream.Position;
         Rejection.Require(r.ReadUInt16() is 1 or 2 && r.ReadUInt16() == 9 && r.ReadUInt16() is 0x100 or 0x300 &&
             r.ReadUInt32() * 2L == remaining, "WMF_HEADER", "WMF 文件头不匹配。");
-        r.ReadUInt16();
+        var proof = new WmfTextProof(r.ReadUInt16());
         uint max = r.ReadUInt32();
         r.ReadUInt16();
         int vector = 0, bitmap = 0, text = 0, count = 0;
@@ -291,8 +341,10 @@ internal sealed partial class CadDispatcher
             {
                 Rejection.Require(size == 3 && stream.Position == stream.Length && vector + text > 0,
                     "WMF_EMPTY", "未找到有效的图形或文字记录。");
-                return new { placeable, count, vector, text, bitmap };
+                proof.Verify(expected);
+                return new { placeable, count, vector, text, bitmap, text_verified = true };
             }
+            proof.Observe(r, fn, checked((int)(size * 2 - 6)));
             if (fn is 0x0213 or 0x0324 or 0x0325 or 0x0538 or 0x0418 or 0x041B or 0x061C or 0x0817 or 0x081A or 0x0830)
                 vector++;
             if (fn is 0x0521 or 0x0A32) text++;

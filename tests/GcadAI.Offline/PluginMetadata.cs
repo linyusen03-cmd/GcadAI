@@ -36,6 +36,16 @@ internal static class PluginMetadata
 #endif
         var references = reader.AssemblyReferences
             .Select(h => reader.GetString(reader.GetAssemblyReference(h).Name)).ToHashSet();
+#if GCADAI_CONTROLLED
+        // GlyphTypeface reads the installed font's cmap before a WMF export.
+        // Only accept the framework assembly already supplied by Windows Desktop 8.
+        var presentation = reader.AssemblyReferences.Select(reader.GetAssemblyReference)
+            .Single(r => reader.GetString(r.Name) == "PresentationCore");
+        if (presentation.Version != new Version(8, 0, 0, 0)
+            || Convert.ToHexString(reader.GetBlobBytes(presentation.PublicKeyOrToken)) != "31BF3856AD364E35")
+            throw new InvalidDataException("Unexpected font provider");
+        references.Remove("PresentationCore");
+#endif
         if (!references.Contains("GcCoreMgd") || !references.Contains("GcDbMgd")
             || references.Any(n => !n.StartsWith("System.", StringComparison.Ordinal)
                 && n is not ("GcCoreMgd" or "GcDbMgd" or "GcMgd" or "WindowsBase"))) // PointToScreen returns System.Windows.Point
