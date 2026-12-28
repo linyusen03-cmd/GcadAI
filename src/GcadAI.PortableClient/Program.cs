@@ -15,9 +15,10 @@ internal static class Program
     private static readonly string[] Methods =
     {
         "create_entities_batch", "update_entities_batch", "create_layers_batch",
-        "update_layers_batch", "create_group", "update_group", "isolate_block"
+        "update_layers_batch", "create_group", "update_group", "isolate_block",
+        "create_table", "update_table", "copy_table"
     };
-    private static readonly string[] Gated = { "erase_entities", "update_shared_definition", "save", "save_as" };
+    private static readonly string[] Gated = { "erase_entities", "update_shared_definition", "save", "save_as", "trim_table" };
 
     private static readonly Dictionary<string, string> Options = new(StringComparer.Ordinal);
     private static readonly string Plans = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plans");
@@ -111,6 +112,7 @@ internal static class Program
               (Methods.Contains((string)plan["method"]) || Gated.Contains((string)plan["method"])) &&
               SameTarget(target, (Obj)plan["target"]) &&
               Equals(args["if_revision"], active["revision"]) && Equals(args["expected_insunits"], active["insunits"]) &&
+              Equals(args["space"], Equals(target["space"], "model") ? "Model" : active["layout"]) &&
               Equals(((Obj)plan["coordinates"])["unit"], active["unit"]), "Stale or changed plan.", "STALE_PLAN");
         if (Gated.Contains((string)plan["method"]))
         {
@@ -184,12 +186,39 @@ internal static class Program
         var target = (Obj)active["target"];
         var request = Request(action);
         request["target"] = target;
+        if (action == "document")
+        {
+            var operation = Required("method");
+            Check(Equals(cap["controlledWrite"], true) && cap.TryGetValue("documentMethods", out var supported)
+                  && ((object[])supported).Contains(operation), "Document operation unavailable.", "SCOPE_DENIED");
+            var values = Input();
+            foreach (var key in new[] { "document_id", "if_revision", "if_dbmod", "space" })
+                Check(!values.ContainsKey(key), "Cannot override the current binding.");
+            values["document_id"] = target["documentId"];
+            values["if_revision"] = active["revision"];
+            values["if_dbmod"] = active["dbmod"];
+            values["space"] = Equals(target["space"], "model") ? "Model" : active["layout"];
+            request["method"] = operation;
+            request["args"] = values;
+            var moved = client.Call(request);
+            if (!Equals(moved["ok"], true) || moved.ContainsKey("replayed")) return moved;
+            var verified = Current(client, (string)values["path"]);
+            Check(Equals(verified["ok"], true) &&
+                  SameTarget((Obj)((Obj)((Obj)verified["data"])["active"])["target"], (Obj)((Obj)moved["data"])["target"]),
+                  "Check the active document before continuing. Do not replay.", "SWITCH_UNVERIFIED");
+            moved["verified"] = true;
+            return moved;
+        }
         if (action != "read")
         {
+            bool model = Equals(target["space"], "model");
+            bool writable = model ? Equals(active["writeEnabled"], true) :
+                active.TryGetValue("tableWriteEnabled", out var table) && Equals(table, true)
+                && (action is "apply" or "undo" || (action == "validate" &&
+                    Option("method") is "create_table" or "update_table" or "copy_table" or "trim_table"));
             Check(Equals(cap["controlledWrite"], true) && Equals(cap["sandboxOnly"], false) &&
                   Equals(cap["inspectionOnly"], false) && Equals(cap["autoSave"], false) &&
-                  Equals(active["writeEnabled"], true) && Equals(active["isReadOnly"], false) &&
-                  Equals(target["space"], "model") && Equals(status["blocked"], false) &&
+                  writable && Equals(active["isReadOnly"], false) && Equals(status["blocked"], false) &&
                   status["pendingWriteId"] == null && (Equals(active["unit"], "mm") && Equals(active["insunits"], 4)
                   || Equals(active["unit"], "m") && Equals(active["insunits"], 6)),
                   "Write guard denied this drawing or session.", "WRITE_UNAVAILABLE");
@@ -265,14 +294,14 @@ internal static class Program
         try
         {
             if (argv.Length == 0 || argv[0] is "help" or "--help")
-                return Print(new Obj { ["ok"] = true, ["usage"] = "gcadai.exe discover|current|documents|status|capabilities|read|validate|apply|undo|preview|request_status [--pid N --session ID] [--path DWG] [--method NAME --input JSON_FILE] [--plan ID --approval JSON_FILE] [--source REQUEST_ID]", ["approvalMethods"] = Gated });
+                return Print(new Obj { ["ok"] = true, ["usage"] = "gcadai.exe discover|current|documents|status|capabilities|document|read|validate|apply|undo|preview|request_status [--pid N --session ID] [--path DWG] [--method NAME --input JSON_FILE] [--plan ID --approval JSON_FILE] [--source REQUEST_ID]", ["approvalMethods"] = Gated });
             string action = argv[0];
             string[] allowed = action switch
             {
                 "discover" or "status" or "documents" or "capabilities" => new string[0],
                 "current" => new[] { "path" },
                 "read" => new[] { "path", "method", "input", "binding" },
-                "validate" => new[] { "path", "method", "input" },
+                "document" or "validate" => new[] { "path", "method", "input" },
                 "apply" => new[] { "path", "plan", "approval" },
                 "undo" => new[] { "path", "source" },
                 "preview" => new[] { "path", "input" },

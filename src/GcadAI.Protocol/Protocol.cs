@@ -34,7 +34,8 @@ internal sealed record Request(
 {
     public bool Mutates => Action is "apply" or "undo";
     public bool FileOperation => Method is "save" or "save_as";
-    public bool Retain => Mutates || Action is "prompt" or "preview" or "export_copy";
+    public bool Retain => Mutates || Action is "prompt" or "preview" or "export_copy" or "document";
+    public bool TableWrite => Method is "create_table" or "update_table" or "copy_table" or "trim_table";
     public string Fingerprint() => Wire.Digest(this);
     public bool BoundRead => Action is "read" or "subscribe" or "changes";
     public string PlanDigest() => Wire.Digest(new { Target, Coordinates, Operations, Method, Args });
@@ -82,15 +83,17 @@ internal static class Wire
     public const int MaxBytes = 16 * 1024 * 1024;
     public const int MaxOperations = 32;
     public static readonly string[] Reads = ["get_layers", "get_selection", "query_entities", "verify_entities",
-        "read_block", "catalog", "read_group", "inspect_shared_block"];
+        "read_block", "catalog", "read_group", "inspect_shared_block", "read_table"];
+    public static readonly string[] DocumentMethods = ["activate_document", "open_read_only", "restore_document"];
     public static readonly string[] Writes = ["create_entities_batch", "update_entities_batch",
         "create_layers_batch", "update_layers_batch", "create_group", "update_group", "isolate_block",
-        "update_shared_definition", "erase_markers", "erase_entities", "save", "save_as"];
-    public static readonly string[] ApprovalMethods = ["erase_entities", "update_shared_definition", "save", "save_as"];
+        "update_shared_definition", "erase_markers", "erase_entities", "save", "save_as",
+        "create_table", "update_table", "copy_table", "trim_table"];
+    public static readonly string[] ApprovalMethods = ["erase_entities", "update_shared_definition", "save", "save_as", "trim_table"];
     public static readonly string[] Prompts = ["point", "twoPoints", "two_points", "angle", "distance",
         "integer", "real", "string", "keyword", "entity", "selection"];
     public static readonly string[] Actions = ["discover", "status", "documents", "capabilities",
-        "read", "subscribe", "changes", "export_copy",
+        "read", "subscribe", "changes", "export_copy", "document",
         "query", "verify", "prompt", "validate", "apply", "undo", "preview", "request_status", "cancel", "acknowledge", "verification_failed"];
 
     public static readonly JsonSerializerOptions Json = new()
@@ -127,7 +130,7 @@ internal static class Wire
         string[] fields = request.Action switch
         {
             "query" or "verify" => ["target", "handles"],
-            "read" => ["target", "method", "args"],
+            "read" or "document" => ["target", "method", "args"],
             "export_copy" => ["target", "method", "args"],
             "subscribe" => ["target"],
             "changes" => ["target", "since"],
@@ -179,9 +182,15 @@ internal static class Wire
         if (request.Action == "preview")
             Rejection.Require(request.Window is { Length: 4 } w && w.All(IsCoordinate)
                 && w[2] - w[0] > 1e-6 && w[3] - w[1] > 1e-6, "BAD_WINDOW", "窗口应为有序的 WCS 矩形。");
-        if (request.Action is "read" or "export_copy" || request.Method != null || request.Args.HasValue)
+        if (request.Action is "read" or "export_copy" or "document" || request.Method != null || request.Args.HasValue)
         {
-            var methods = request.Action == "read" ? Reads : request.Action == "export_copy" ? ["frame_copy"] : Writes;
+            string[] methods = request.Action switch
+            {
+                "read" => Reads,
+                "document" => DocumentMethods,
+                "export_copy" => ["frame_copy"],
+                _ => Writes
+            };
             Rejection.Require(request.Method != null && methods.Contains(request.Method) && request.Operations == null,
                 "BAD_METHOD", "方法不支持或批次格式冲突。");
             Rejection.Require(request.Args is { ValueKind: JsonValueKind.Object } args

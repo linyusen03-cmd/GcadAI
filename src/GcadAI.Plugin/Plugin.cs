@@ -44,8 +44,8 @@ public sealed class Extension : IExtensionApplication
 #if GCADAI_LAB_IO
             if (!lab) throw new InvalidOperationException("此构建仅限已绑定的独立 Lab 进程。");
 #endif
-            if (!lab && (release.Parent?.Name != "artifacts" || !release.Name.StartsWith("m2-", StringComparison.Ordinal)))
-                throw new InvalidOperationException("请从项目 artifacts 下的 M2 包加载。");
+            if (!lab && (release.Parent?.Name != "artifacts" || !release.Name.StartsWith("m3-", StringComparison.Ordinal)))
+                throw new InvalidOperationException("请从项目 artifacts 下的 M3 包加载。");
             string root = (lab ? release.Parent!.Parent!.Parent!.Parent! : release.Parent!.Parent!).FullName;
 #endif
             using var process = Process.GetCurrentProcess();
@@ -100,11 +100,11 @@ public sealed class Extension : IExtensionApplication
                 runtime = Environment.Version.ToString(),
                 thread = Environment.CurrentManagedThreadId
             });
-            Tell(inspectionPath != null ? "GcadAI M2 单图只读，切图即失效。"
-                : controlled ? $"GcadAI M2.6 单 DLL 受控读写已就绪。保存、删除和共享块修改需逐次授权。GCADAISTOP 可停用服务。\n本机客户端 {Path.Combine(root, "gcadai.exe")}"
+            Tell(inspectionPath != null ? "GcadAI M3 单图只读，切图即失效。"
+                : controlled ? $"GcadAI M3 单 DLL 受控读写已就绪，默认不保存。GCADAISTOP 可停用服务。\n本机客户端 {Path.Combine(root, "gcadai.exe")}"
                 : broker.InspectionOnly
-                    ? "GcadAI M2 已就绪，可切换当前图纸。只读接入，GCADAISTOP 可停用服务。"
-                    : "GcadAI M2 隔离试验已就绪，仅允许专用测试副本。GCADAISTOP 可停用服务。");
+                    ? "GcadAI M3 已就绪，可切换当前图纸。只读接入，GCADAISTOP 可停用服务。"
+                    : "GcadAI M3 隔离试验已就绪，仅允许专用测试副本。GCADAISTOP 可停用服务。");
         }
         catch (Exception error)
         {

@@ -273,6 +273,12 @@ internal sealed partial class CadDispatcher
                     "STALE_DOCUMENT", "读取期间目标或图纸状态发生变化。");
             }
             bool recording = doc.Database.UndoRecording;
+            bool eligible = idle && !_eventFailure && !broker.Blocked && broker.PendingWriteId == null
+                && !_slot.IsStalled && state.IsNamed && !state.IsReadOnly && recording
+                && state.Unit is "mm" or "m" && (state.UndoCtl & 11) == 1 &&
+                !broker.InspectionOnly && broker.Host.AllowsDrawing(state.FullName)
+                && (broker.Host.Controlled ? ExistingDrawing(state.FullName)
+                    : _fixtures != null && all.All(d => broker.Host.AllowsTest(d.Name)));
             active = new
             {
                 target = new Target(state.SessionId, state.DocumentId, state.FullName,
@@ -296,12 +302,9 @@ internal sealed partial class CadDispatcher
                 undoRecording = recording,
                 cmdNames,
                 backgroundPlot = App.GetSystemVariable("BACKGROUNDPLOT"),
-                writeEnabled = idle && !_eventFailure && !broker.Blocked && broker.PendingWriteId == null
-                    && !_slot.IsStalled && state.IsNamed && !state.IsReadOnly && state.IsModelSpace && recording
-                    && state.Unit is "mm" or "m"
-                    && (state.UndoCtl & 11) == 1 && !broker.InspectionOnly && broker.Host.AllowsDrawing(state.FullName)
-                    && (broker.Host.Controlled ? ExistingDrawing(state.FullName)
-                        : _fixtures != null && all.All(d => broker.Host.AllowsTest(d.Name)))
+                writeEnabled = eligible && state.IsModelSpace,
+                tableWriteEnabled = eligible && (state.IsModelSpace ||
+                    (broker.Host.Controlled && !doc.Database.TileMode && Sys("CVPORT") == 1))
             };
         }
         return new
@@ -368,6 +371,9 @@ internal sealed partial class CadDispatcher
                 recording = doc.Database.UndoRecording
             });
         Binding.Check(job.Host, job.Request, state, command);
+        if (!state.IsModelSpace && (job.Request.TableWrite || job.Request.Action == "undo"))
+            Rejection.Require(!doc.Database.TileMode && Sys("CVPORT") == 1,
+                "WRONG_SPACE", "仅允许在当前布局纸空间操作表格，视口内不允许。");
         if (job.Host.Controlled && (job.Request.Mutates || job.Request.Action is "validate" or "preview"))
             Rejection.Require(ExistingDrawing(state.FullName), "READ_ONLY", "磁盘 DWG 不存在或不可写。");
         if (job.Request.Mutates || job.Request.Action == "validate")
@@ -436,6 +442,7 @@ internal sealed partial class CadDispatcher
         if (job.Request.Action is "status" or "discover" or "documents") return Status(job.Request.Action == "status");
         var (doc, state) = Check(job);
 #if GCADAI_CONTROLLED
+        if (job.Request.Action == "document") return DocumentOperation(doc, state, job);
         if (job.Request.FileOperation) return Persist(doc, state, job);
 #endif
         if (job.Request.Action == "export_copy") return ExportFixture(doc, state, job);

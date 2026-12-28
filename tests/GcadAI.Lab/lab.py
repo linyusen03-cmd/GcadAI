@@ -14,7 +14,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run")
     parser.add_argument("action", choices=("status", "fixture", "fixtureannotated", "open", "activate", "close", "audit", "register",
-                                         "reviewclose", "discardreviewed", "registersave",
+                                         "reviewclose", "discardreviewed", "registersave", "apiprobe",
                                          "fixturestandards", "fixturelayout", "fixturebounds", "auditstandards", "auditlayout",
                                          "openreadonly", "inspectselection", "pickfirst", "clearfirst", "abort",
                                          "externaladd", "externaledit", "externalundo", "externalredo", "externalstatus",

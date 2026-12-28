@@ -21,7 +21,8 @@ try {
     }
     $changed = git status --porcelain -- 'src' 'Directory.Build.props' 'schemas' 'tests' 'scripts' 'examples/json' 'adapters/gcadai-mcp' ':(exclude)tests/host'
     if ($LASTEXITCODE -ne 0 -or $changed) { throw '发布前请先提交源码、接口及离线测试。' }
-    $package = Join-Path $Work ('m2-' + $hash.Substring(0, 12).ToLowerInvariant())
+    $prefix = if ($version -match '-m3\.') { 'm3-' } else { 'm2-' }
+    $package = Join-Path $Work ($prefix + $hash.Substring(0, 12).ToLowerInvariant())
     [void][IO.Directory]::CreateDirectory($package)
     $dll = Join-Path $package $artifact.Name
     if (-not (Test-Path -LiteralPath $dll)) { [IO.File]::Copy($artifact.FullName, $dll, $false) }

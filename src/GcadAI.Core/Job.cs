@@ -59,6 +59,17 @@ internal sealed class Job(Identity host, Request request)
             Rejection.Require(!_cancel, "CANCELLED", "已请求取消，未提交。");
     }
 
+    public void BeginDocument()
+    {
+        lock (_gate)
+        {
+            CheckCancellation();
+            if (_phase != "running" || Request.Action != "document")
+                throw new InvalidOperationException("Unexpected document operation");
+            _phase = "switching";
+        }
+    }
+
     public void BeginExport()
     {
         lock (_gate)

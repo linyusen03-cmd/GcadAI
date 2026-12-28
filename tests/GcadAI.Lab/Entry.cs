@@ -460,6 +460,11 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         var pathToActOn = fixtures[target];
         switch (action)
         {
+            case "apiprobe":
+                Check(target == "A" && opened.Count == 1 && active != null &&
+                    ReferenceEquals(active, opened.GetValueOrDefault("A")), "PROBE_A_ONLY");
+                RequireBlankSource(active!);
+                return ApiProbe(active!);
             case "reviewclose" or "discardreviewed":
             {
                 // Only a fresh, authenticated review of this exact disposable fixture can

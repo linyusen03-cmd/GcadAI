@@ -14,6 +14,7 @@
         "discover",
         "status",
         "documents",
+        "document",
         "capabilities",
         "read",
         "subscribe",
@@ -287,7 +288,7 @@
             "decision": { "const": "approve_once" },
             "expectedPath": { "type": "string", "minLength": 1, "maxLength": 512 },
             "validationId": { "$ref": "#/$defs/id" },
-            "method": { "enum": ["erase_entities", "update_shared_definition", "save", "save_as"] },
+            "method": { "enum": ["erase_entities", "update_shared_definition", "save", "save_as", "trim_table"] },
             "previewDigest": { "type": "string", "pattern": "^[0-9A-F]{64}$" }
           },
           "required": ["decision", "expectedPath", "validationId", "method", "previewDigest"]
@@ -423,6 +424,30 @@
         "referenceId",
         "receipt"
       ]
+    },
+    {
+      "properties": {
+        "action": { "const": "document" },
+        "target": { "$ref": "#/$defs/target" },
+        "method": { "$ref": "#/$defs/documentMethod" },
+        "args": {
+          "allOf": [
+            { "$ref": "#/$defs/args" },
+            {
+              "type": "object",
+              "properties": {
+                "path": { "type": "string", "minLength": 1, "maxLength": 512 },
+                "if_dbmod": { "type": "integer", "minimum": 0 },
+                "target_document_id": { "$ref": "#/$defs/id" },
+                "switch_id": { "$ref": "#/$defs/id" },
+                "close_temporary": { "type": "boolean" }
+              },
+              "required": ["path", "if_dbmod"]
+            }
+          ]
+        }
+      },
+      "required": ["target", "method", "args"]
     },
     {
       "properties": {
@@ -793,6 +818,9 @@
         }
       ]
     },
+    "documentMethod": {
+      "enum": ["activate_document", "open_read_only", "restore_document"]
+    },
     "readMethod": {
       "enum": [
         "get_layers",
@@ -802,7 +830,8 @@
         "read_block",
         "catalog",
         "read_group",
-        "inspect_shared_block"
+        "inspect_shared_block",
+        "read_table"
       ]
     },
     "writeMethod": {
@@ -818,7 +847,11 @@
         "erase_markers",
         "erase_entities",
         "save",
-        "save_as"
+        "save_as",
+        "create_table",
+        "update_table",
+        "copy_table",
+        "trim_table"
       ]
     }
   }

@@ -29,7 +29,7 @@ internal static class HostCompatibility
         var stubs = new SortedSet<string>();
         var lineOverrides = new HashSet<string>();
         string home = Environment.GetEnvironmentVariable("GCADHOME") ?? @"C:\浩辰CAD\浩辰CAD 2026";
-        foreach (var file in new[] { "GcDbMgd.dll", "GcCoreMgd.dll" })
+        foreach (var file in new[] { "GcDbMgd.dll", "GcCoreMgd.dll", "GcMgd.dll" })
         {
             using var host = File.OpenRead(Path.Combine(home, file));
             using var sdk = new PEReader(host);

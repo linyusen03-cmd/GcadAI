@@ -46,7 +46,7 @@
     <Compile Include="..\GcadAI.Parameters\*.cs" Link="Parameters\%(Filename)%(Extension)" />
     <Compile Include="..\GcadAI.Input\*.cs" Link="Input\%(Filename)%(Extension)" />
     <Compile Include="..\GcadAI.Tracking\*.cs" Link="Tracking\%(Filename)%(Extension)" />
-    <Reference Include="GcCoreMgd;GcDbMgd">
+    <Reference Include="GcCoreMgd;GcDbMgd;GcMgd">
       <HintPath>$(GcadHome)\%(Identity).dll</HintPath>
       <Private>false</Private>
     </Reference>

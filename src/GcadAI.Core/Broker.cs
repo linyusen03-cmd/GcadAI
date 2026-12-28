@@ -20,6 +20,7 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
     private bool MethodAllowed(string method) => Host.Controlled
         ? method is "create_entities_batch" or "update_entities_batch" or "create_layers_batch" or
             "update_layers_batch" or "create_group" or "update_group" or "isolate_block"
+            or "create_table" or "update_table" or "copy_table"
         : !(Restricted(method) || Wire.ApprovalMethods.Contains(method)) || ScopedPath(method) != null;
 
     private static readonly string[] InspectionActions = ["capabilities", "discover", "documents", "status"];
@@ -127,7 +128,13 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                 return Task.FromResult(Host.Reply(r, new
                 {
                     actions = InspectionOnly ? extended ? [.. InspectionActions, "read", "subscribe", "changes"]
-                        : InspectionActions : Wire.Actions.Where(x => x != "export_copy" || (!Host.Controlled && scope?.CopySource != null)).ToArray(),
+                        : InspectionActions : Wire.Actions.Where(x => x switch
+                        {
+                            "export_copy" => !Host.Controlled && scope?.CopySource != null,
+                            "document" => Host.Controlled && extended,
+                            _ => true
+                        }).ToArray(),
+                    documentMethods = extended && Host.Controlled && !InspectionOnly ? Wire.DocumentMethods : [],
                     methods = !extended ? Array.Empty<string>() : InspectionOnly ? Wire.Reads :
                         Wire.Reads.Concat(Wire.Writes.Where(MethodAllowed)).ToArray(),
                     approvalMethods = extended && !InspectionOnly && Host.Controlled ? Wire.ApprovalMethods : [],
@@ -158,6 +165,8 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
             if (r.Retain && _history.Count >= MaxRetained)
                 return Reject("HISTORY_FULL", "本次会话已达记录上限，拒绝淘汰旧写记录。");
             bool special = r.Method != null && Wire.ApprovalMethods.Contains(r.Method);
+            if (r.Action == "document" && (!Host.Controlled || !extended || !Wire.DocumentMethods.Contains(r.Method)))
+                return RejectOperation("SCOPE_DENIED", "当前会话不允许显式文档操作。");
             if (Host.Controlled && (r.Action == "export_copy" ||
                 ((r.Action is "validate" or "apply") && r.Method != null && !MethodAllowed(r.Method) && !special)))
                 return RejectOperation("SCOPE_DENIED", "超出受控版已核验范围。");
@@ -173,9 +182,9 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
                 return RejectOperation("SCOPE_DENIED", "没有针对本组 D、G 测试副本的独立另存授权。");
             if (_active is { Completion.IsCompleted: false })
                 return RejectOperation("BUSY", "上一任务尚未完成。本请求未执行，已记录拒绝结果。");
-            if (Blocked && (r.Mutates || r.Action is "validate" or "export_copy" or "preview"))
+            if (Blocked && (r.Mutates || r.Action is "validate" or "export_copy" or "preview" or "document"))
                 return RejectOperation("WRITE_BLOCKED", "提交或复核异常，本会话停止写入。");
-            if (PendingWriteId is { } prior && (r.Mutates || r.Action is "validate" or "export_copy" or "preview"))
+            if (PendingWriteId is { } prior && (r.Mutates || r.Action is "validate" or "export_copy" or "preview" or "document"))
                 return RejectOperation("RECEIPT_PENDING", $"请核对原编号 {prior} 并在原图完成复核。");
 
             var next = new Job(Host, r);

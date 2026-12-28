@@ -374,6 +374,34 @@ internal static class Program
             Check(!Binding.MatchesNamedDrawing(1, "rack-demo.dwg", path, path));
         });
         Test("binding/sole target", () => Binding.Check(Host, Write, State));
+        Test("binding/paper space table permission does not admit geometry or saves", () =>
+        {
+            var controlled = Host with { Controlled = true, TestPaths = [] };
+            var paper = Write with { Target = Target with { Space = "layout" } };
+            var layout = State with { IsModelSpace = false };
+            Binding.Check(controlled, paper with { Method = "update_table" }, layout);
+            Expect("WRONG_SPACE", () => Binding.Check(controlled, paper, layout));
+            Expect("WRONG_SPACE", () => Binding.Check(controlled, paper with { Method = "save" }, layout));
+            Expect("READ_ONLY", () => Binding.Check(controlled, paper with { Method = "copy_table" },
+                layout with { IsReadOnly = true }));
+        });
+        Test("document/choose explicitly, block unacknowledged writes and prevent late cancel", () =>
+        {
+            var req = Write with { Action = "document", RequestId = "visit", Method = "activate_document" };
+            Check(new Broker(Host, extended: true).Submit(req).Result.Code == "SCOPE_DENIED");
+            var b = new Broker(Host with { Controlled = true, TestPaths = [] }, extended: true);
+            var pending = b.Submit(req);
+            b.Pending!.Run(job =>
+            {
+                job.BeginDocument();
+                Check(!job.Cancel());
+                return new { selected = true };
+            }, _ => { });
+            Check(pending.Result is { Ok: true, Committed: false } && b.Submit(req).Result.Replayed);
+            var work = b.Submit(Write);
+            b.Pending!.Run(job => { job.BeginCommit(); job.MarkCommitted(); return new { }; }, _ => { });
+            Check(work.Result.Ok && b.Submit(req with { RequestId = "late" }).Result.Code == "RECEIPT_PENDING");
+        });
         Test("controlled/ordinary DWG binding rejects wrong targets and invalid states", () =>
         {
             var identity = Host with { TestPaths = [], Controlled = true };
@@ -407,7 +435,7 @@ internal static class Program
             foreach (var method in Wire.ApprovalMethods)
                 Check(b.Submit(Write with { RequestId = "without-" + method, Method = method }).Result.Code
                     == "APPROVAL_REQUIRED");
-            Check(caps.GetProperty("approvalMethods").GetArrayLength() == 4);
+            Check(caps.GetProperty("approvalMethods").GetArrayLength() == Wire.ApprovalMethods.Length);
             Check(b.Pending == null && b.PendingWriteId == null);
         });
         Test("controlled/consent binds one exact preview, operation and document", () =>

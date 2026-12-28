@@ -21,6 +21,7 @@ def main():
     validator = Draft202012Validator(request)
     source = (ROOT / "src/GcadAI.Protocol/Protocol.cs").read_text(encoding="utf-8")
     enums = {"Actions": request["properties"]["action"],
+             "DocumentMethods": request["$defs"]["documentMethod"],
              "Reads": request["$defs"]["readMethod"], "Writes": request["$defs"]["writeMethod"],
              "Prompts": next(row["properties"]["kind"] for row in request["oneOf"] if "kind" in row["properties"])}
     for name, schema in enums.items():

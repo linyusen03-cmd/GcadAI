@@ -10,10 +10,11 @@ from .transport import MAX_FRAME
 
 
 READ_METHODS = ("get_layers", "get_selection", "query_entities", "verify_entities", "catalog", "read_block",
-                "read_group", "inspect_shared_block")
+                "read_group", "inspect_shared_block", "read_table")
+TABLE_WRITES = ("create_table", "update_table", "copy_table", "trim_table")
 WRITE_METHODS = ("create_entities_batch", "update_entities_batch", "create_layers_batch", "update_layers_batch",
                  "isolate_block", "create_group", "update_group", "update_shared_definition", "erase_markers",
-                 "erase_entities", "save", "save_as")
+                 "erase_entities", "save", "save_as", *TABLE_WRITES)
 _RESERVED = {
     "pid", "document_id", "space", "if_revision", "expected_insunits", "target", "coordinates",
     "session_id", "activation_id", "dry_run", "plan_id", "reuse_plan", "validationId", "output",
@@ -37,8 +38,9 @@ class Operations:
         self._target = active["target"].copy()
         self._revision = active.get("revision")
         self._units = active.get("insunits"), active.get("unit")
-        if self._target["space"] != "model":
-            raise ValueError("当前方法仅支持模型空间。")
+        self._space = "Model" if self._target["space"] == "model" else active.get("layout")
+        if not self._space:
+            raise ValueError("缺少当前布局名称。")
         self._check_revision(active)
 
     def _check_revision(self, data):
@@ -53,7 +55,9 @@ class Operations:
             raise ValueError("原进程或会话已改变。")
         active = self._client.current(self._target["expectedPath"])["active"]
         self._check_revision(active)
-        if (active["target"] != self._target or active.get("writeEnabled") is not True
+        writable = active.get("writeEnabled") if self._target["space"] == "model" else (
+            active.get("tableWriteEnabled") and active.get("layout") == self._space)
+        if (active["target"] != self._target or writable is not True
                 or active.get("isReadOnly") is not False or active.get("cmdActive") != 0):
             raise ValueError("图纸身份已变化，或当前图未获准写入。")
         if (self._units not in ((4, "mm"), (6, "m"))
@@ -61,6 +65,8 @@ class Operations:
             raise ValueError("图纸单位未知、不支持或已改变，禁止自动换算。")
 
     def _fields(self, method, args, *, write):
+        if self._target["space"] != "model" and write and method not in TABLE_WRITES:
+            raise ValueError("布局仅支持明确绑定到当前纸空间的表格写入。")
         if method not in (WRITE_METHODS if write else READ_METHODS) or method not in self._methods:
             raise ValueError("方法与操作类型不符，或宿主未声明支持该方法。")
         if not isinstance(args, dict) or not all(isinstance(key, str) for key in args):
@@ -68,7 +74,7 @@ class Operations:
         if _RESERVED.intersection(args):
             raise ValueError("禁止传入绑定、计划、坐标约定或输出控制字段。")
         params = {**expand_rows(method, args), "document_id": self._target["documentId"],
-                  "space": "Model", "if_revision": self._revision}
+                  "space": self._space, "if_revision": self._revision}
         fields = {"method": method, "args": params, "target": self._target.copy()}
         if write:
             params["expected_insunits"] = self._units[0]

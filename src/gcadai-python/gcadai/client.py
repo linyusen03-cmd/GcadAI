@@ -10,7 +10,7 @@ from .transport import Pipe, TransportError, endpoints
 
 _READ = ("capabilities", "discover", "documents", "status")
 _BOUND_READ = ("read", "changes", "subscribe")
-_TARGET = ("query", "verify", "prompt", "preview", "export_copy", "validate", "apply", "undo", *_BOUND_READ)
+_TARGET = ("document", "query", "verify", "prompt", "preview", "export_copy", "validate", "apply", "undo", *_BOUND_READ)
 _WRITE = ("apply", "undo")
 
 
@@ -147,9 +147,9 @@ class Client:
 
     def _guard(self, request):
         action = request["action"]
-        if self._verification_failed and action in ("validate", "acknowledge", "export_copy", *_WRITE):
+        if self._verification_failed and action in ("document", "validate", "acknowledge", "export_copy", *_WRITE):
             raise GcadError({"ok": False, "code": "WRITE_BLOCKED", "message": "独立复核失败，本会话已停写。"})
-        if self._uncertain and action in ("validate", "export_copy", *_WRITE):
+        if self._uncertain and action in ("document", "validate", "export_copy", *_WRITE):
             raise TransportError("上次写入结果未核清，请先按原编号查询。",
                                  self._uncertain[0], self.endpoint.session_id)
         if action in _READ:
@@ -157,7 +157,11 @@ class Client:
         controlled = (self._cap.get("controlledWrite") is True and self._cap.get("sandboxOnly") is False
                       and self._cap.get("inspectionOnly") is False and self._cap.get("autoSave") is False
                       and self._cap.get("testPaths") == ())
-        if action in _BOUND_READ:
+        if action == "document":
+            if (not controlled or action not in self._cap.get("actions", ())
+                    or request.get("method") not in self._cap.get("documentMethods", ())):
+                raise ValueError("当前会话未开放指定的显式文档操作。")
+        elif action in _BOUND_READ:
             actions = self._cap.get("actions")
             if not isinstance(actions, list) or action not in actions:
                 raise GcadError({"ok": False, "code": "UNSUPPORTED", "message": "会话未声明此读取能力。"})
@@ -175,7 +179,9 @@ class Client:
         if self._bound is not None and self._bound != target:
             raise ValueError("请求与本任务已绑定的文档、激活序号或空间不符。")
         if action not in _BOUND_READ:
-            if target["space"] != "model":
+            if target["space"] != "model" and not (controlled and (
+                    action in ("document", "undo") or request.get("method") in
+                    ("create_table", "update_table", "copy_table", "trim_table"))):
                 raise ValueError("请核对当前图纸的模型空间。")
             if controlled:
                 if self._bound is None or PureWindowsPath(target["expectedPath"]).suffix.lower() != ".dwg":
@@ -183,7 +189,7 @@ class Client:
                 method = request.get("method")
                 if action == "export_copy" or method == "erase_markers":
                     raise ValueError("禁止在受控版中使用试验专用操作。")
-                if method in ("save", "save_as", "erase_entities", "update_shared_definition"):
+                if method in ("save", "save_as", "erase_entities", "update_shared_definition", "trim_table"):
                     if method not in self._cap.get("approvalMethods", ()):
                         raise ValueError("当前插件不支持这项单次授权。")
                     if action == "apply" and not isinstance(request.get("approval"), dict):
@@ -228,7 +234,7 @@ class Client:
         if data.get("historical") is not True:
             raise OSError("缺少历史结果标识。")
         pending = self._uncertain if self._uncertain and self._uncertain[0] == ref else None
-        if not isinstance(original, dict) or original.get("action") not in (*_WRITE, "prompt", "preview", "export_copy"):
+        if not isinstance(original, dict) or original.get("action") not in (*_WRITE, "prompt", "preview", "export_copy", "document"):
             raise OSError("历史记录格式错误。")
         self._check_response(original, ref, pending[1] if pending else original.get("action"),
                              pending[2] if pending else None, history=True)
