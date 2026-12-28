@@ -38,7 +38,7 @@ internal static class PluginMetadata
             .Select(h => reader.GetString(reader.GetAssemblyReference(h).Name)).ToHashSet();
         if (!references.Contains("GcCoreMgd") || !references.Contains("GcDbMgd")
             || references.Any(n => !n.StartsWith("System.", StringComparison.Ordinal)
-                && n is not ("GcCoreMgd" or "GcDbMgd" or "GcMgd")))
+                && n is not ("GcCoreMgd" or "GcDbMgd" or "GcMgd" or "WindowsBase"))) // PointToScreen returns System.Windows.Point
             throw new InvalidDataException("Unexpected DLL dependency");
         var labMembers = new List<string>();
         foreach (var handle in reader.MemberReferences)
