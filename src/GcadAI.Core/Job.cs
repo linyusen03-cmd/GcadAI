@@ -115,7 +115,7 @@ internal sealed class Job(Identity host, Request request)
         }
         catch (Exception error)
         {
-            if (error is not Rejection) log(error);
+            if (error is not Rejection || _committed != false) log(error);
             if (Request.Action == "export_copy" && Phase == "exporting")
             {
                 // The original drawing is never saved. A staged file or the new copy may exist.

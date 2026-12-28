@@ -10,12 +10,13 @@ from .transport import MAX_FRAME
 
 
 READ_METHODS = ("get_layers", "get_selection", "query_entities", "verify_entities", "catalog", "read_block",
-                "read_group", "inspect_shared_block", "read_table")
+                "read_group", "inspect_shared_block", "read_table", "read_viewports", "plot_catalog")
 TABLE_WRITES = ("create_table", "update_table", "copy_table", "trim_table")
 WRITE_METHODS = ("create_entities_batch", "update_entities_batch", "create_layers_batch", "update_layers_batch",
                  "isolate_block", "create_group", "update_group", "update_shared_definition", "erase_markers",
                  "erase_entities", "save", "save_as", *TABLE_WRITES,
-                 "create_block", "copy_block", "switch_blocks", "reassociate_dimension", "rename_block", "export_selection")
+                 "create_block", "copy_block", "switch_blocks", "reassociate_dimension", "rename_block", "export_selection",
+                 "update_viewport")
 _RESERVED = {
     "pid", "document_id", "space", "if_revision", "expected_insunits", "target", "coordinates",
     "session_id", "activation_id", "dry_run", "plan_id", "reuse_plan", "validationId", "output",
@@ -66,8 +67,8 @@ class Operations:
             raise ValueError("图纸单位未知、不支持或已改变，禁止自动换算。")
 
     def _fields(self, method, args, *, write):
-        if self._target["space"] != "model" and write and method not in TABLE_WRITES:
-            raise ValueError("布局仅支持明确绑定到当前纸空间的表格写入。")
+        if self._target["space"] != "model" and write and method not in (*TABLE_WRITES, "update_viewport"):
+            raise ValueError("布局仅支持明确绑定到当前纸空间的表格或视口写入。")
         if method not in (WRITE_METHODS if write else READ_METHODS) or method not in self._methods:
             raise ValueError("方法与操作类型不符，或宿主未声明支持该方法。")
         if not isinstance(args, dict) or not all(isinstance(key, str) for key in args):

@@ -16,7 +16,7 @@ internal sealed partial class CadDispatcher
     private sealed record DimImage(string Association, Obj Dimension, Obj Original, Obj Target,
         string OtherDigest, int OtherCount, string Invariants);
     private sealed record DimPlan(Obj Args, ObjectId Id, Point3d Start, Point3d End,
-        DimImage Before, int Dbmod, object Preview);
+        DimImage Before, int Dbmod, object View, object Preview);
 
     private static ObjectId[] DimReactors(Entity entity)
     {
@@ -41,7 +41,7 @@ internal sealed partial class CadDispatcher
     }
 
     private static DimImage ReadDimImage(Document doc, Transaction tx, Obj args, bool repaired,
-        double guard = 0)
+        double guard = 0, bool detached = false)
     {
         var c = new DrawingContext(doc, tx, args);
         T Member<T>(string key) where T : Entity
@@ -72,7 +72,16 @@ internal sealed partial class CadDispatcher
             dim.XLine2Point.DistanceTo(linked.EndPoint) <= 1e-7 &&
             Math.Abs(dim.Measurement - linked.Length) <= 1e-7,
             "DIM_GEOMETRY", "标注定义点、方向、量测值或几何平面不满足重绑条件。");
-        var association = DimensionLink(c, dim, linked, free);
+        if (detached)
+        {
+            Rejection.Require(old.ExtensionDictionary.IsNull && target.ExtensionDictionary.IsNull &&
+                (dim.ExtensionDictionary.IsNull || c.Read<DBDictionary>(dim.ExtensionDictionary).Count == 0),
+                "DETACH_FAILED", "解除后仍存在关联词典项或直线附加数据。");
+            foreach (var row in new Entity[] { dim, old, target })
+                Rejection.Require(DimReactors(row).Length == 0, "DETACH_FAILED",
+                    $"解除后对象 {row.Handle} 仍有持久反应器。");
+        }
+        var association = detached ? "" : DimensionLink(c, dim, linked, free);
         var others = new SortedDictionary<long, string>();
         foreach (ObjectId id in c.Owner)
         {
@@ -106,9 +115,10 @@ internal sealed partial class CadDispatcher
             EntitySnapshot.EntityData(c, target), Wire.Digest(others), others.Count, stable.Digest());
     }
 
-    private DimPlan PlanDimension(Document doc, DrawingState state, Request request)
+    private DimPlan PlanDimension(Document doc, DrawingState state, Request request, bool detached = false)
     {
         RequireVersion(doc, state, request);
+        long revision = Revision;
         var args = Json.Import(request.Args!.Value);
         args.Only("document_id", "space", "if_revision", "expected_insunits", "dimension", "original", "target_line");
         var db = doc.Database;
@@ -137,7 +147,7 @@ internal sealed partial class CadDispatcher
             "AMBIGUOUS_SNAP", "视图和捕捉靶框的换算不可用。");
         double guard = 2 * aperture * half / pixels;
         using var tx = db.TransactionManager.StartTransaction();
-        var before = ReadDimImage(doc, tx, args, false, guard);
+        var before = ReadDimImage(doc, tx, args, false, guard, detached);
         foreach (var (key, snapshot) in new[] { ("dimension", before.Dimension),
                      ("original", before.Original), ("target_line", before.Target) })
             Rejection.Require(args.Map(key).Str("etag", null, 64) == (string)snapshot["etag"],
@@ -150,6 +160,8 @@ internal sealed partial class CadDispatcher
             "AMBIGUOUS_SNAP", "目标直线的两端必须在视图内，且捕捉靶框不能重叠。");
         var id = db.GetObjectId(false, new Handle(DrawingContext.HandleValue(args.Map("dimension").Str("handle"))), 0);
         tx.Commit();
+        var environment = new { viewport, center = center.ToArray(), width = view.Width, height = view.Height,
+            aperture, osmode = Sys("OSMODE"), osnapcoord = Sys("OSNAPCOORD"), guard };
         var preview = new
         {
             dry_run = true, committed = false, affected_count = 1, method = request.Method,
@@ -159,11 +171,12 @@ internal sealed partial class CadDispatcher
             original_association = before.Association, expected_measurement = before.Target["length"],
             changes = new[] { "association", "extension_points", "measurement", "dimension_line_and_text_position" },
             non_target_count = before.OtherCount, non_target_digest = before.OtherDigest,
-            view = new { viewport, center = center.ToArray(), width = view.Width, height = view.Height,
-                aperture, osmode = Sys("OSMODE"), osnapcoord = Sys("OSNAPCOORD"), guard }
+            view = environment, native_steps = new[] { "DIMDISASSOCIATE", "DIMREASSOCIATE" },
+            partial_change_possible = true
         };
-        Rejection.Require(dbmod == Sys("DBMOD") && state.Revision == Revision, "STALE_PLAN", "核对关联时图纸发生变化。");
-        return new DimPlan(args, id, start, end, before, dbmod, preview);
+        Rejection.Require(dbmod == Sys("DBMOD") && revision == Revision && (detached || revision == state.Revision),
+            "STALE_PLAN", "核对关联时图纸发生变化。");
+        return new DimPlan(args, id, start, end, before, dbmod, environment, preview);
     }
 
     private object DimensionPreview(Document doc, DrawingState state, Request request) =>
@@ -176,12 +189,76 @@ internal sealed partial class CadDispatcher
         catch (Fault e) { throw OperationError(e); }
         Rejection.Require(approvedDigest != null && job.Request.Approval?.PreviewDigest == approvedDigest &&
             Wire.Digest(plan.Preview) == approvedDigest, "STALE_PLAN", "关联、捕捉环境或影响范围已变化。");
-        using var selection = SelectionSet.FromObjectIds([plan.Id]);
-        Rejection.Require(selection.Count == 1 && selection.GetObjectIds().Single() == plan.Id &&
-            Check(job, ApplyCommand).State == state && Sys("DBMOD") == plan.Dbmod &&
-            doc.Database.TransactionManager.NumberOfActiveTransactions == 0,
-            "STALE_PLAN", "命令目标或活动图变化。");
-        const string command = "DIMREASSOCIATE";
+        string step = "detach";
+        try
+        {
+            using (var selected = SelectDimension(plan.Id))
+            {
+                Rejection.Require(Check(job, ApplyCommand).State == state && Sys("DBMOD") == plan.Dbmod &&
+                    doc.Database.TransactionManager.NumberOfActiveTransactions == 0,
+                    "STALE_PLAN", "命令目标或活动图变化。");
+                job.BeginCommit();
+                RunDimensionCommand(doc, plan, selected, detach: true);
+            }
+            // A direct reassociation on 26.2 can leave both lines attached to
+            // the same native reactor. Read the fully detached state first.
+            step = "verify_detached";
+            var midway = Check(job, ApplyCommand).State;
+            Rejection.Require((midway with { Revision = state.Revision }) == state,
+                "STALE_PLAN", "解除后活动图或上下文发生变化。");
+            var empty = PlanDimension(doc, state, job.Request, detached: true);
+            Rejection.Require(empty.Id == plan.Id && Wire.Digest(empty.View) == Wire.Digest(plan.View) &&
+                Wire.Digest(empty.Before with { Association = plan.Before.Association }) == Wire.Digest(plan.Before),
+                "DETACH_FAILED", "解除后几何、样式、未指定对象或捕捉环境发生变化。");
+            step = "rebind";
+            using (var selected = SelectDimension(plan.Id))
+            {
+                Rejection.Require(Check(job, ApplyCommand).State == midway && Sys("DBMOD") == empty.Dbmod &&
+                    doc.Database.TransactionManager.NumberOfActiveTransactions == 0,
+                    "STALE_PLAN", "重绑前活动图发生变化。");
+                RunDimensionCommand(doc, plan, selected, detach: false);
+            }
+            job.MarkCommitted();
+            step = "verify_rebound";
+            Check(job, ApplyCommand);
+            var after = ReadTransaction(doc, tx => ReadDimImage(doc, tx, plan.Args, true));
+            Rejection.Require(after.OtherDigest == plan.Before.OtherDigest && after.Invariants == plan.Before.Invariants &&
+                after.Original.Digest() == plan.Before.Original.Digest() && after.Target.Digest() == plan.Before.Target.Digest(),
+                "VERIFY_FAILED", "直线、标注格式或未指定的对象发生变化。");
+            Drawing.RequireDirty();
+            doc.Editor.UpdateScreen();
+            _proof = new DimensionProof(plan.Args, Wire.Digest(plan.Before), Wire.Digest(after));
+            _undo.RecordExternal(job, Revision);
+            return new
+            {
+                verified = true, changed = true, revision = Revision,
+                receipt = new
+                {
+                    dry_run = false, committed = true, affected_count = 1, method = job.Request.Method,
+                    validation_id = job.Request.ValidationId, before = plan.Before, detached_verified = true, after
+                }
+            };
+        }
+        catch (Exception error)
+        {
+            log("dimension_repair_failed", new { job.Request.RequestId, step, job.Phase,
+                type = error.GetType().Name, reason = error is Rejection r ? r.Code : null,
+                error.Message, error.StackTrace });
+            throw;
+        }
+    }
+
+    private static SelectionSet SelectDimension(ObjectId id)
+    {
+        var selection = SelectionSet.FromObjectIds([id]);
+        if (selection.Count == 1 && selection.GetObjectIds().Single() == id) return selection;
+        selection.Dispose();
+        throw new Rejection("SELECTION_MISMATCH", "原生选择集与指定标注不符。");
+    }
+
+    private static void RunDimensionCommand(Document doc, DimPlan plan, SelectionSet selection, bool detach)
+    {
+        string command = detach ? "DIMDISASSOCIATE" : "DIMREASSOCIATE";
         int starts = 0, ends = 0;
         bool unexpected = false;
         void Start(object sender, CommandEventArgs e)
@@ -201,9 +278,11 @@ internal sealed partial class CadDispatcher
         doc.CommandCancelled += Stop;
         try
         {
-            job.BeginCommit();
-            // One native operation, never a separate destructive detach followed by a second job.
-            try { doc.Editor.Command("_.DIMREASSOCIATE", selection, "", "_END", plan.Start, "_END", plan.End); }
+            try
+            {
+                if (detach) doc.Editor.Command("_.DIMDISASSOCIATE", selection, "");
+                else doc.Editor.Command("_.DIMREASSOCIATE", selection, "", "_END", plan.Start, "_END", plan.End);
+            }
             finally
             {
                 if (starts == 1 && ends == 0 && !unexpected && doc.IsActive &&
@@ -214,8 +293,8 @@ internal sealed partial class CadDispatcher
                     doc.Editor.Command();
                 }
             }
-            if (unexpected || starts != 1 || ends != 1) throw new InvalidOperationException("未能确认唯一的重绑命令已结束。");
-            job.MarkCommitted();
+            if (unexpected || starts != 1 || ends != 1)
+                throw new InvalidOperationException($"未能确认 {command} 已正常结束，开始 {starts} 次、结束 {ends} 次。");
         }
         finally
         {
@@ -224,24 +303,6 @@ internal sealed partial class CadDispatcher
             doc.CommandFailed -= Stop;
             doc.CommandCancelled -= Stop;
         }
-        Check(job, ApplyCommand);
-        var after = ReadTransaction(doc, tx => ReadDimImage(doc, tx, plan.Args, true));
-        Rejection.Require(after.OtherDigest == plan.Before.OtherDigest && after.Invariants == plan.Before.Invariants &&
-            after.Original.Digest() == plan.Before.Original.Digest() && after.Target.Digest() == plan.Before.Target.Digest(),
-            "VERIFY_FAILED", "直线、标注格式或未指定的对象发生变化。");
-        Drawing.RequireDirty();
-        _proof = new DimensionProof(plan.Args, Wire.Digest(plan.Before), Wire.Digest(after));
-        _undo.RecordExternal(job, Revision);
-        doc.Editor.UpdateScreen();
-        return new
-        {
-            verified = true, changed = true, revision = Revision,
-            receipt = new
-            {
-                dry_run = false, committed = true, affected_count = 1, method = job.Request.Method,
-                validation_id = job.Request.ValidationId, before = plan.Before, after
-            }
-        };
     }
 
     private sealed class DimensionProof(Obj args, string before, string after) : IChangeProof

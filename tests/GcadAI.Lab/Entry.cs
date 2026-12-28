@@ -491,6 +491,14 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 Check(target == "C" && active != null && ReferenceEquals(active, opened.GetValueOrDefault("A")),
                     "NEED_A");
                 return CreateFixture(target, pathToActOn, active!, alternate: true, tables: true);
+            case "fixtureviewports":
+                Check(target == "C" && active != null && ReferenceEquals(active, opened.GetValueOrDefault("A")),
+                    "NEED_A");
+                return CreateViewportFixture(pathToActOn, active!);
+            case "auditviewports":
+                Check(target == "C" && active != null && ReferenceEquals(active, opened.GetValueOrDefault("C")),
+                    "NEED_C");
+                return AuditViewports(active!);
             case "audittables":
                 Check(active != null && ReferenceEquals(active, opened.GetValueOrDefault(target)) &&
                     target is "A" or "C" or "D", "NOT_TABLE_SAMPLE");

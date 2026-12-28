@@ -35,7 +35,7 @@ internal sealed record Request(
     public bool Mutates => Action is "apply" or "undo";
     public bool FileOperation => Method is "save" or "save_as" or "export_selection";
     public bool Retain => Mutates || Action is "prompt" or "preview" or "export_copy" or "document";
-    public bool TableWrite => Method is "create_table" or "update_table" or "copy_table" or "trim_table";
+    public bool PaperWrite => Method is "create_table" or "update_table" or "copy_table" or "trim_table" or "update_viewport";
     public string Fingerprint() => Wire.Digest(this);
     public bool BoundRead => Action is "read" or "subscribe" or "changes";
     public string PlanDigest() => Wire.Digest(new { Target, Coordinates, Operations, Method, Args });
@@ -83,13 +83,14 @@ internal static class Wire
     public const int MaxBytes = 16 * 1024 * 1024;
     public const int MaxOperations = 32;
     public static readonly string[] Reads = ["get_layers", "get_selection", "query_entities", "verify_entities",
-        "read_block", "catalog", "read_group", "inspect_shared_block", "read_table"];
+        "read_block", "catalog", "read_group", "inspect_shared_block", "read_table", "read_viewports", "plot_catalog"];
     public static readonly string[] DocumentMethods = ["activate_document", "open_read_only", "restore_document"];
     public static readonly string[] Writes = ["create_entities_batch", "update_entities_batch",
         "create_layers_batch", "update_layers_batch", "create_group", "update_group", "isolate_block",
         "update_shared_definition", "erase_markers", "erase_entities", "save", "save_as",
         "create_table", "update_table", "copy_table", "trim_table",
-        "create_block", "copy_block", "switch_blocks", "reassociate_dimension", "rename_block", "export_selection"];
+        "create_block", "copy_block", "switch_blocks", "reassociate_dimension", "rename_block", "export_selection",
+        "update_viewport"];
     public static readonly string[] ApprovalMethods = ["erase_entities", "update_shared_definition", "save", "save_as", "trim_table",
         "reassociate_dimension", "rename_block", "export_selection"];
     public static readonly string[] Prompts = ["point", "twoPoints", "two_points", "angle", "distance",

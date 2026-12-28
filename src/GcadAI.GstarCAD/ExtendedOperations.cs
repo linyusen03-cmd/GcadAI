@@ -76,6 +76,7 @@ internal sealed partial class CadDispatcher
             "create_group" or "update_group" => GroupEngine.Prepare(doc, tx, request.Method, request.Args!.Value),
             "create_table" or "update_table" or "copy_table" or "trim_table" =>
                 TableWorkflow.Prepare(doc, tx, request.Method, request.Args!.Value),
+            "update_viewport" => ViewportWorkflow.Prepare(doc, tx, request.Args!.Value),
             "update_shared_definition" => SharedBlockBatch.Prepare(doc, tx, request.Args!.Value),
 #if GCADAI_CONTROLLED
             "erase_entities" => new RemovalBatch(doc, tx, request.Args!.Value),
@@ -110,6 +111,8 @@ internal sealed partial class CadDispatcher
                 {
                     "read_group" => GroupEngine.Read(doc, tx, request.Method, args),
                     "read_table" => TableWorkflow.Read(doc, tx, args),
+                    "read_viewports" => ViewportWorkflow.Read(doc, tx, args),
+                    "plot_catalog" => PlotCatalog.Read(doc, args),
                     "inspect_shared_block" => SharedBlockBatch.Inspect(doc, tx, args),
                     _ => Engine.Read(doc, tx, request.Method!, args)
                 });

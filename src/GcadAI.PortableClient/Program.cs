@@ -17,7 +17,8 @@ internal static class Program
         "create_entities_batch", "update_entities_batch", "create_layers_batch",
         "update_layers_batch", "create_group", "update_group", "isolate_block",
         "create_table", "update_table", "copy_table",
-        "create_block", "copy_block", "switch_blocks"
+        "create_block", "copy_block", "switch_blocks",
+        "update_viewport"
     };
     private static readonly string[] Gated = { "erase_entities", "update_shared_definition", "save", "save_as", "trim_table",
         "reassociate_dimension", "rename_block", "export_selection"};
@@ -217,7 +218,7 @@ internal static class Program
             bool writable = model ? Equals(active["writeEnabled"], true) :
                 active.TryGetValue("tableWriteEnabled", out var table) && Equals(table, true)
                 && (action is "apply" or "undo" || (action == "validate" &&
-                    Option("method") is "create_table" or "update_table" or "copy_table" or "trim_table"));
+                    Option("method") is "create_table" or "update_table" or "copy_table" or "trim_table" or "update_viewport"));
             Check(Equals(cap["controlledWrite"], true) && Equals(cap["sandboxOnly"], false) &&
                   Equals(cap["inspectionOnly"], false) && Equals(cap["autoSave"], false) &&
                   writable && Equals(active["isReadOnly"], false) && Equals(status["blocked"], false) &&

@@ -41,7 +41,7 @@ internal static class Binding
         if (!request.BoundRead)
             Rejection.Require(host.AllowsDrawing(state.FullName), "INSPECTION_ONLY", "该文档不在当前服务允许的范围内。");
         bool allowLayout = request.BoundRead || host.Controlled &&
-            (request.TableWrite || request.Action is "document" or "undo");
+            (request.PaperWrite || request.Action is "document" or "undo");
         Rejection.Require(state.IsModelSpace ? t.Space == "model" : allowLayout && t.Space == "layout",
             "WRONG_SPACE", "当前空间与目标空间不符。");
         bool idle = state.CmdActive == 0 && string.IsNullOrEmpty(state.Command);

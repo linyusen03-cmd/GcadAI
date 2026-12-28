@@ -18,6 +18,7 @@ def main():
                                          "fixturetables", "audittables", "vectoraudit", "dimprobecreate", "dimprobebind", "dimprobenear",
                                          "dimprobestart", "dimprobeend", "dimprobeunbind", "dimprobestatus",
                                          "dimprobeaudit", "dimproberepaired",
+                                         "fixtureviewports", "auditviewports",
                                          "fixturestandards", "fixturelayout", "fixturebounds", "auditstandards", "auditlayout",
                                          "openreadonly", "inspectselection", "pickfirst", "clearfirst", "abort",
                                          "externaladd", "externaledit", "externalundo", "externalredo", "externalstatus",

@@ -303,6 +303,7 @@ internal sealed partial class CadDispatcher
                 cmdNames,
                 backgroundPlot = App.GetSystemVariable("BACKGROUNDPLOT"),
                 writeEnabled = eligible && state.IsModelSpace,
+                viewportWriteEnabled = eligible && broker.Host.Controlled && !doc.Database.TileMode && Sys("CVPORT") == 1,
                 tableWriteEnabled = eligible && (state.IsModelSpace ||
                     (broker.Host.Controlled && !doc.Database.TileMode && Sys("CVPORT") == 1))
             };
@@ -371,9 +372,9 @@ internal sealed partial class CadDispatcher
                 recording = doc.Database.UndoRecording
             });
         Binding.Check(job.Host, job.Request, state, command);
-        if (!state.IsModelSpace && (job.Request.TableWrite || job.Request.Action == "undo"))
+        if (!state.IsModelSpace && (job.Request.PaperWrite || job.Request.Action == "undo"))
             Rejection.Require(!doc.Database.TileMode && Sys("CVPORT") == 1,
-                "WRONG_SPACE", "仅允许在当前布局纸空间操作表格，视口内不允许。");
+                "WRONG_SPACE", "仅允许在当前布局纸空间操作表格或视口，浮动视口内不允许。");
         if (job.Host.Controlled && (job.Request.Mutates || job.Request.Action is "validate" or "preview"))
             Rejection.Require(ExistingDrawing(state.FullName), "READ_ONLY", "磁盘 DWG 不存在或不可写。");
         if (job.Request.Mutates || job.Request.Action == "validate")

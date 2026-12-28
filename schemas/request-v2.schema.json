@@ -831,7 +831,9 @@
         "catalog",
         "read_group",
         "inspect_shared_block",
-        "read_table"
+        "read_table",
+        "read_viewports",
+        "plot_catalog"
       ]
     },
     "writeMethod": {
@@ -857,7 +859,8 @@
         "switch_blocks",
         "reassociate_dimension",
         "rename_block",
-        "export_selection"
+        "export_selection",
+        "update_viewport"
       ]
     }
   }

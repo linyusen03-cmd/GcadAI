@@ -128,7 +128,15 @@ internal sealed class PipeServer
             return JsonSerializer.SerializeToUtf8Bytes(reply, Wire.Json);
         }
         var elapsed = Stopwatch.StartNew();
-        if (request.Retain) _log("received", new { request.RequestId, request.Action, request.Target });
+        if (request.Retain) _log("received", new
+        {
+            request.RequestId,
+            request.Action,
+            request.Method,
+            request.Target,
+            request.ValidationId,
+            approvedDigest = request.Approval?.PreviewDigest
+        });
         var pending = _broker.Submit(request);
         // A single bounded wake-up path for queued work. No host objects or command input.
         if (_wake != null)

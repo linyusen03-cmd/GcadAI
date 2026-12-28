@@ -181,7 +181,7 @@ class Client:
         if action not in _BOUND_READ:
             if target["space"] != "model" and not (controlled and (
                     action in ("document", "undo") or request.get("method") in
-                    ("create_table", "update_table", "copy_table", "trim_table"))):
+                    ("create_table", "update_table", "copy_table", "trim_table", "update_viewport"))):
                 raise ValueError("请核对当前图纸的模型空间。")
             if controlled:
                 if self._bound is None or PureWindowsPath(target["expectedPath"]).suffix.lower() != ".dwg":
