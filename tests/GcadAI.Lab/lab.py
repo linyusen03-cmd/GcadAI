@@ -14,6 +14,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run")
     parser.add_argument("action", choices=("status", "fixture", "fixtureannotated", "open", "activate", "close", "audit", "register",
+                                         "reviewclose", "discardreviewed",
                                          "fixturestandards", "fixturelayout", "fixturebounds", "auditstandards", "auditlayout",
                                          "openreadonly", "inspectselection", "pickfirst", "clearfirst", "abort",
                                          "externaladd", "externaledit", "externalundo", "externalredo", "externalstatus"))
@@ -53,7 +54,7 @@ def main():
     elif args.action in ("inspectselection", "pickfirst", "clearfirst", "abort") and args.alias != "A":
         parser.error("Selection and rollback probes are limited to A")
     if args.alias == "G":
-        if args.action not in ("register", "open", "activate", "close"):
+        if args.action not in ("register", "open", "activate", "close", "reviewclose", "discardreviewed"):
             parser.error("G must be created separately by the authorized export")
         for item in (lab / "export.local", root / "G/同名测试.dwg", root / "G/同名测试.dwg.sha256"):
             if not item.is_file() or item.resolve(strict=True) != item or item.stat().st_nlink != 1:

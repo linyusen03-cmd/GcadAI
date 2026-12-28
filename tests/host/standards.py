@@ -91,11 +91,14 @@ def standards(test):
     test.log("preview_request", request)
     response = test.cad.send(request, timeout=90)
     test.log("preview", response)
-    require(not response["ok"] and response["code"] == "PREVIEW_REQUIRES_MODIFIED_COPY" and
-            not response["saved"] and response["committed"] is False, "Expected pristine plot refusal")
-    require(test.lab("auditstandards", "B") == base and test.cad.current(path)["active"] == state,
-            "Native preflight changed the clean fixture")
-    print("Pristine preview refused; layers, styles, entities and DBMOD unchanged")
+    after = test.cad.current(path)["active"]
+    test.log("after_plot", after)
+    require(test.lab("auditstandards", "B") == base and state["dbmod"] == after["dbmod"] == 0
+            and state["target"] == after["target"], "Preview changed the clean fixture")
+    require(response["ok"] and not response["saved"] and response["committed"] is False
+            and Path(response["data"]["path"]).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n",
+            "Expected native PNG")
+    print("Pristine preview passed; layers, styles, entities and DBMOD unchanged")
 
 
 def layout(test):

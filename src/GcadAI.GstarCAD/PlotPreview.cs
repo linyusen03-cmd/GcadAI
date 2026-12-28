@@ -6,6 +6,7 @@ using Gssoft.Gscad.DatabaseServices;
 using Gssoft.Gscad.Geometry;
 using Gssoft.Gscad.PlottingServices;
 using App = Gssoft.Gscad.ApplicationServices.Core.Application;
+using Graphics = Gssoft.Gscad.GraphicsSystem;
 
 namespace GcadAI.GstarCAD;
 
@@ -23,11 +24,7 @@ internal static class PlotPreview
         {
             if ((Convert.ToInt32(App.GetSystemVariable("DBMOD")) & 1) != 0)
                 return Plot(doc, job, root);
-            // A first plot can write host-maintained layout data. Keep it in a
-            // non-committing outer transaction. The PNG itself is a separate file.
-            using var guard = doc.Database.TransactionManager.StartTransaction();
-            try { return Plot(doc, job, root); }
-            finally { guard.Abort(); }
+            return RenderModel(doc, job, root);
         }
         finally
         {
@@ -108,12 +105,65 @@ internal static class PlotPreview
         return digest;
     }
 
-    private static object Plot(Document doc, Job job, string root)
+    private static string NewPath(string root)
     {
         var folder = Directory.CreateDirectory(Path.Combine(root, "sandbox", "previews"));
         Rejection.Require(!folder.Attributes.HasFlag(FileAttributes.ReparsePoint),
             "BAD_OUTPUT", "预览目录不能为重定向目录。");
-        var path = Path.Combine(folder.FullName, $"{Guid.NewGuid():N}.png");
+        return Path.Combine(folder.FullName, $"{Guid.NewGuid():N}.png");
+    }
+
+    // Render the native model into a private device, never the on-screen viewport.
+    // The publish engine changes a clean drawing's DBMOD even in an aborted transaction.
+    private static object RenderModel(Document doc, Job job, string root)
+    {
+        var w = job.Request.Window!;
+        _ = Window(doc, w);
+        var path = NewPath(root);
+        const int width = 1600, height = 1200;
+        double scale = Math.Max((w[2] - w[0]) / width, (w[3] - w[1]) / height);
+        var center = new Point3d((w[0] + w[2]) / 2, (w[1] + w[3]) / 2, 0);
+        using var descriptor = new Graphics.KernelDescriptor();
+        var kernel = Graphics.Manager.AcquireGraphicsKernel(descriptor)
+            ?? throw new Rejection("NO_DEVICE", "未能取得原生图形内核。");
+        try
+        {
+            var manager = doc.GraphicsManager;
+            using var device = manager.CreateAutoCADOffScreenDevice(kernel)
+                ?? throw new Rejection("NO_DEVICE", "原生离屏设备不可用。");
+            device.OnSize(new System.Drawing.Size(width, height));
+            device.BackgroundColor = System.Drawing.Color.Black;
+            using var model = manager.CreateAutoCADModel(kernel);
+            using var view = new Graphics.View();
+            view.SetView(center + Vector3d.ZAxis * 1000, center, Vector3d.YAxis, width * scale, height * scale);
+            using var tr = doc.Database.TransactionManager.StartTransaction();
+            var space = (BlockTableRecord)tr.GetObject(doc.Database.CurrentSpaceId, OpenMode.ForRead);
+            Rejection.Require(device.Add(view), "NO_DEVICE", "离屏设备无法绑定视图。");
+            try
+            {
+                Rejection.Require(view.Add(space, model), "NO_PREVIEW", "无法绑定原生模型。");
+                device.Update();
+                using var bitmap = device.GetSnapshot(new System.Drawing.Rectangle(0, 0, width, height));
+                Rejection.Require(bitmap != null && bitmap.Width == width && bitmap.Height == height,
+                    "NO_PREVIEW", "离屏图像无效。");
+                job.BeginExport();
+                using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                bitmap!.Save(file, System.Drawing.Imaging.ImageFormat.Png);
+            }
+            finally
+            {
+                view.EraseAll();
+                device.EraseAll();
+            }
+            tr.Commit();
+        }
+        finally { Graphics.Manager.ReleaseGraphicsKernel(kernel); }
+        return CheckPng(path, "GstarCAD GraphicsSystem", job);
+    }
+
+    private static object Plot(Document doc, Job job, string root)
+    {
+        var path = NewPath(root);
         var window = Window(doc, job.Request.Window!);
         using var settings = new PlotSettings(true);
         using var info = new PlotInfo();
@@ -177,7 +227,12 @@ internal static class PlotPreview
             finally { engine.EndPlot(null); }
         }
 
-        Rejection.Require(File.Exists(path), "NO_PREVIEW", "打印结束后没有发现预期 PNG 文件。");
+        return CheckPng(path, device, job);
+    }
+
+    private static object CheckPng(string path, string device, Job job)
+    {
+        Rejection.Require(File.Exists(path), "NO_PREVIEW", "输出结束后没有发现预期 PNG 文件。");
         using var file = File.OpenRead(path);
         Span<byte> header = stackalloc byte[24];
         file.ReadExactly(header);

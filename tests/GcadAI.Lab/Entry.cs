@@ -28,6 +28,7 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
     private long nextPoll;
     private int sequence = 1;
     private bool running;
+    private (Document Doc, string Digest, long At)? reviewed;
 
     public void Initialize()
     {
@@ -439,6 +440,29 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         var pathToActOn = fixtures[target];
         switch (action)
         {
+            case "reviewclose" or "discardreviewed":
+            {
+                // Only a fresh, authenticated review of this exact disposable fixture can
+                // authorize discarding its in-memory trial. No path comes from the caller.
+                var review = reviewed;
+                reviewed = null;
+                Check(active != null && ReferenceEquals(active, opened.GetValueOrDefault(target)) &&
+                      Paths.Equals(active.Name, pathToActOn) && Paths.Equals(active.Database.Filename, pathToActOn)
+                      && !invoking && expectedCommand == null, "NOT_ACTIVE");
+                var state = target is "E" or "F" ? Audit(active!, target, false) : Inspect(active!, null);
+                string digest = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(state)));
+                if (action == "reviewclose")
+                {
+                    reviewed = (active!, digest, Environment.TickCount64);
+                    return new { target, state, digest };
+                }
+                Check(review is { } check && ReferenceEquals(check.Doc, active) && check.Digest == digest &&
+                    Environment.TickCount64 - check.At < 90000 && Sys("CMDACTIVE") == 0 &&
+                    active!.Database.TransactionManager.NumberOfActiveTransactions == 0, "STALE_REVIEW");
+                Verify(pathToActOn);
+                active!.CloseAndDiscard();
+                return new { target, path = pathToActOn, digest, closed = true };
+            }
             case "externaladd" or "externaledit" or "externalundo" or "externalredo" or "externalstatus":
                 Check(target == "A" && opened.Count == 1 && active != null &&
                       ReferenceEquals(active, opened.GetValueOrDefault("A")), "EXTERNAL_A_ONLY");
