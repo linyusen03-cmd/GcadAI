@@ -337,7 +337,8 @@ namespace GcadAI.Operations
                 "AlignedDimension" or "RotatedDimension" or "Leader" or "BlockReference")
                 && !(create && kind is "RadialDimension" or "DiametricDimension" or "Point3AngularDimension"
                     or "MLeader" or "Ellipse" or "Solid" or "Hatch")
-                && !(kind == "MLeader" && !create && s.Count == 1 && s.Has("branch")))
+                && !(kind == "MLeader" && !create && s.Count == 1 && s.Has("branch"))
+                && !(kind == "Table" && !create && s.Count == 1 && s.Has("cells")))
                 throw new Fault("UNSUPPORTED_ENTITY", "此图元类型未在受控读写版开放。");
 #endif
             op.Kind = kind;

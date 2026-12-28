@@ -120,7 +120,7 @@ internal sealed class PipeClient : IDisposable
             !Equals(result["sessionId"], SessionId) || !Equals(result["processId"], ProcessId) ||
             !Equals(result["action"], action) || !Equals(result["requestId"], LastId) ||
             result["ok"] is not bool || (!Equals(result["saved"], false) &&
-                !(action == "apply" && request.TryGetValue("method", out var method) && method is "save" or "save_as")))
+                !(action == "apply" && request.TryGetValue("method", out var method) && method is "save" or "save_as" or "export_selection")))
             throw new InvalidDataException("Unverified response.");
         if ((bool)result["ok"] && request.TryGetValue("target", out var target) && !SameTarget(result, (Obj)target))
             throw new InvalidDataException("Wrong response target.");

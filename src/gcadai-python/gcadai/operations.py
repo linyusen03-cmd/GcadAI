@@ -14,7 +14,8 @@ READ_METHODS = ("get_layers", "get_selection", "query_entities", "verify_entitie
 TABLE_WRITES = ("create_table", "update_table", "copy_table", "trim_table")
 WRITE_METHODS = ("create_entities_batch", "update_entities_batch", "create_layers_batch", "update_layers_batch",
                  "isolate_block", "create_group", "update_group", "update_shared_definition", "erase_markers",
-                 "erase_entities", "save", "save_as", *TABLE_WRITES)
+                 "erase_entities", "save", "save_as", *TABLE_WRITES,
+                 "create_block", "copy_block", "switch_blocks", "reassociate_dimension", "rename_block", "export_selection")
 _RESERVED = {
     "pid", "document_id", "space", "if_revision", "expected_insunits", "target", "coordinates",
     "session_id", "activation_id", "dry_run", "plan_id", "reuse_plan", "validationId", "output",

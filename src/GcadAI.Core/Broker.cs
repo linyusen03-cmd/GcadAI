@@ -21,6 +21,7 @@ internal sealed class Broker(Identity host, TimeSpan? queueLimit = null, bool in
         ? method is "create_entities_batch" or "update_entities_batch" or "create_layers_batch" or
             "update_layers_batch" or "create_group" or "update_group" or "isolate_block"
             or "create_table" or "update_table" or "copy_table"
+            or "create_block" or "copy_block" or "switch_blocks"
         : !(Restricted(method) || Wire.ApprovalMethods.Contains(method)) || ScopedPath(method) != null;
 
     private static readonly string[] InspectionActions = ["capabilities", "discover", "documents", "status"];

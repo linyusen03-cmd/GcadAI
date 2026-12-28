@@ -288,7 +288,7 @@
             "decision": { "const": "approve_once" },
             "expectedPath": { "type": "string", "minLength": 1, "maxLength": 512 },
             "validationId": { "$ref": "#/$defs/id" },
-            "method": { "enum": ["erase_entities", "update_shared_definition", "save", "save_as", "trim_table"] },
+            "method": { "enum": ["erase_entities", "update_shared_definition", "save", "save_as", "trim_table", "reassociate_dimension", "rename_block", "export_selection"] },
             "previewDigest": { "type": "string", "pattern": "^[0-9A-F]{64}$" }
           },
           "required": ["decision", "expectedPath", "validationId", "method", "previewDigest"]
@@ -851,7 +851,13 @@
         "create_table",
         "update_table",
         "copy_table",
-        "trim_table"
+        "trim_table",
+        "create_block",
+        "copy_block",
+        "switch_blocks",
+        "reassociate_dimension",
+        "rename_block",
+        "export_selection"
       ]
     }
   }

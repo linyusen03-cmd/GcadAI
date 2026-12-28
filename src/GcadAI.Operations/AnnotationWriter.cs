@@ -25,6 +25,17 @@ namespace GcadAI.Operations
         private static void Annotate(DrawingContext c, Mutation op, Obj s, Entity old)
         {
             string text = s.Has("text") ? SafeText(s["text"], "text", 1024, op.Kind != "MLeader") : "";
+            if (old == null && op.Kind is ("RadialDimension" or "DiametricDimension" or "Point3AngularDimension"))
+            {
+                if (text is not ("" or "<>"))
+                    throw Fault.Invalid("Use the native dimension measurement. Literal text overrides are not allowed.");
+                op.ExtraCheck = (_, e) =>
+                {
+                    var dim = (Dimension)e;
+                    if (dim.DimensionText is not (null or "" or "<>") || !double.IsFinite(dim.Measurement))
+                        throw new Fault("VERIFY_FAILED", "Measurement is missing or masked by a text override.");
+                };
+            }
             if (s.Has("text"))
                 op.Expected["text"] = text;
             if (op.Kind == "Leader" || op.Kind == "MLeader")
@@ -100,7 +111,13 @@ namespace GcadAI.Operations
                                     v.Length == line.Length && Verification.Difference(v[0], XYZ(line[0]), 1e-7) == null).ToArray();
                                 if (found.Length != 1 || line.Take(line.Length - 1).Where((p, i) =>
                                     Verification.Difference(XYZ(p), found[0][i], 1e-7) != null).Any())
-                                    throw new Fault("VERIFY_FAILED", "MLeader arrow or bend mismatch.");
+                                    throw new Fault("VERIFY_FAILED", "MLeader arrow or bend mismatch. " +
+                                        System.Text.Json.JsonSerializer.Serialize(new
+                                        {
+                                            expected = lines.Select(v => v.Select(XYZ).ToArray()).ToArray(),
+                                            actual,
+                                            text_position = XYZ(ml.TextLocation)
+                                        }));
                             }
                         };
                     }
@@ -128,14 +145,35 @@ namespace GcadAI.Operations
                         if (pts != null)
                         {
                             var leader = l.AddLeader();
-                            foreach (var line in lines)
+                            var indices = new int[lines.Length];
+                            for (int j = 0; j < lines.Length; j++)
                             {
-                                var index = l.AddLeaderLine(leader);
-                                l.AddFirstVertex(index, line[0]);
-                                for (int i = 1; i < line.Length; i++)
-                                    l.AddLastVertex(index, line[i]);
+                                var line = lines[j];
+                                int index = indices[j] = l.AddLeaderLine(leader);
+                                // A second line can already have the shared landing vertex.
+                                // Prepend only the missing points, then set their exact positions.
+                                int initial = j == 0 ? 0 : l.VerticesCount(index);
+                                if (initial == 0)
+                                {
+                                    l.AddFirstVertex(index, line[0]);
+                                    for (int i = 1; i < line.Length; i++) l.AddLastVertex(index, line[i]);
+                                }
+                                else
+                                {
+                                    for (int i = line.Length - initial - 1; i >= 0; i--) l.AddFirstVertex(index, line[i]);
+                                }
                             }
                             l.TextLocation = pts.Last();
+                            if (lines.Length > 1)
+                                for (int j = 0; j < lines.Length; j++)
+                                {
+                                    int index = indices[j];
+                                    var line = lines[j];
+                                    if (l.VerticesCount(index) != line.Length) continue; // ExtraCheck will log the mismatch.
+                                    for (int i = 0; i < line.Length - 1; i++)
+                                        if (l.GetVertex(index, i).DistanceTo(line[i]) > 1e-8)
+                                            l.SetVertex(index, i, line[i]);
+                                }
                         }
                     };
                     if (old == null || s.Has("height"))
@@ -167,6 +205,8 @@ namespace GcadAI.Operations
                     op.Factory = _ => new DiametricDimension(a, b, len, text, styleId);
                 op.Expected[rad ? "center" : "chord"] = XYZ(a);
                 op.Expected[rad ? "chord" : "far_chord"] = XYZ(b);
+                op.Expected["measurement"] = a.DistanceTo(b);
+                op.Expected["dim_lfac"] = 1d;
             }
             else if (op.Kind == "OrdinateDimension")
             {
@@ -212,6 +252,29 @@ namespace GcadAI.Operations
                     {
                         if ((a - center).IsParallelTo(b - center))
                             throw Fault.Invalid("Collinear rays.");
+                        // The native layout may slide ArcPoint along the arc. Check the
+                        // selected sector and radius, not its incidental polar angle.
+                        double Sweep(Point3d point)
+                        {
+                            var u = a - center;
+                            var v = point - center;
+                            double angle = Math.Atan2(u.CrossProduct(v).Z, u.DotProduct(v));
+                            return angle < 0 ? angle + 2 * Math.PI : angle;
+                        }
+                        double sweep = Sweep(b), at = Sweep(arc);
+                        if (Math.Min(at, 2 * Math.PI - at) < 1e-9 || Math.Abs(at - sweep) < 1e-9)
+                            throw Fault.Invalid("The arc point must unambiguously select an angular sector.");
+                        bool forward = at < sweep;
+                        op.Expected["center"] = XYZ(center);
+                        op.Expected["measurement"] = forward ? sweep : 2 * Math.PI - sweep;
+                        op.ExtraCheck += (_, e) =>
+                        {
+                            var point = ((Point3AngularDimension)e).ArcPoint;
+                            double radius = center.DistanceTo(point);
+                            if (!double.IsFinite(radius) || Math.Abs(radius - center.DistanceTo(arc)) > 1e-7 ||
+                                Math.Abs(point.Z - center.Z) > 1e-8 || (Sweep(point) < sweep) != forward)
+                                throw new Fault("VERIFY_FAILED", "Dimension sector or arc radius changed.");
+                        };
                         op.Factory = _ => new Point3AngularDimension(center, a, b, arc, text, styleId);
                     }
                 }

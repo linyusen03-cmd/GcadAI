@@ -154,6 +154,7 @@ internal sealed class UndoProof : IChangeProof
     private readonly Dictionary<long, string> before, after;
     private readonly Dictionary<string, string> layers;
     private readonly Dictionary<long, Obj> dimensionFields = [];
+    private readonly Dictionary<long, string> autoPosition = [];
     private readonly long[] layerHandles;
     private readonly IsolationProof? isolation;
 
@@ -172,6 +173,8 @@ internal sealed class UndoProof : IChangeProof
             var row = Snapshot.EntityData(c, e);
             after[h] = (string)row["etag"];
             if (e is Dimension && dimensionFields.Count < 32) dimensionFields.Add(h, row);
+            if (!before.ContainsKey(h) && e is RadialDimension or DiametricDimension or Point3AngularDimension)
+                autoPosition[h] = AutoLayoutDigest(row);
         }
         foreach (var pair in before)
             if (!handles.Contains(pair.Key) && Tag(c, pair.Key) != pair.Value)
@@ -182,6 +185,13 @@ internal sealed class UndoProof : IChangeProof
 
     private static string? Tag(DrawingContext c, long h) =>
         c.Find(h) is Entity e ? (string)Snapshot.EntityData(c, e)["etag"] : null;
+    private static string AutoLayoutDigest(Obj row)
+    {
+        var copy = new Obj(row);
+        copy.Remove("text_position");
+        copy.Remove("etag");
+        return copy.Digest();
+    }
     private static string LayerTag(DrawingContext c, string name)
     {
         var layer = c.Layer(name);
@@ -201,16 +211,29 @@ internal sealed class UndoProof : IChangeProof
     {
         if (isolation != null && !isolation.Unchanged(c))
             throw new Fault("VERIFY_FAILED", "The isolated block path changed after commit.");
+        var finalized = new Dictionary<long, string>();
         foreach (var pair in after)
         {
             var e = c.Find(pair.Key) ?? throw new Fault("VERIFY_FAILED", $"Handle {pair.Key:X} absent after commit.");
             var current = Snapshot.EntityData(c, e);
             if ((string)current["etag"] == pair.Value) continue;
+            // GstarCAD positions text while closing a new radius, diameter or angle
+            // dimension. No explicit position is accepted on these three paths.
+            if (autoPosition.TryGetValue(pair.Key, out var expectedLayout) &&
+                current.Get("text_position") is double[] point && point.Length == 3 &&
+                point.All(x => double.IsFinite(x) && Math.Abs(x) <= 1e12) &&
+                AutoLayoutDigest(current) == expectedLayout)
+            {
+                finalized[pair.Key] = (string)current["etag"];
+                continue;
+            }
             var field = "etag";
             if (dimensionFields.TryGetValue(pair.Key, out var expected))
                 field = Verification.Difference(expected, current, 0) ?? field;
             throw new Fault("VERIFY_FAILED", $"Independent readback differs at {pair.Key:X} ({field}).");
         }
+        foreach (var pair in finalized) after[pair.Key] = pair.Value;
+        autoPosition.Clear();
         if (layers.Any(p => !c.Layers.Has(p.Key) || LayerTag(c, p.Key) != p.Value))
             throw new Fault("VERIFY_FAILED", "The created layer changed after commit.");
     }

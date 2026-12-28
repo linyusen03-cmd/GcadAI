@@ -443,6 +443,7 @@ internal sealed partial class CadDispatcher
         var (doc, state) = Check(job);
 #if GCADAI_CONTROLLED
         if (job.Request.Action == "document") return DocumentOperation(doc, state, job);
+        if (job.Request.Method == "export_selection") return ExportSelection(doc, state, job);
         if (job.Request.FileOperation) return Persist(doc, state, job);
 #endif
         if (job.Request.Action == "export_copy") return ExportFixture(doc, state, job);

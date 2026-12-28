@@ -79,6 +79,8 @@ internal sealed partial class CadDispatcher
             "update_shared_definition" => SharedBlockBatch.Prepare(doc, tx, request.Args!.Value),
 #if GCADAI_CONTROLLED
             "erase_entities" => new RemovalBatch(doc, tx, request.Args!.Value),
+            "create_block" or "copy_block" or "rename_block" or "switch_blocks" =>
+                BlockWorkflow.Prepare(doc, tx, request.Method, request.Args!.Value),
 #endif
 #if GCADAI_ERASE_TEST
             "erase_markers" => EraseBatch.Prepare(doc, tx, request.Args!.Value),
@@ -114,7 +116,12 @@ internal sealed partial class CadDispatcher
                 CheckStable();
                 return new { state.Revision, result };
             }
-            var preview = ReadTransaction(doc, tx => Prepare(doc, tx, request).Preview());
+            object preview;
+#if GCADAI_CONTROLLED
+            if (request.Method == "reassociate_dimension") preview = DimensionPreview(doc, state, request);
+            else
+#endif
+                preview = ReadTransaction(doc, tx => Prepare(doc, tx, request).Preview());
             CheckStable();
             return PlanResult(request, state, preview);
         }
@@ -141,6 +148,9 @@ internal sealed partial class CadDispatcher
     {
         var request = job.Request;
         RequireVersion(doc, state, request);
+#if GCADAI_CONTROLLED
+        if (request.Method == "reassociate_dimension") return RepairDimension(doc, state, job, approvedDigest);
+#endif
         IPreparedWrite? prepared = null;
         bool started = false, commitEntered = false;
         Exception? problem = null;
