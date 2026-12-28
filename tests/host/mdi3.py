@@ -154,8 +154,10 @@ def exercise(args, stream):
         inspect("A", "AC")
         with comparing_document(cad, a, c) as opened:
             require(opened.target["documentId"] == target["documentId"], "C was reopened")
+            snapshot = cad.current(str(c))["active"]
             denied("CLOSE_DENIED", lambda: cad.call("document", target=opened.target, method="restore_document",
-                   args=dict(common, if_dbmod=0, path=str(a), target_document_id=first["target"]["documentId"],
+                   args=dict(common, if_revision=snapshot["revision"], if_dbmod=snapshot["dbmod"],
+                             path=str(a), target_document_id=first["target"]["documentId"],
                              switch_id=cad.last_switch, close_temporary=True)))
             marker("C", inspect("C", "AC")[1], opened.query([handle]))
         inspect("A", "AC")

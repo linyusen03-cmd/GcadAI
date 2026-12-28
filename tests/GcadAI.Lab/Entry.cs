@@ -474,10 +474,15 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 RequireBlankSource(active!);
                 return ApiProbe(active!);
             case "dimprobecreate" or "dimprobebind" or "dimprobenear" or "dimprobestart" or
-                "dimprobeend" or "dimprobeunbind" or "dimprobestatus":
+                "dimprobeend" or "dimprobeunbind" or "dimprobestatus" or "dimprobeaudit" or "dimproberepaired":
                 Check(target == "A" && opened.Count == 1 && active != null &&
                     ReferenceEquals(active, opened.GetValueOrDefault("A")), "PROBE_A_ONLY");
-                return DimensionProbe(active!, action);
+                return action switch
+                {
+                    "dimprobeaudit" => DimensionAudit(active!),
+                    "dimproberepaired" => DimensionRepaired(active!),
+                    _ => DimensionProbe(active!, action)
+                };
             case "fixturetables":
                 Check(target == "C" && active != null && ReferenceEquals(active, opened.GetValueOrDefault("A")),
                     "NEED_A");

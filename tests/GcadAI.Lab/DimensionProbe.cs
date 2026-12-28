@@ -124,7 +124,7 @@ public sealed partial class Entry
 
     private Point3d DimPoint(double x, double y) => dimCenter + new Vector3d(x * dimUnit, y * dimUnit, 0);
 
-    private void DimCheck(Document doc)
+    private void DimCheck(Document doc, bool repaired = false)
     {
         var db = doc.Database;
         Check(Environment.CurrentManagedThreadId == thread && ReferenceEquals(doc, dimOwner) && doc.IsActive
@@ -154,9 +154,10 @@ public sealed partial class Entry
             Check(Same(target.StartPoint, DimPoint(dimStep >= 8 ? -60 : -50, -12))
                   && Same(target.EndPoint, DimPoint(dimStep >= 9 ? 70 : 50, -12))
                   && Same(near.StartPoint, DimPoint(dimStep >= 7 ? -55 : -50, 0))
-                  && Same(near.EndPoint, DimPoint(dimStep >= 5 ? 60 : dimStep >= 3 ? 55 : 50, 0)), "DIM_LINES");
-            var first = dimStep >= 6 ? target.StartPoint : DimPoint(-50, dimStep == 1 ? 8 : 0);
-            var second = dimStep >= 6 ? target.EndPoint : DimPoint(dimStep >= 3 ? 55 : 50, dimStep == 1 ? 8 : 0);
+                  && Same(near.EndPoint, DimPoint(dimStep >= 5 && !repairedOutsideLab ? 60 : dimStep >= 3 ? 55 : 50, 0)),
+                  "DIM_LINES");
+            var first = repaired || dimStep >= 6 ? target.StartPoint : DimPoint(-50, dimStep == 1 ? 8 : 0);
+            var second = repaired || dimStep >= 6 ? target.EndPoint : DimPoint(dimStep >= 3 ? 55 : 50, dimStep == 1 ? 8 : 0);
             Check(Same(dim.XLine1Point, first) && Same(dim.XLine2Point, second)
                   && Math.Abs(dim.Measurement - first.DistanceTo(second)) <= 1e-7
                   && string.IsNullOrEmpty(dim.DimensionText), "DIM_FOLLOW");

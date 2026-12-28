@@ -218,6 +218,16 @@ namespace GcadAI.Operations
                     map["start_angle"] = ell.StartAngle;
                     map["end_angle"] = ell.EndAngle;
                     break;
+                case Solid solid:
+                    // Native SOLID stores the final two vertices in strip order.
+                    var third = solid.GetPointAt(3);
+                    var fourth = solid.GetPointAt(2);
+                    var outline = new List<double[]> { XYZ(solid.GetPointAt(0)), XYZ(solid.GetPointAt(1)), XYZ(third) };
+                    if (!third.Equals(fourth)) outline.Add(XYZ(fourth));
+                    map["vertices"] = outline.ToArray();
+                    map["normal"] = XYZ(solid.Normal);
+                    map["thickness"] = solid.Thickness;
+                    break;
                 case Leader leader:
                     map["arrow"] = leader.HasArrowHead;
                     map["dim_style"] = leader.DimensionStyleName;
@@ -226,6 +236,7 @@ namespace GcadAI.Operations
                     break;
                 case MLeader ml:
                     map["leader_lines"] = ml.LeaderLineCount;
+                    map["branches"] = AnnotationGeometry.ReadBranches(ml);
                     if (ml.LeaderLineCount == 1)
                     {
                         int index = (int)ml.GetLeaderLineIndexes((int)ml.GetLeaderIndexes()[0])[0];

@@ -134,6 +134,12 @@ namespace GcadAI.Operations
                     return "Line";
                 case "CIRCLE":
                     return "Circle";
+#if GCADAI_CONTROLLED
+                case "ELLIPSE":
+                    return "Ellipse";
+                case "SOLID":
+                    return "Solid";
+#endif
                 case "ARC":
                     return "Arc";
                 case "POINT":
@@ -189,6 +195,14 @@ namespace GcadAI.Operations
                 case "Circle":
                     fields = "center radius";
                     break;
+#if GCADAI_CONTROLLED
+                case "Ellipse" when create:
+                    fields = "center major_axis ratio";
+                    break;
+                case "Solid" when create:
+                    fields = "vertices";
+                    break;
+#endif
                 case "Point":
                     fields = "position";
                     break;
@@ -241,7 +255,11 @@ namespace GcadAI.Operations
                     fields = create ? "vertices arrow dim_style dim_scale" : "arrow dim_style dim_scale";
                     break;
                 case "MLeader":
+#if GCADAI_CONTROLLED
+                    fields = create ? "vertices branches height text leader_style" : "branch";
+#else
                     fields = create ? "vertices height text leader_style" : "text height";
+#endif
                     break;
                 default:
                     throw new Fault("UNSUPPORTED_ENTITY", "Only explicitly supported entities can be written.");
@@ -316,7 +334,10 @@ namespace GcadAI.Operations
             }
 #if GCADAI_CONTROLLED
             if (kind is not ("Line" or "Circle" or "Arc" or "Polyline" or "Text" or "MText" or
-                "AlignedDimension" or "RotatedDimension" or "Leader" or "BlockReference"))
+                "AlignedDimension" or "RotatedDimension" or "Leader" or "BlockReference")
+                && !(create && kind is "RadialDimension" or "DiametricDimension" or "Point3AngularDimension"
+                    or "MLeader" or "Ellipse" or "Solid" or "Hatch")
+                && !(kind == "MLeader" && !create && s.Count == 1 && s.Has("branch")))
                 throw new Fault("UNSUPPORTED_ENTITY", "此图元类型未在受控读写版开放。");
 #endif
             op.Kind = kind;
@@ -364,6 +385,10 @@ namespace GcadAI.Operations
 
             switch (kind)
             {
+                case "Ellipse" when create:
+                case "Solid" when create:
+                    CreatePlanarShape(op, s);
+                    break;
                 case "Circle":
                     {
                         var circle = old as Circle;
@@ -478,6 +503,8 @@ namespace GcadAI.Operations
                 case "Leader":
                 case "MLeader":
                     Annotate(c, op, s, old);
+                    if (create && kind is "RadialDimension" or "DiametricDimension" or "Point3AngularDimension")
+                        op.AfterAppend += (_, e) => ((Dimension)e).RecomputeDimensionBlock(true);
                     break;
             }
             return op;

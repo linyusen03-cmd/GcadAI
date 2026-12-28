@@ -17,7 +17,7 @@ namespace GcadAI.Operations
             "start end center radius position normal thickness length area start_angle end_angle " +
             "vertices bulges widths elevation closed text contents height width rotation text_style width_factor alignment alignment_point tag constant invisible prompt " +
             "name definition dynamic transform scale attributes rows columns table_style table_digest format_digest cells cell_formats major_axis minor_axis " +
-            "arrow leader_lines dim_style dim_scale dim_lfac chord far_chord leader_end axis origin arc_point second_start second_end text_position measurement dim_line_point pattern loops pattern_scale pattern_angle associative linetype_scale geometry").Split(' '));
+            "arrow leader_lines branches dim_style dim_scale dim_lfac chord far_chord leader_end axis origin arc_point second_start second_end text_position measurement dim_line_point pattern loops pattern_scale pattern_angle associative linetype_scale geometry").Split(' '));
         readonly HashSet<string> fields;
         readonly bool light;
         readonly Obj range;

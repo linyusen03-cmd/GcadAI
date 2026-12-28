@@ -29,17 +29,18 @@ namespace GcadAI.Operations
                 op.Expected["text"] = text;
             if (op.Kind == "Leader" || op.Kind == "MLeader")
             {
+                if (old is MLeader previous && s.Has("branch"))
+                {
+                    EditBranch(op, previous, s.Map("branch"));
+                    return;
+                }
                 Point3d[] pts = null;
+                Point3d[][] lines = null;
                 if (old == null)
                 {
-                    pts = s.List("vertices", 2, 64).Select(x => Point(x, "vertices")).ToArray();
-                    for (int i = 1; i < pts.Length; i++)
-                    {
-                        RequireDistinct(pts[i - 1], pts[i], "Leader segment");
-                        if (Math.Abs(pts[i].Z - pts[0].Z) > 1e-8)
-                            throw Fault.Invalid("Leader must be in XY.");
-                    }
-                    op.VertexCount = pts.Length;
+                    lines = ParseBranches(s);
+                    pts = lines[0];
+                    op.VertexCount = lines.Sum(line => line.Length);
                 }
                 if (op.Kind == "Leader")
                 {
@@ -87,11 +88,20 @@ namespace GcadAI.Operations
                     if (old == null)
                     {
                         op.Factory = _ => new MLeader();
+                        op.Expected["leader_lines"] = lines.Length;
+                        op.Expected["text_position"] = XYZ(pts.Last());
                         op.ExtraCheck = (_, e) =>
                         {
                             var ml = (MLeader)e;
-                            if (ml.LeaderLineCount != 1 || ml.GetFirstVertex((int)ml.GetLeaderLineIndexes((int)ml.GetLeaderIndexes()[0])[0]).DistanceTo(pts[0]) > 1e-7)
-                                throw new Fault("VERIFY_FAILED", "MLeader arrow endpoint mismatch.");
+                            var actual = AnnotationGeometry.ReadBranches(ml);
+                            foreach (var line in lines)
+                            {
+                                var found = actual.Select(row => (double[][])row["vertices"]).Where(v =>
+                                    v.Length == line.Length && Verification.Difference(v[0], XYZ(line[0]), 1e-7) == null).ToArray();
+                                if (found.Length != 1 || line.Take(line.Length - 1).Where((p, i) =>
+                                    Verification.Difference(XYZ(p), found[0][i], 1e-7) != null).Any())
+                                    throw new Fault("VERIFY_FAILED", "MLeader arrow or bend mismatch.");
+                            }
                         };
                     }
                     op.Configure = (ctx, e) =>
@@ -117,10 +127,14 @@ namespace GcadAI.Operations
                         }
                         if (pts != null)
                         {
-                            var index = l.AddLeaderLine(l.AddLeader());
-                            l.AddFirstVertex(index, pts[0]);
-                            for (int i = 1; i < pts.Length; i++)
-                                l.AddLastVertex(index, pts[i]);
+                            var leader = l.AddLeader();
+                            foreach (var line in lines)
+                            {
+                                var index = l.AddLeaderLine(leader);
+                                l.AddFirstVertex(index, line[0]);
+                                for (int i = 1; i < line.Length; i++)
+                                    l.AddLastVertex(index, line[i]);
+                            }
                             l.TextLocation = pts.Last();
                         }
                     };

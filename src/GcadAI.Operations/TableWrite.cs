@@ -11,7 +11,7 @@ internal sealed class TableWrite : IPreparedWrite
     private readonly TablePlan plan;
     private readonly int count;
     private readonly GraphicsState? template;
-    private long copyBlock;
+    private long copyBlock, sourceBlock;
     private long target;
     private bool started, applied, verified;
     private Evidence? proof;
@@ -50,8 +50,13 @@ internal sealed class TableWrite : IPreparedWrite
             {
                 if (member.IsNull || member.IsErased) continue;
                 if (members.Count >= 100000) throw new Fault("SCAN_LIMIT", "Table graphics exceed 100000 members.");
-                members.Add(Snapshot.EntityData(c, c.Read<Entity>(member)).Str("etag"));
+                // Closing a regenerated table can replace the anonymous block
+                // and its member IDs. Preserve geometry, styling and multiplicity.
+                var geometry = Snapshot.EntityData(c, c.Read<Entity>(member), false);
+                geometry.Remove("handle");
+                members.Add(geometry.Digest());
             }
+            members.Sort(StringComparer.Ordinal);
             var data = new Obj { ["origin"] = Coordinates.XYZ(block.Origin), ["members"] = members };
             return new GraphicsState(id.Handle.Value, data.Digest());
         }
@@ -163,17 +168,34 @@ internal sealed class TableWrite : IPreparedWrite
         for (int k = 0; k < table.Columns.Count; k++)
             if (table.Columns[k].Width + 1e-7 < table.Columns[k].MinimumWidth)
                 throw new Fault("VERIFY_FAILED", $"Column {k} is below its native minimum width.");
-        if (OwnerCount(c) != count + (plan.AddsTable ? 1 : 0) || template != null &&
-            (Tag(c, plan.Source) != plan.BeforeTag || GraphicsState.Read(c, plan.Source) != template ||
-                table.BlockTableRecord.IsNull || table.BlockTableRecord.Handle.Value != copyBlock))
-            throw new Fault("VERIFY_FAILED", "Table count or source template changed unexpectedly.");
+        if (OwnerCount(c) != count + (plan.AddsTable ? 1 : 0))
+            throw new Fault("VERIFY_FAILED", "Unexpected model or layout entity count.");
+        GraphicsState? copy = null;
+        if (template != null)
+        {
+            if (Tag(c, plan.Source) != plan.BeforeTag)
+                throw new Fault("VERIFY_FAILED", $"Source table {plan.Source:X} content or formatting changed.");
+            var source = GraphicsState.Read(c, plan.Source);
+            if (source.Digest != template.Digest)
+                throw new Fault("VERIFY_FAILED", $"Source graphics changed ({template.Block:X} to {source.Block:X}).");
+            copy = GraphicsState.Read(c, target);
+            if (source.Block == copy.Block)
+                throw new Fault("VERIFY_FAILED", $"Source and copy share graphics block {source.Block:X}.");
+            sourceBlock = source.Block;
+            copyBlock = copy.Block;
+        }
         if (ReferenceEquals(tx, original.Tx))
         {
-            proof = new Evidence(c.Envelope(), plan.Source, target, count, plan.BeforeTag, actual.Str("etag"), template, copyBlock);
+            proof = new Evidence(c.Envelope(), plan.Source, target, count, plan.BeforeTag, actual.Str("etag"), template, copy);
             return;
         }
         if (proof == null || proof.After != actual.Str("etag"))
             throw new Fault("VERIFY_FAILED", "Independent table readback does not match precommit data.");
+        if (proof.Copy?.Digest != copy?.Digest)
+            throw new Fault("VERIFY_FAILED", $"Copy graphics changed ({proof.Copy!.Block:X} to {copyBlock:X}).");
+        // The host detaches this proof before independent readback. Bind undo
+        // to the committed block only after both content checks succeed.
+        proof.CommittedBlock = copyBlock;
         verified = true;
     }
 
@@ -187,7 +209,12 @@ internal sealed class TableWrite : IPreparedWrite
         result["handles"] = new[] { target.ToString("X") };
         result["handle"] = target.ToString("X");
         result["etag"] = proof.After;
-        if (template != null) result["graphics_handle"] = copyBlock.ToString("X");
+        if (template != null)
+        {
+            result["source_graphics_handle"] = sourceBlock.ToString("X");
+            result["graphics_handle"] = copyBlock.ToString("X");
+            result["graphics_etag"] = proof.Copy!.Digest;
+        }
         if (plan.Method == "trim_table") result["removed_columns"] = plan.Changes["columns"];
         return Json.Export(result);
     }
@@ -204,7 +231,7 @@ internal sealed class TableWrite : IPreparedWrite
         GraphicsState? template, long copyBlock)
     {
         if (OwnerCount(c) != count || source != 0 && Tag(c, source) != before) return false;
-        if (template != null && (GraphicsState.Read(c, source) != template ||
+        if (template != null && (GraphicsState.Read(c, source).Digest != template.Digest ||
             copyBlock != 0 && LayerBatch.Exists(c, copyBlock))) return false;
         return target == 0 || target == source || !LayerBatch.Exists(c, target);
     }
@@ -212,17 +239,22 @@ internal sealed class TableWrite : IPreparedWrite
     // Only value evidence survives the command. A copy must remain independent
     // and its source must be unchanged both before and after native U.
     private sealed record Evidence(Obj Binding, long Source, long Target, int Count, string? Before, string After,
-        GraphicsState? Template, long CopyBlock) : IChangeProof
+        GraphicsState? Template, GraphicsState? Copy) : IChangeProof
     {
+        internal long CommittedBlock { get; set; }
+
         public bool Unchanged(Document doc, Transaction tx)
         {
             var c = new DrawingContext(doc, tx, Binding);
-            return OwnerCount(c) == Count + (Target == Source ? 0 : 1) && Tag(c, Target) == After
-                && (Template == null || Tag(c, Source) == Before && GraphicsState.Read(c, Source) == Template
-                    && FindTable(c, Target).BlockTableRecord.Handle.Value == CopyBlock);
+            if (OwnerCount(c) != Count + (Target == Source ? 0 : 1) || Tag(c, Target) != After) return false;
+            if (Template == null) return true;
+            var source = GraphicsState.Read(c, Source);
+            var copy = GraphicsState.Read(c, Target);
+            return Tag(c, Source) == Before && source.Block != copy.Block && copy.Block == CommittedBlock &&
+                source.Digest == Template.Digest && copy.Digest == Copy!.Digest;
         }
 
         public bool Restored(Document doc, Transaction tx) =>
-            RestoredState(new DrawingContext(doc, tx, Binding), Source, Target, Count, Before, Template, CopyBlock);
+            RestoredState(new DrawingContext(doc, tx, Binding), Source, Target, Count, Before, Template, CommittedBlock);
     }
 }

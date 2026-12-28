@@ -17,6 +17,7 @@ def main():
                                          "reviewclose", "discardreviewed", "registersave", "apiprobe",
                                          "fixturetables", "audittables", "dimprobecreate", "dimprobebind", "dimprobenear",
                                          "dimprobestart", "dimprobeend", "dimprobeunbind", "dimprobestatus",
+                                         "dimprobeaudit", "dimproberepaired",
                                          "fixturestandards", "fixturelayout", "fixturebounds", "auditstandards", "auditlayout",
                                          "openreadonly", "inspectselection", "pickfirst", "clearfirst", "abort",
                                          "externaladd", "externaledit", "externalundo", "externalredo", "externalstatus",

@@ -65,7 +65,7 @@ class Controlled(Guards):
         # The denied file operation has no destination and cannot be used for an actual export.
         self.reject(make_request("export_copy", target=t, method="frame_copy", args=fields), {"SCOPE_DENIED"})
         self.reject(make_request("validate", target=t, method="create_entities_batch",
-                                 args=dict(fields, entities=[dict(type="Hatch", layer="0")]),
+                                 args=dict(fields, entities=[dict(type="UnsupportedCustomShape", layer="0")]),
                                  coordinates=dict(frame="WCS", unit="mm", angleUnit="deg")), {"UNSUPPORTED_ENTITY"})
         require(self.cad.current(self.path("A"))["active"] == state, "Rejected requests modified A")
         self.expect("A", empty=True)
