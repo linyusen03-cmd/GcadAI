@@ -20,8 +20,7 @@ internal static class Binding
     public static void RequirePlotCopy(bool readOnly, int dbmod)
     {
         Rejection.Require(!readOnly, "READ_ONLY", "只读图不启动原生打印。");
-        Rejection.Require((dbmod & 1) != 0, "PREVIEW_REQUIRES_MODIFIED_COPY",
-            "浩辰 2026 首次原生打印可能改变未修改图纸的 DBMOD。本次未打印，限已有图元修改标记的已授权图。");
+        Rejection.Require(dbmod >= 0, "PREVIEW_ENVIRONMENT", "无法确认源图修改状态。");
     }
 
     public static bool MatchesNamedDrawing(object? titled, string? document, string? database, string expected) =>

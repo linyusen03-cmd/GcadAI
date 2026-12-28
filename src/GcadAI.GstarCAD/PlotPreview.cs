@@ -19,7 +19,16 @@ internal static class PlotPreview
         Rejection.Require(PlotFactory.ProcessPlotState == ProcessPlotState.NotPlotting,
             "PLOT_BUSY", "已有打印任务。");
         var before = EnvironmentDigest(doc);
-        try { return Plot(doc, job, root); }
+        try
+        {
+            if ((Convert.ToInt32(App.GetSystemVariable("DBMOD")) & 1) != 0)
+                return Plot(doc, job, root);
+            // A first plot can write host-maintained layout data. Keep it in a
+            // non-committing outer transaction. The PNG itself is a separate file.
+            using var guard = doc.Database.TransactionManager.StartTransaction();
+            try { return Plot(doc, job, root); }
+            finally { guard.Abort(); }
+        }
         finally
         {
             try

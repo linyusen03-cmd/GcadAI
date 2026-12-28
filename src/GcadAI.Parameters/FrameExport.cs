@@ -9,7 +9,7 @@ using App = Gssoft.Gscad.ApplicationServices.Core.Application;
 
 namespace GcadAI.Parameters;
 
-// Lab-only D -> G. No drawing command, active database SaveAs, metadata repair or overwrite.
+// Lab-only D -> G. A non-renaming full save preserves the NOD and member records.
 internal static class FrameExport
 {
     private const string Rack = "rack-01";
@@ -164,13 +164,10 @@ internal static class FrameExport
         {
             confirmBeforeExport();
             CheckSource();
-            var copy = db.Wblock();
-            Independent(copy, db);
-            using (copy)
+            // Wblock() drops the named group Xrecord on GstarCAD 26.2. Use the whole
+            // source database, with bBakAndRename=false. No source file is updated.
+            using (doc.LockDocument())
             {
-                Require(ReadFrame(copy, null, groupEtag).SequenceEqual(handles),
-                    "FRAME_COPY", "Full Wblock did not preserve the rack.");
-                Idle(copy);
                 RecheckSource();
                 confirmBeforeExport();
                 ValidatePaths(source, destination);
@@ -180,8 +177,8 @@ internal static class FrameExport
                 Plain(staging);
                 Require(!Path.Exists(temp), "OUTPUT_EXISTS", "Temporary drawing is occupied.");
                 CheckSource();
-                copy.SaveAs(temp, DwgVersion.AC1032);
-                Idle(copy);
+                db.SaveAs(temp, false, DwgVersion.AC1032, db.SecurityParameters);
+                Idle(db);
             }
             RecheckSource();
             string digest = FileDigest(temp);

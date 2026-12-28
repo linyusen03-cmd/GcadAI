@@ -548,11 +548,12 @@ internal static class Program
                 Check(Run(d, broker: b) is { Code: "ROLLBACK_UNKNOWN", Committed: null });
                 Check(b.Blocked && Run(d, Write with { RequestId = "new" }, b).Code == "WRITE_BLOCKED");
             });
-        Test("preview/pristine or read-only documents cannot enter the native plot engine", () =>
+        Test("preview/require known modification state and a writable document", () =>
         {
             Expect("READ_ONLY", () => Binding.RequirePlotCopy(true, 1));
-            Expect("PREVIEW_REQUIRES_MODIFIED_COPY", () => Binding.RequirePlotCopy(false, 0));
-            Expect("PREVIEW_REQUIRES_MODIFIED_COPY", () => Binding.RequirePlotCopy(false, 16));
+            Expect("PREVIEW_ENVIRONMENT", () => Binding.RequirePlotCopy(false, -1));
+            Binding.RequirePlotCopy(false, 0);
+            Binding.RequirePlotCopy(false, 16);
             Binding.RequirePlotCopy(false, 17);
         });
         Test("preview/unconfirmed environment blocks further plot and writes, permits status", () =>
