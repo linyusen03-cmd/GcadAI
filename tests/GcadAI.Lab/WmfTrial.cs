@@ -89,7 +89,8 @@ public sealed partial class Entry
         if (action == "wmfstatus")
             return new { stage = wmfStage, running = pendingWmf != null || wmfInside, error = wmfFailure,
                 filedia = Sys("FILEDIA"), dbmod = Sys("DBMOD"), evidence = wmfReport };
-        Check(!wmfInside && wmfFailure == null && pendingWmf == null &&
+        Check(!wmfInside && wmfFailure == null && pendingWmf == null && wmfWindowRequest == null &&
+            wmfWindowStage == 0 && !wmfWindowFailed &&
             (wmfStage == 0 && action == "wmfselection" || wmfStage == 1 && action == "wmfmodel"), "WMF_STEP");
         if (wmfStage == 0)
         {

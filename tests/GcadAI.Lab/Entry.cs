@@ -81,7 +81,11 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
         catch (Exception) { /* Fail closed, no external diagnostics or CAD commands. */ }
     }
 
-    public void Terminate() => App.Idle -= Idle;
+    public void Terminate()
+    {
+        if (wmfWindowRequest != null) FailWmfWindow("terminate");
+        App.Idle -= Idle;
+    }
 
     private static void Check(bool valid, string reason)
     {
@@ -418,6 +422,7 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
 
     private object Execute(string action, string target)
     {
+        Check(wmfWindowRequest == null || action == "wmfrestore", "WMF_WINDOW_BUSY");
         var docs = App.DocumentManager;
         Check(docs.IsApplicationContext, "CONTEXT");
         var active = docs.MdiActiveDocument;
@@ -465,7 +470,7 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
             {
                 active = active?.Name,
                 opened = opened.ToDictionary(p => p.Key, p => p.Value.Name),
-                model = active == null ? null : alias is "E" or "F" ? Audit(active, alias, false) : Inspect(active, null)
+                model = active == null ? null : TrialOverview(active, alias!)
             };
         }
 
@@ -477,6 +482,11 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                 Check(target == "A" && opened.Count == 1 && active != null &&
                     ReferenceEquals(active, opened.GetValueOrDefault("A")), "PROBE_A_ONLY");
                 return VectorAudit(active!);
+            case "wmfarm" or "wmfrestore":
+                Check(target == "A" && opened.Count == 1 && active != null &&
+                    ReferenceEquals(active, opened.GetValueOrDefault("A")) && !dimInside && queuedDim == null &&
+                    !invoking && expectedCommand == null && pendingWmf == null && !wmfInside, "WMF_A_ONLY");
+                return WmfWindow(active!, action);
             case "wmfselection" or "wmfmodel" or "wmfstatus":
                 Check(target == "A" && opened.Count == 1 && active != null &&
                     ReferenceEquals(active, opened.GetValueOrDefault("A")), "WMF_A_ONLY");
@@ -522,7 +532,7 @@ public sealed partial class Entry : Gssoft.Gscad.Runtime.IExtensionApplication
                       Paths.Equals(active.Name, pathToActOn) && Paths.Equals(active.Database.Filename, pathToActOn)
                       && !invoking && expectedCommand == null && queuedDim == null && !dimInside &&
                       pendingWmf == null && !wmfInside, "NOT_ACTIVE");
-                var state = target is "E" or "F" ? Audit(active!, target, false) : Inspect(active!, null);
+                var state = TrialOverview(active!, target);
                 string digest = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(state)));
                 if (action == "reviewclose")
                 {

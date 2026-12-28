@@ -1,6 +1,7 @@
 """O02. Requires an authenticated Lab A and a controlled endpoint, never starts CAD."""
 import argparse
 from collections import Counter
+import json
 from math import dist
 from pathlib import Path
 import re
@@ -56,7 +57,7 @@ def check_dxf(path, selected, point, unit):
     return expected
 
 
-def run(case, fmt, lab_wmf):
+def run(case, fmt, lab_wmf, arm_wmf):
     path = Path(case.path("A"))
     cad = case.cad
     cap = cad.call("capabilities")
@@ -65,9 +66,11 @@ def run(case, fmt, lab_wmf):
             "Need controlled export and blank fixture")
     require(case.check_target()["dbmod"] == 0 and case.lab("status")["model"]["count"] == 0, "Need clean A")
     observation = case.lab("vectoraudit", "A")
-    if lab_wmf:
+    if lab_wmf or arm_wmf:
         require(fmt == "wmf" and (case.base / "lab/wmf.local").is_file() and observation["filedia"] in (0, 1),
                 "Need the dedicated WMF test grant")
+        if arm_wmf:
+            require(observation["filedia"] == 1, "Use the ordinary path when dialogs are already disabled")
     elif fmt == "wmf":
         require(observation["filedia"] == 0, "FILEDIA is enabled, refusing interactive export")
     view = case.lab("inspectselection", "A")["view"]
@@ -81,7 +84,7 @@ def run(case, fmt, lab_wmf):
         require(page["next_offset"] is None, "Incomplete scene")
         return {item["handle"]: item for item in page["entities"]}
 
-    def submit(action, values, *, output=None):
+    def submit(action, values, *, output=None, request_id=None):
         exporting = output is not None
         before, state = scene(), case.check_target()
         ops = Operations(cad, path)
@@ -98,7 +101,7 @@ def run(case, fmt, lab_wmf):
                     and plan["approvalRequired"], "Unexpected file or selection")
             approval = dict(decision="approve_once", expectedPath=str(path), method=method,
                             validationId=plan["validationId"], previewDigest=plan["previewDigest"])
-        ref = uuid4().hex
+        ref = request_id or uuid4().hex
         case.log("pending", {"request": ref, "operation": action, "values": values, "approval": approval})
 
         def verify(reply):
@@ -170,7 +173,25 @@ def run(case, fmt, lab_wmf):
             require(records["vectors"], "No vector records")
             continue
         fields = dict(destination=str(output), scope=scope, targets=targets(chosen))
-        submit(method, fields, output=output)
+        if arm_wmf:
+            rid = uuid4().hex
+            grant = dict(requestId=rid, session=cad.endpoint.session_id, method=method, scope=scope, handles=chosen)
+            marker = case.base / "lab" / f"wmf-{scope}.request.json"
+            require(marker.parent.resolve(strict=True) == marker.parent and not output.exists(), "Unexpected trial path")
+            with marker.open("x", encoding="utf-8") as stream:
+                json.dump(grant, stream)
+            try:
+                armed = case.lab("wmfarm", "A")
+                require(armed["before"] == 1 and armed["during"] == 0 and armed["requestId"] == rid
+                        and armed["scope"] == scope, "Temporary setting not verified")
+                submit(method, fields, output=output, request_id=rid)
+            finally:
+                restored = case.lab("wmfrestore", "A")
+                require(restored["requestId"] == rid and restored["filedia"] == observation["filedia"],
+                        "FILEDIA restoration unknown")
+            require(restored["complete"], str(restored))
+        else:
+            submit(method, fields, output=output)
         try:
             Operations(cad, path).validate(method, fields)
         except GcadError as exc:
@@ -179,7 +200,7 @@ def run(case, fmt, lab_wmf):
         else:
             raise RuntimeError("Overwrite was allowed")
     require(case.lab("vectoraudit", "A")["filedia"] == observation["filedia"], "FILEDIA changed")
-    case.log("pass", {"format": fmt, "scope": ["selection", "model"], "lab_wmf": lab_wmf})
+    case.log("pass", {"format": fmt, "scope": ["selection", "model"], "lab_wmf": lab_wmf, "arm_wmf": arm_wmf})
 
 
 if __name__ == "__main__":
@@ -188,7 +209,9 @@ if __name__ == "__main__":
     parser.add_argument("--pid", type=int, required=True)
     parser.add_argument("--session", required=True)
     parser.add_argument("--format", choices=("dxf", "wmf"), default="dxf")
-    parser.add_argument("--lab-wmf", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--lab-wmf", action="store_true")
+    modes.add_argument("--arm-wmf", action="store_true")
     args = parser.parse_args()
     require(re.fullmatch("[a-zA-Z0-9_-]{1,64}", args.run), "Invalid run")
     log = ROOT / "reports/runs" / f"vector-{args.run}-{uuid4().hex}.jsonl"
@@ -197,7 +220,7 @@ if __name__ == "__main__":
         test = DimensionCase(args, stream)
         with test.cad:
             try:
-                run(test, args.format, args.lab_wmf)
+                run(test, args.format, args.lab_wmf, args.arm_wmf)
             except Exception as exc:
                 test.log("stop", getattr(exc, "response", str(exc)))
                 raise

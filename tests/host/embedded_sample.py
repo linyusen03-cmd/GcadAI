@@ -1,4 +1,6 @@
-"""Q05 offline synthetic R2007 fixture. No CAD or OLE activation, no DXF or worksheet on disk."""
+"""Q05 offline synthetic R2007 fixture. Optional new DXF and JSONL, no CAD or OLE activation."""
+import argparse
+from hashlib import sha256
 import importlib.machinery
 import importlib.util
 from io import BytesIO, StringIO
@@ -9,6 +11,7 @@ import struct
 import sys
 import sysconfig
 import zipfile
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
 CFB = bytes.fromhex("D0CF11E0A1B11AE1")
@@ -108,6 +111,9 @@ class OptionalLibraries:
 
 
 def run():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--record", action="store_true", help="Record a new synthetic DXF and a JSONL report")
+    args = parser.parse_args()
     if not (sys.flags.isolated and sys.flags.no_site and sys.flags.dont_write_bytecode):
         raise SystemExit("Use -I -S -B -X utf8")
     cache = ROOT / "artifacts/m3-agent-api/q05-cache"
@@ -118,7 +124,7 @@ def run():
     os.environ["EZDXF_DISABLE_C_EXT"] = "1"
     sys.meta_path.append(OptionalLibraries)
     sys.path.insert(0, str(ROOT / "src/gcadai-python"))
-    from gcad_engineering.embedded_tables import inspect_dxf_text
+    from gcad_engineering.embedded_tables import inspect_dxf_text, inspect_embedded_tables
     import ezdxf
     text = build()
     document = ezdxf.read(StringIO(text))
@@ -137,6 +143,38 @@ def run():
     assert [r["status"] for r in diagnostics["objects"]] == [
         "cells", "external_link", "no_compound_file", "unreadable"]
     assert all(importlib.util.find_spec(name) is None for name in ("win32com", "pythoncom", "comtypes"))
+    if args.record:
+        for folder in (ROOT / "sandbox", ROOT / "reports/runs"):
+            if folder.resolve(strict=True) != folder:
+                raise ValueError("Unexpected fixture directory")
+        key = "q05-" + uuid4().hex
+        folder = ROOT / "sandbox" / key
+        folder.mkdir()
+        path = folder / "embedded-table.dxf"
+        report = ROOT / "reports/runs" / (key + ".jsonl")
+        payload = text.encode("utf-8")
+        expected_hash = sha256(payload).hexdigest()
+        with report.open("x", encoding="utf-8") as evidence:
+            def record(stage, data):
+                evidence.write(json.dumps({"stage": stage, "data": data}, ensure_ascii=False, allow_nan=False) + "\n")
+                evidence.flush()
+            record("fixture", {"path": str(path), "bytes": len(payload), "sha256": expected_hash,
+                               "format": document.dxfversion, "synthetic": True})
+            with path.open("xb") as output:
+                output.write(payload)
+            independent = ezdxf.readfile(path)
+            audit = independent.audit()
+            frames = list(independent.modelspace().query("OLE2FRAME"))
+            record("independent", {"frames": len(frames), "errors": len(audit.errors), "fixes": len(audit.fixes)})
+            assert len(frames) == 1 and not audit.errors and not audit.fixes
+            actual = inspect_embedded_tables(path)
+            record("inspect_embedded_tables", actual)
+            assert actual == dict(result, path=str(path), sha256=expected_hash)
+            assert sha256(path.read_bytes()).hexdigest() == expected_hash
+            record("diagnostics", diagnostics)
+            record("pass", {"unchanged": True, "cells": 4, "ole_activated": False})
+        print(path, report, sep="\n")
+        return
     print(json.dumps({"bytes": len(text.encode("utf-8")), "audit_errors": len(audit.errors),
                       "audit_fixes": len(audit.fixes), "sample": result, "cases": diagnostics}, ensure_ascii=False))
 

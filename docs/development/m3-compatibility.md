@@ -17,7 +17,7 @@
 | 编号 | 已核对的签名 | 还需验证的行为 |
 |---|---|---|
 | D05 | `Database.DimAssoc` 为整数属性。可见 `AssocDimDependencyBodyBase.GetFromEntity` 和 `AssocDimDependencyBody.CreateAndPostToDatabase`。未见独立的 `DimAssoc` 或 `OsnapPointRef` 公开类型 | 约束依赖和普通标注的几何关联需分开核查。没有已验证的绑点入口。待验证两条邻边、错绑解除、移动后自动更新、撤销和重开 |
-| O02 | `Database.GetSupportedDxfOutVersions`、`DxfOut`、`DxfOutEx`、按选集及基点的 `Wblock`。未找到 WMF 专用输出入口，`ProxyEntity.GraphicsMetafileType` 只读代理图形类型 | DXF 的范围、依赖和回读需实测。WMF 需单独核实原生输出途径、文件矢量记录和图面。PNG 不能作为该项证据 |
+| O02 | `Database.GetSupportedDxfOutVersions`、`DxfOut`、`DxfOutEx`、按选集及基点的 `Wblock`。未找到 WMF 专用托管输出方法，`ProxyEntity.GraphicsMetafileType` 只读代理图形类型 | 已核对一组 DXF 选集与整模型。WMF 文件矢量记录和图面分别核查。PNG 不能作为该项证据 |
 | Q05 | `Ole2Frame` 有位置、类型、链接状态和 `OleObject` 属性。未见直接读取嵌表字节的专用方法 | 不访问 `OleObject`，不激活外部程序。待以含已知内容的脱敏 DXF 离线核对对象数、坐标、嵌表内容和不可读原因 |
 | O03 | `Layout.GetViewports`、`Viewport.CenterPoint`、`ViewCenter`、`CustomScale`、`Locked` | 纸面中心与视图中心分别验证。双布局归属、非目标保护和异常恢复待验 |
 | O04 | `PlotSettings.CopyFrom`、`PlotSettingsValidator.SetPlotRotation`、设备和介质及样式列表方法 | 临时参数副本与实际打印设备分开核验。缺设备、横竖页、多页顺序、黑白和彩色 PDF、后台设置恢复待验 |
@@ -73,7 +73,7 @@
 - `gcad_gcr.chm` 中 `GCR_DIMREASSOCIATE.htm` 和 `GCR_DIMDISASSOCIATE.htm` 说明可对指定标注重建关联或解除关联，后者只处理当前空间、未锁图层上的关联标注。重新关联途中停止可能保留已完成的关联。禁止用全选未关联标注选项。文档未给出完整的托管参数序列。
 - `gcad_gug.chm` 中 `GUG_DIM_LABLE_DIMASSOC.htm` 提醒只关联一端也会被认作关联。需分别移动目标线两端，并移动非目标线作对照。`GUG_ET_DIMENSIONTOOLS_DIMREASSOC.htm` 对应的短命令仅恢复标注文字，不可替代几何重绑。
 - `gcad_gsv.chm` 中 `DIMASSOC.htm`、`OSNAPCOORD.htm` 和 `APERTURE.htm` 说明关联设置、键盘坐标与捕捉优先级、捕捉靶框大小。试验只读这些设置。
-- `gcad_gcr.chm` 中 `GCR_WMFOUT.htm` 说明原生命令 `WMFOUT` 接收文件名及选集。`FILEDIA=1` 会显示对话框，`FILEDIA=0` 才有文档所述的命令行路径提示。本轮不改设置、不运行该命令。
+- `gcad_gcr.chm` 中 `GCR_WMFOUT.htm` 说明原生命令 `WMFOUT` 接收文件名及选集。`FILEDIA=1` 会显示对话框，`FILEDIA=0` 才有文档所述的命令行路径提示。旁库探针不改设置、不运行该命令。
 
 ## D05 受控重绑试验
 
@@ -104,6 +104,16 @@
 1. [m3fix01 直接重绑后的原生记录](../../sandbox/m2/m3fix01/lab/12.json)显示尺寸定义点已移到新线上，量测值 5100 mm 正确，但旧线、新线和标注的持久反应器均指向 2B9。该轮复核失败并停写。不能仅依据测量值或命令完成事件报告修复成功。
 2. 修正后在同一宿主命令内先单选解除关联，再独立读取标注扩展词典、三对象反应器、原图几何与捕捉环境。只在旧关联完全解除且其他检查通过后继续重绑。两个原生命令之间可能已发生部分修改。中途结果不明时停止写入，保留原编号、日志和现场，不自动重试。
 3. [m3fix02 单次撤销](../../reports/runs/dimrepair-m3fix02-040c6981c62146cbaa8bf854eeb8167e.jsonl)实测通过。预检前后[旧线关联 2B9](../../sandbox/m2/m3fix02/lab/10.json)。修复后[仅新线与标注共用 2BA](../../sandbox/m2/m3fix02/lab/11.json)，旧线反应器为空。执行一次原生 U 后[恢复旧线 2B9](../../sandbox/m2/m3fix02/lab/12.json)，目标线反应器为空。独立几何对照和 A 的磁盘摘要相符。
+4. [m3fix03 产品修复后两端跟随](../../reports/runs/dimrepair-m3fix03-01a63103ee2640668e0d3fd8b43276c7.jsonl)实测通过。重绑后移动邻线左端，标注保持 5100 mm。移动目标线左端和右端后分别得到 5610、6630 mm，定义点与目标端点一致。三对象句柄不变，DWG 文件摘要未变。当前三对象例未包含另一条标注，未验证未选标注及保存重开。
+
+## O02 受控矢量输出
+
+接口、样例、WMF 专项试验与 Q05 磁盘样本见[矢量输出与离线嵌表核对](vector-export.md)。
+
+[产品实现](../../src/GcadAI.GstarCAD/VectorExport.cs)与[试验驱动](../../tests/host/vector_export.py)均以明确的句柄、etag 和未占用的目标路径核对范围。整模型模式要求选集覆盖整个模型空间。选集模式按对象写出，不裁切与窗口边界相交的图形。
+
+- [m3dxf01](../../reports/runs/vector-m3dxf01-13a4623f0b074703879659a232b713c2.jsonl) 使用显式引线标注样式及比例，预检因受保护对象而停止。此轮没有记录具体对象与字段，无法确认原因是样式覆盖。后续增加拒绝原因诊断，保留所有保护条件。
+- [m3dxf02](../../reports/runs/vector-m3dxf02-ffcb60d7ce744f58afc0a3ae859ebaca.jsonl) 使用默认引线样式。原生 `Wblock` 生成独立数据库，按 AC1021 用 `DxfOut` 写出，再通过独立库 `DxfIn` 比较目标与依赖。[选集文件](../../sandbox/m2/m3dxf02/O02-selection.dxf)含圆弧、中文单行文字、块参照和引线共 4 个模型对象。[整模型文件](../../sandbox/m2/m3dxf02/O02-model.dxf)另含一条直线及一个圆，共 6 个模型对象。调用端独立核对实体段组码、坐标、圆弧角度、中文、块名和引线顶点。两次输出前后源图 DBMOD 均为 1，源图磁盘摘要未变，两次同名再预检均返回 `OUTPUT_EXISTS`。
 
 ## Q05 离线合成样本
 

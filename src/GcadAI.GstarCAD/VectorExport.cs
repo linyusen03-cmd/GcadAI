@@ -78,8 +78,25 @@ internal sealed partial class CadDispatcher
         using var v = doc.Editor.GetCurrentView();
         Rejection.Require(!v.PerspectiveEnabled && v.ViewDirection.GetNormal().IsEqualTo(Vector3d.ZAxis) &&
             Math.Abs(v.ViewTwist) < 1e-9, "UNSUPPORTED_VIEW", "仅允许无扭转的顶视图。");
+        // These flags govern display when importing a metafile. Older hosts may
+        // report them as booleans or omit them. Never infer the exported colours.
+        static int? DisplayFlag(string name)
+        {
+            try
+            {
+                object value = App.GetSystemVariable(name);
+                if (value is bool or short or int or byte or ushort)
+                {
+                    int n = Convert.ToInt32(value);
+                    return n is 0 or 1 ? n : null;
+                }
+                return null;
+            }
+            catch (Exception ex) when (ex is Gssoft.Gscad.Runtime.Exception or ArgumentException
+                or NotSupportedException or NotImplementedException) { return null; }
+        }
         return new { center = v.CenterPoint.ToArray(), target = v.Target.ToArray(), v.Width, v.Height,
-            filedia = 0, background = Sys("WMFBKGND"), foreground = Sys("WMFFOREGND") };
+            filedia = 0, background = DisplayFlag("WMFBKGND"), foreground = DisplayFlag("WMFFOREGND") };
     }
 
     private VectorPlan PlanVector(Document doc, DrawingState state, Request request)

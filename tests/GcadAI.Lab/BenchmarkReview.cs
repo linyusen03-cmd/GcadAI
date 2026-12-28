@@ -1,0 +1,59 @@
+using Gssoft.Gscad.ApplicationServices;
+using Gssoft.Gscad.DatabaseServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace GcadAI.Lab;
+
+public sealed partial class Entry
+{
+    private object TrialOverview(Document doc, string alias)
+    {
+        if (alias is "E" or "F") return Audit(doc, alias, false);
+        var run = Directory.GetParent(folder)!.Name;
+        if (alias != "A" || !run.StartsWith("m3bench", StringComparison.Ordinal))
+            return Inspect(doc, null);
+        RequireA(doc, doc.Database);
+        var db = doc.Database;
+        Check(db.TileMode && db.TransactionManager.NumberOfActiveTransactions == 0, "BENCH_SCOPE");
+        int count = 0, mark = Sys("DBMOD");
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using var tx = db.TransactionManager.StartTransaction();
+        var space = (BlockTableRecord)tx.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db), OpenMode.ForRead);
+        foreach (ObjectId id in space)
+        {
+            if (id.IsNull || id.IsErased) continue;
+            var item = (Entity)tx.GetObject(id, OpenMode.ForRead);
+            Check(++count <= 100000 && item.Visible && item.OwnerId == space.ObjectId &&
+                (item.Layer == "M36_BENCH_" + run || (item.Layer == "0" && item is Line)), "BENCH_TARGET");
+            hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                handle = item.Handle.ToString(), item.Layer, item.ColorIndex, item.Linetype, item.LineWeight
+            }));
+            switch (item)
+            {
+                case Line line:
+                    hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new[] { line.StartPoint.ToArray(), line.EndPoint.ToArray() }));
+                    break;
+                case DBText text:
+                    hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new { text.TextString, pos = text.Position.ToArray(), text.Height }));
+                    break;
+                case BlockReference block when block.GetType() == typeof(BlockReference):
+                    hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new { block.Name, at = block.BlockTransform.ToArray() }));
+                    foreach (ObjectId att in block.AttributeCollection)
+                    {
+                        var a = (AttributeReference)tx.GetObject(att, OpenMode.ForRead);
+                        hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new { a.Tag, a.TextString, pos = a.Position.ToArray() }));
+                    }
+                    break;
+                default: throw new InvalidDataException("BENCH_FOREIGN");
+            }
+        }
+        var currentLayer = ((LayerTableRecord)tx.GetObject(db.Clayer, OpenMode.ForRead)).Name;
+        tx.Commit();
+        Check(mark == Sys("DBMOD"), "BENCH_CHANGED");
+        return new { path = db.Filename, readOnly = doc.IsReadOnly, dbmod = mark, currentLayer, count,
+            digest = Convert.ToHexString(hash.GetHashAndReset()) };
+    }
+}
