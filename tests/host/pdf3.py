@@ -11,7 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from viewports3 import ROOT, WINDOWS, exercise, require
 
 
-def plot_check(args, path, ops, state, audit, pages, before, record, error):
+def plot_check(args, path, bind, state, audit, pages, before, record, error):
+    ops = bind()
     initial = state()
     catalog = ops.read("plot_catalog")["result"]
     record("device", catalog)
@@ -59,6 +60,8 @@ def plot_check(args, path, ops, state, audit, pages, before, record, error):
     negative("NO_PLOT_STYLE", sheets=[dict(sheets[0], style="missing.ctb")])
     negative("DUPLICATE_SHEET", sheets=[sheets[0], sheets[0]])
     negative("BAD_WINDOW", sheets=[dict(sheets[-1], window=[5, 5, 1, 1])])
+    other = pages[True]["name"] if args.case == "model" else "Model"
+    negative("WRONG_PLOT_SPACE", sheets=[dict(sheets[0], layout=other)])
     plan = ops.validate("plot_pdf", payload)
     preview = plan["preview"]
     require(plan["approvalRequired"] and preview["dry_run"] and not preview["committed"]
@@ -93,7 +96,7 @@ def plot_check(args, path, ops, state, audit, pages, before, record, error):
     # A plot touches transient records. This invalidates prior plans even though
     # the native before/after audits above and the file hash are unchanged.
     require(final["revision"] >= initial["revision"] and dict(final, revision=initial["revision"]) == initial
-            and type(ops)(ops._client, path).read("plot_catalog")["result"] == catalog, "State changed after print")
+            and bind().read("plot_catalog")["result"] == catalog, "State changed after print")
     record("pass", dict(sha256=reply["data"]["receipt"]["sha256"], path=str(destination), orders=sheets))
     print(destination)
 

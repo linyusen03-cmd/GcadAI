@@ -14,6 +14,7 @@ internal sealed class ViewportWorkflow : IPreparedWrite
     private readonly string handle;
     private readonly Obj expected;
     private readonly Point2d center;
+    private readonly Point3d paperCenter;
     private readonly double scale;
     private Evidence? proof;
     private bool verified;
@@ -127,15 +128,25 @@ internal sealed class ViewportWorkflow : IPreparedWrite
             Verification.Difference(prior, row, 0) != null)
             throw new Fault("STALE_VIEWPORT", "视口原值、显示锁或版本不符。");
         var edit = p.Map("set");
-        edit.Only("view_center", "custom_scale");
+        edit.Only("view_center", "custom_scale", "center");
+        paperCenter = vp.CenterPoint;
+        if (edit.Has("center"))
+        {
+            var position = edit.List("center", 3, 3);
+            paperCenter = new Point3d(Obj.Number(position[0], "x"), Obj.Number(position[1], "y"), Obj.Number(position[2], "z"));
+            if (paperCenter.Z != vp.CenterPoint.Z)
+                throw new Fault("PROTECTED_VIEWPORT", "不可改变视口纸面标高。");
+        }
         var xy = edit.List("view_center", 2, 2);
         center = new Point2d(Obj.Number(xy[0], "x"), Obj.Number(xy[1], "y"));
         scale = edit.Num("custom_scale", null, 1e-8, 1e6);
-        if (vp.ViewCenter.GetDistanceTo(center) < 1e-9 && Math.Abs(vp.CustomScale - scale) < 1e-12)
+        if (vp.CenterPoint.DistanceTo(paperCenter) < 1e-9 && vp.ViewCenter.GetDistanceTo(center) < 1e-9 &&
+            Math.Abs(vp.CustomScale - scale) < 1e-12)
             throw new Fault("NO_CHANGES", "视口没有实际变化。");
         expected = new Obj(row);
         expected.Remove("etag");
         expected["view_center"] = center.ToArray();
+        expected["center"] = paperCenter.ToArray();
         expected["custom_scale"] = scale;
         expected["view_height"] = vp.Height / scale;
     }
@@ -170,16 +181,13 @@ internal sealed class ViewportWorkflow : IPreparedWrite
             throw new Fault("STALE_VIEWPORT", "执行前视口状态变化。");
         var vp = (Viewport)original.Tx.GetObject(Find(original).ObjectId, OpenMode.ForWrite);
         bool locked = vp.Locked;
-        var paperAnchor = vp.CenterPoint;
         try
         {
             if (locked) vp.Locked = false;
             if (vp.Locked) throw new Fault("VIEWPORT_LOCK", "宿主未解除显示锁。");
             vp.CustomScale = scale;
             vp.ViewCenter = center;
-            // Persist the viewport rectangle at its original paper coordinates.
-            // Some host builds treat DCS-only changes as transient display edits.
-            vp.CenterPoint = paperAnchor;
+            if (vp.CenterPoint != paperCenter) vp.CenterPoint = paperCenter;
             vp.RecordGraphicsModified(true);
         }
         finally

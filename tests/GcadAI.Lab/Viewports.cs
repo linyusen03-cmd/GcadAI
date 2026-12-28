@@ -9,7 +9,7 @@ public sealed partial class Entry
 {
     // A is never opened for write. Build both paper layouts in an independent,
     // disposable C database without changing the application's working database.
-    private object CreateViewportFixture(string path, Document active)
+    private object CreateViewportFixture(string path, Document active, bool useModel)
     {
         Check(Paths.Equals(path, fixtures["C"]) && !hashes.ContainsKey(path) && App.DocumentManager.Count == 1,
             "VIEWPORT_TARGET");
@@ -126,8 +126,9 @@ public sealed partial class Entry
                 }
                 tx.Commit();
             }
-            side.TileMode = false;
-            Check(side.CurrentSpaceId == SymbolUtilityServices.GetBlockPaperSpaceId(side), "PAPER_SELECTION");
+            side.TileMode = useModel;
+            Check(side.CurrentSpaceId == (useModel ? SymbolUtilityServices.GetBlockModelSpaceId(side) :
+                SymbolUtilityServices.GetBlockPaperSpaceId(side)), "PLOT_SPACE");
             Source();
             RequireAbsent(temp);
             side.SaveAs(temp, DwgVersion.AC1032);

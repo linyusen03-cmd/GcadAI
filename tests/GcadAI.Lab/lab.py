@@ -22,7 +22,7 @@ def main():
                                          "dimcopynear", "dimcopystart", "dimcopyend",
                                          "wmfselection", "wmfmodel", "wmfstatus",
                                          "wmfarm", "wmfrestore", "wmffont",
-                                         "fixtureviewports", "auditviewports",
+                                         "fixtureviewports", "fixtureplotmodel", "auditviewports",
                                          "fixturestandards", "fixturelayout", "fixturebounds", "auditstandards", "auditlayout",
                                          "openreadonly", "inspectselection", "pickfirst", "clearfirst", "abort",
                                          "externaladd", "externaledit", "externalundo", "externalredo", "externalstatus",

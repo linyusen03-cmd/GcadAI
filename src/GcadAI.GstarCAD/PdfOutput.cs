@@ -197,6 +197,10 @@ internal sealed partial class CadDispatcher
                 string code = row.Str("code", null, 80);
                 Rejection.Require(labels.Add(code), "DUPLICATE_SHEET", "图号重复。");
                 var layout = FindSheet(db, tr, row.Str("layout"));
+                // A paper session can publish an apparently valid PDF with no
+                // contents for model-space windows. Do not change tabs implicitly.
+                Rejection.Require(layout.ModelType == db.TileMode, "WRONG_PLOT_SPACE",
+                    "模型出图请先激活模型空间，布局出图请先激活纸空间。一次请求不能混排两种空间。");
                 string media = row.Str("media");
                 string orientation = row.Str("orientation");
                 Rejection.Require(orientation is "landscape" or "portrait", "BAD_MEDIA", "需指定横向或纵向。");
@@ -343,11 +347,24 @@ internal sealed partial class CadDispatcher
         var file = new FileInfo(plan.Stage);
         Rejection.Require(file.Length is > 512 and <= 134217728, "PDF_INVALID", "文件长度异常。");
         string text = Encoding.Latin1.GetString(File.ReadAllBytes(plan.Stage));
-        int pages = Regex.Matches(text, @"/Type\s*/Page(?!s)\b", RegexOptions.CultureInvariant,
-            TimeSpan.FromSeconds(3)).Count;
+        var entries = Regex.Matches(text, @"/Type\s*/Page\b", RegexOptions.CultureInvariant,
+            TimeSpan.FromSeconds(3));
+        int pages = entries.Count;
         Rejection.Require(text.StartsWith("%PDF-", StringComparison.Ordinal) &&
             text.AsSpan(Math.Max(0, text.Length - 1024)).Contains("%%EOF", StringComparison.Ordinal)
             && pages == plan.Sheets.Length, "PDF_INVALID", $"无法确认 PDF 完整性或页数 {pages}。");
+        // The pinned DWG To PDF driver writes page dictionaries without object
+        // compression. An empty output still has /MediaBox, /Type/Page and /VP,
+        // but lacks /Contents. Reject it while it is only a staged file.
+        foreach (Match entry in entries)
+        {
+            int start = text.LastIndexOf(" obj", entry.Index, StringComparison.Ordinal);
+            int end = text.IndexOf("endobj", entry.Index, StringComparison.Ordinal);
+            Rejection.Require(start >= 0 && end > start && end - start <= 1024 * 1024 &&
+                Regex.IsMatch(text[start..end], @"/Contents\s*\[?\s*[1-9]\d*\s+\d+\s+R\b",
+                    RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(200)),
+                "PDF_EMPTY_PAGE", "检测到空白页或无法核实的内容流，未发布 PDF。");
+        }
         PlainFilePath(plan.Destination, false, ".pdf");
         Rejection.Require(hash == FileHash(plan.Stage, ".pdf"), "PDF_CHANGED", "暂存文件有变化。");
         File.Move(plan.Stage, plan.Destination, overwrite: false);

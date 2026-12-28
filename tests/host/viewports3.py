@@ -43,6 +43,8 @@ def exercise(args, stream, plot_check=None):
     checksum = path.with_suffix(".dwg.sha256").read_text("ascii")
     require(digest() == checksum, "Wrong fixture")
 
+    model_plot = bool(plot_check and args.case == "model")
+
     def audit():
         cmd = [sys.executable, "-B", "-I", "-S", "-X", "utf8", str(ROOT / "tests/GcadAI.Lab/lab.py"),
                args.run, "auditviewports", "C"]
@@ -52,7 +54,8 @@ def exercise(args, stream, plot_check=None):
         record("native", response)
         require(p.returncode == 0 and response["ok"], "Lab audit failed")
         data = response["result"]
-        require(data["path"] == str(path) and data["cvport"] == 1 and len(data["pages"]) == 2, "Not paper C")
+        require(data["path"] == str(path) and (data["cvport"] != 1 if model_plot else data["cvport"] == 1)
+                and len(data["pages"]) == 2, "Unexpected paper or model context")
         return data
 
     class Recorded(Client):
@@ -73,13 +76,13 @@ def exercise(args, stream, plot_check=None):
         initial = cad.current(path)
         record("binding", initial)
         target = initial["active"]["target"]
-        require(initial["pluginVersion"] == trial["version"] and target["space"] == "layout"
+        require(initial["pluginVersion"] == trial["version"] and target["space"] == ("model" if model_plot else "layout")
                 and {r["path"] for r in initial["documents"]} == {str(first), str(path)}, "Foreign documents")
 
         def state():
             s = cad.current(path)
             a = s["active"]
-            require(a["target"] == target and a["layout"] == initial["active"]["layout"]
+            require(a["target"] == target and a.get("layout") == initial["active"].get("layout")
                     and a["unit"] == "mm" and not a["isReadOnly"] and a["cmdActive"] == 0
                     and not s["blocked"] and not s["pendingWriteId"] and not s["dispatchStalled"], "Lost binding")
             return a
@@ -102,13 +105,17 @@ def exercise(args, stream, plot_check=None):
                     and {1, 3} <= {o["color"] for o in objects if o["type"] == "Line"}, "Unexpected A3 frame")
 
         before = audit()
-        pages = {p["active"]: p for p in before["pages"]}
+        pages = dict(zip((True, False), before["pages"], strict=True))
         for key, code in ((True, "M3-01"), (False, "M3-02")):
             frame(before["model"], code, False)
             frame(pages[key], code, True)
-        require(before["current"] == pages[True]["name"] == state()["layout"], "Wrong active sheet")
+        if model_plot:
+            require(before["model"]["active"] and not any(p["active"] for p in pages.values()), "Not model space")
+        else:
+            require(pages[True]["active"] and before["current"] == pages[True]["name"] == state()["layout"],
+                    "Wrong active sheet")
         if plot_check:
-            plot_check(args, path, Operations(cad, path), state, audit, pages, before, record, GcadError)
+            plot_check(args, path, lambda: Operations(cad, path), state, audit, pages, before, record, GcadError)
             require(digest() == checksum, "Source file changed")
             return
         data = read()
@@ -120,7 +127,7 @@ def exercise(args, stream, plot_check=None):
         native = {o["handle"]: o["shape"] for o in pages[True]["objects"] if o["type"] == "Viewport"}
         require(all(all(row[k] == v for k, v in native[row["handle"]].items()) for row in (main, vp)),
                 "Independent initial viewport mismatch")
-        edits = dict(view_center=[220, 145], custom_scale=0.8)
+        edits = dict(view_center=[220, 145], custom_scale=0.8, center=[211, 156, 0])
         payload = dict(layout_handle=data["layout_handle"], topology_etag=data["topology_etag"],
                        handle=vp["handle"], etag=vp["etag"],
                        before={k: vp[k] for k in ("view_center", "custom_scale", "locked")}, set=edits)
@@ -140,6 +147,7 @@ def exercise(args, stream, plot_check=None):
         reject("VIEWPORT_TOPOLOGY", topology_etag="0" * 64)
         reject("STALE_VIEWPORT", before=dict(payload["before"], locked=False))
         reject("INVALID_PARAMS", set=dict(edits, custom_scale=0))
+        reject("PROTECTED_VIEWPORT", set=dict(edits, center=[211, 156, 1]))
         op = Operations(cad, path)
         plan = op.validate("update_viewport", payload)
         preview = plan["preview"]
@@ -161,7 +169,8 @@ def exercise(args, stream, plot_check=None):
                     "Non-target sheet, model or layout changed")
             new, = (v for v in current["viewports"] if v["handle"] == vp["handle"])
             require(new["etag"] == receipt["after_etag"] != vp["etag"] and new["locked"]
-                    and new["view_center"] == edits["view_center"] and math.isclose(new["custom_scale"], 0.8)
+                    and new["center"] == edits["center"] and new["view_center"] == edits["view_center"]
+                    and math.isclose(new["custom_scale"], 0.8)
                     and math.isclose(new["view_height"], vp["height"] / 0.8), "Viewport or lock drift")
             actual = {o["handle"]: o for o in changed[True]["objects"]}
             require(len(actual) == len(pages[True]["objects"]), "Paper object count changed")
@@ -171,7 +180,7 @@ def exercise(args, stream, plot_check=None):
                     continue
                 row = actual[vp["handle"]]["shape"]
                 require(all(row[k] == new[k] for k in row) and all(row[k] == v for k, v in item["shape"].items()
-                        if k not in ("view_center", "view_height", "custom_scale")), "Independent mismatch")
+                        if k not in ("center", "view_center", "view_height", "custom_scale")), "Independent mismatch")
 
         result = op.apply(plan["validationId"], request_id=ref, verify=check)
         require(result["ok"] and not result.get("replayed") and cad.current(path)["undoableRequestId"] == ref,
